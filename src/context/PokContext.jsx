@@ -2,12 +2,14 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useCall
 import { useAuth } from './AuthContext';
 import { INITIAL_POK_ACCOUNTS, INITIAL_RKK_METADATA } from '../lib/pokRpdData';
 import { mergeImportedPokAccounts } from '../lib/rkkSaktiParser';
+import { getRpdReminderStatus } from '../lib/rpdReminder';
 
 const PokContext = createContext();
 
 const STORAGE_KEYS = {
   metadata: 'sigap_pok_metadata_v2',
-  accounts: 'sigap_pok_accounts_v2'
+  accounts: 'sigap_pok_accounts_v2',
+  rpdConfirmed: 'sigap_rpd_confirmed_v1'
 };
 
 export function PokProvider({ children }) {
@@ -34,15 +36,49 @@ export function PokProvider({ children }) {
     return INITIAL_POK_ACCOUNTS;
   });
 
+  // Status Konfirmasi Pemutakhiran RPD per Triwulan (Pengingat 3-bulanan)
+  const [rpdConfirmedMap, setRpdConfirmedMap] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.rpdConfirmed);
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return {};
+  });
+
   // Simpan perubahan ke localStorage
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.metadata, JSON.stringify(metadata));
       localStorage.setItem(STORAGE_KEYS.accounts, JSON.stringify(rawPokAccounts));
+      localStorage.setItem(STORAGE_KEYS.rpdConfirmed, JSON.stringify(rpdConfirmedMap));
     } catch (e) {
       console.error('Gagal menyimpan data POK ke localStorage:', e);
     }
-  }, [metadata, rawPokAccounts]);
+  }, [metadata, rawPokAccounts, rpdConfirmedMap]);
+
+  const rpdReminderStatus = useMemo(() => {
+    return getRpdReminderStatus(new Date(), rpdConfirmedMap);
+  }, [rpdConfirmedMap]);
+
+  const confirmQuarterlyRpdUpdate = useCallback((actorName = 'PPK/Operator', note = '', customQuarterKey = null) => {
+    const key = customQuarterKey || rpdReminderStatus.currentQuarterKey;
+    setRpdConfirmedMap(prev => ({
+      ...prev,
+      [key]: {
+        confirmedAt: new Date().toISOString(),
+        confirmedBy: actorName,
+        note: note || 'RPD & sinkronisasi triwulanan telah diperiksa'
+      }
+    }));
+  }, [rpdReminderStatus.currentQuarterKey]);
+
+  const clearQuarterlyRpdConfirmation = useCallback((quarterKey) => {
+    setRpdConfirmedMap(prev => {
+      const next = { ...prev };
+      delete next[quarterKey];
+      return next;
+    });
+  }, []);
 
   /**
    * KONEKSI REAL-TIME: Sinkronkan RKK SAKTI dengan transaksi SPJ SIGAP BESAPRAH
@@ -251,6 +287,10 @@ export function PokProvider({ children }) {
     metadata,
     pokAccounts,
     rekapSatker,
+    rpdConfirmedMap,
+    rpdReminderStatus,
+    confirmQuarterlyRpdUpdate,
+    clearQuarterlyRpdConfirmation,
     applyImportedPok,
     updateRpdSchedule,
     resetToDefaultPok,

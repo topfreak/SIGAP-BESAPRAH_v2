@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from './AuthContext';
+import { usePok } from './PokContext';
 
 const NotificationContext = createContext();
 
@@ -78,6 +79,7 @@ const INITIAL_NOTIFICATIONS = [
 
 export function NotificationProvider({ children }) {
   const { currentUser, transactions } = useAuth();
+  const { rpdReminderStatus } = usePok();
 
   // Load notifikasi tersimpan atau gunakan initial
   const [notifications, setNotifications] = useState(() => {
@@ -106,6 +108,56 @@ export function NotificationProvider({ children }) {
       console.error('Gagal menyimpan notifikasi ke localStorage:', e);
     }
   }, [notifications]);
+
+  // Otomatis buat/perbarui pengingat pemutakhiran RPD 3-bulanan di Lonceng Notifikasi
+  useEffect(() => {
+    if (!currentUser || !rpdReminderStatus) return;
+
+    const targetRoles = ['superadmin', 'kpa', 'ppk', 'ppspm', 'bendahara', 'pj_kegiatan'];
+    const reminderId = `notif-rpd-3bln-${rpdReminderStatus.alertTargetKey}`;
+
+    if (rpdReminderStatus.phase === 'done') {
+      // Tandai sudah dibaca jika triwulan berjalan sudah dikonfirmasi selesai update
+      setNotifications(prev => {
+        const doneId = `notif-rpd-3bln-${rpdReminderStatus.currentQuarterKey}`;
+        let changed = false;
+        const next = prev.map(n => {
+          if (n.id === doneId && !n.isRead) {
+            changed = true;
+            return { ...n, isRead: true };
+          }
+          return n;
+        });
+        return changed ? next : prev;
+      });
+      return;
+    }
+
+    const notifType = rpdReminderStatus.phase === 'open' ? 'alert' : 'warning';
+    setNotifications(prev => {
+      const existing = prev.find(n => n.id === reminderId);
+      if (existing) {
+        if (existing.title === rpdReminderStatus.headline && existing.message === rpdReminderStatus.detail) {
+          return prev;
+        }
+        return prev.map(n => n.id === reminderId ? { ...n, title: rpdReminderStatus.headline, message: rpdReminderStatus.detail, type: notifType } : n);
+      }
+
+      const newReminderNotif = {
+        id: reminderId,
+        title: `🗓️ ${rpdReminderStatus.headline}`,
+        message: rpdReminderStatus.detail,
+        type: notifType,
+        category: 'rpd_reminder',
+        targetRole: targetRoles,
+        no_spm: 'RPD-3BLN',
+        link: '/pok-rpd',
+        timestamp: new Date().toISOString(),
+        isRead: false
+      };
+      return [newReminderNotif, ...prev];
+    });
+  }, [currentUser, rpdReminderStatus]);
 
   // Tambahkan Toast baru dengan auto-dismiss 5 detik
   const triggerToast = useCallback((toastData) => {

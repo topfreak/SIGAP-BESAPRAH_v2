@@ -12,7 +12,8 @@ import {
   ExternalLink,
   Crown,
   Layers,
-  Gauge
+  Gauge,
+  Bell
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { usePok } from '../context/PokContext';
@@ -20,7 +21,7 @@ import DashboardCharts from '../components/dashboard/DashboardCharts';
 
 export default function DashboardPage() {
   const { currentUser, transactions, canAccess } = useAuth();
-  const { rekapSatker, metadata } = usePok();
+  const { rekapSatker, metadata, rpdReminderStatus } = usePok();
 
   // Statistics
   const total = transactions.length;
@@ -225,6 +226,20 @@ export default function DashboardPage() {
                 }`}>
                   Deviasi IKPA: {String(rekapSatker.avgDeviasiIkpa).replace('.', ',')}% ({rekapSatker.statusIkpa})
                 </span>
+                {rpdReminderStatus && (
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border inline-flex items-center gap-1 ${
+                    rpdReminderStatus.phase === 'open'
+                      ? 'bg-rose-50 text-rose-800 border-rose-200'
+                      : rpdReminderStatus.isCurrentConfirmed
+                        ? 'bg-purple-50 text-purple-800 border-purple-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                  }`}>
+                    <Bell className="w-3 h-3" />
+                    <span>
+                      Update RPD TW {rpdReminderStatus.nextQ.q}: H-{rpdReminderStatus.daysUntilNextWindow} ({rpdReminderStatus.nextQ.windowText})
+                    </span>
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
                 Pagu DIPA: <strong className="text-slate-800">{formatIDR(rekapSatker.totalPagu)}</strong> • Terealisasi & Arsip: <strong className="text-emerald-700">{formatIDR(rekapSatker.totalRealisasi)} ({String(rekapSatker.persenSerapan).replace('.', ',')}%)</strong> • Komitmen Berjalan: <strong className="text-amber-700">{formatIDR(rekapSatker.totalOnProgress)}</strong>

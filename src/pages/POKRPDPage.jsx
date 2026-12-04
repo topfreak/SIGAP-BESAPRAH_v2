@@ -18,19 +18,28 @@ import {
   Layers,
   ShieldCheck,
   Loader2,
-  Coins
+  Coins,
+  Bell,
+  CalendarPlus,
+  Clock
 } from 'lucide-react';
 import { usePok } from '../context/PokContext';
 import { useAuth } from '../context/AuthContext';
+import { useNotification } from '../context/NotificationContext';
 import { NAMA_BULAN, NAMA_BULAN_SINGKAT } from '../lib/pokRpdData';
 import { parseRkkExcel, parseRkkPdf, exportRkkRpdToExcel } from '../lib/rkkSaktiParser';
+import { downloadRpdCalendarIcs } from '../lib/rpdReminder';
 
 export default function POKRPDPage() {
   const { currentUser } = useAuth();
+  const { addNotification } = useNotification();
   const { 
     metadata, 
     pokAccounts, 
-    rekapSatker, 
+    rekapSatker,
+    rpdReminderStatus,
+    confirmQuarterlyRpdUpdate,
+    clearQuarterlyRpdConfirmation,
     applyImportedPok, 
     updateRpdSchedule, 
     resetToDefaultPok 
@@ -317,6 +326,137 @@ export default function POKRPDPage() {
           </p>
         </div>
       </div>
+
+      {/* 2B. PENGINGAT PEMUTAKHIRAN RPD TRIWULANAN (SETIAP 3 BULAN) */}
+      {rpdReminderStatus && (
+        <div className={`p-5 rounded-3xl border shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4 ${
+          rpdReminderStatus.phase === 'open'
+            ? 'bg-gradient-to-r from-rose-50 via-amber-50/60 to-white border-rose-200'
+            : rpdReminderStatus.phase === 'upcoming' || rpdReminderStatus.phase === 'pending'
+              ? 'bg-gradient-to-r from-amber-50/90 via-white to-purple-50/60 border-amber-200'
+              : 'bg-gradient-to-r from-emerald-50/80 via-white to-purple-50/50 border-emerald-200'
+        }`}>
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-xs ${
+              rpdReminderStatus.phase === 'open'
+                ? 'bg-rose-600 text-white'
+                : rpdReminderStatus.phase === 'done'
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-amber-500 text-purple-950'
+            }`}>
+              <Bell className="w-5 h-5" />
+            </div>
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-900 text-white">
+                  Pengingat RPD 3-Bulanan
+                </span>
+                <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
+                  rpdReminderStatus.isCurrentConfirmed
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                    : 'bg-amber-100 text-amber-900 border-amber-200'
+                }`}>
+                  {rpdReminderStatus.isCurrentConfirmed
+                    ? `✓ TW ${rpdReminderStatus.currentQ.q} Dikonfirmasi`
+                    : `Menunggu Konfirmasi TW ${rpdReminderStatus.currentQ.q}`}
+                </span>
+                <span className="text-[11px] font-bold text-purple-800 flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" />
+                  H-{rpdReminderStatus.daysUntilNextWindow} ke TW {rpdReminderStatus.nextQ.q} ({rpdReminderStatus.nextWindowStartText})
+                </span>
+              </div>
+
+              <h3 className="text-sm font-extrabold text-slate-900 leading-snug">
+                {rpdReminderStatus.headline}
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {rpdReminderStatus.detail}
+              </p>
+
+              {/* Jadwal Triwulan I - IV */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                {rpdReminderStatus.scheduleList.map((item) => (
+                  <span
+                    key={item.key}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border ${
+                      item.confirmedInfo
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : item.isCurrent
+                          ? 'bg-amber-100 text-amber-950 border-amber-300'
+                          : 'bg-white text-slate-600 border-slate-200'
+                    }`}
+                  >
+                    <span>TW {item.q}: {item.windowText}</span>
+                    {item.confirmedInfo && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {canEditRpd && !rpdReminderStatus.isCurrentConfirmed && (
+              <button
+                type="button"
+                onClick={() => {
+                  confirmQuarterlyRpdUpdate(currentUser?.nama || 'PPK/Operator', `Dikonfirmasi pada ${new Date().toLocaleDateString('id-ID')}`);
+                  addNotification({
+                    title: `RPD Triwulan ${rpdReminderStatus.currentQ.q} Dikonfirmasi Selesai Update`,
+                    message: `${currentUser?.nama || 'PPK/Operator'} menandai jadwal RPD Halaman III DIPA Triwulan ${rpdReminderStatus.currentQ.q} (${rpdReminderStatus.currentYear}) telah diperbarui.`,
+                    type: 'success',
+                    category: 'rpd_reminder',
+                    targetRole: ['superadmin', 'kpa', 'ppk', 'ppspm', 'bendahara'],
+                    link: '/pok-rpd'
+                  });
+                }}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 transition"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Tandai Sudah Update TW {rpdReminderStatus.currentQ.q}</span>
+              </button>
+            )}
+
+            {canEditRpd && rpdReminderStatus.isCurrentConfirmed && (
+              <button
+                type="button"
+                onClick={() => clearQuarterlyRpdConfirmation(rpdReminderStatus.currentQuarterKey)}
+                className="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 font-bold text-xs transition"
+                title="Batalkan status konfirmasi triwulan ini"
+              >
+                Buka Ulang Status TW {rpdReminderStatus.currentQ.q}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => downloadRpdCalendarIcs(rpdReminderStatus.currentYear)}
+              className="px-3.5 py-2 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold text-xs flex items-center gap-1.5 transition"
+              title="Unduh file pengingat rutin Jan, Apr, Jul, Okt (dengan alarm H-7) untuk Google Calendar / Outlook"
+            >
+              <CalendarPlus className="w-3.5 h-3.5" />
+              <span>Pasang di Kalender (.ics)</span>
+            </button>
+
+            {canEditRpd && (
+              <button
+                type="button"
+                onClick={() => addNotification({
+                  title: `Pengingat Rapat Update RPD Triwulan ${rpdReminderStatus.nextQ.q}`,
+                  message: `Mohon seluruh Ketua Tim Kerja & PPK menyiapkan usulan revisi jadwal RPD sebelum pemutakhiran Halaman III DIPA (${rpdReminderStatus.nextWindowStartText}).`,
+                  type: 'warning',
+                  category: 'rpd_reminder',
+                  targetRole: ['superadmin', 'kpa', 'ppk', 'ppspm', 'bendahara', 'pj_kegiatan'],
+                  link: '/pok-rpd'
+                })}
+                className="px-3.5 py-2 rounded-xl bg-white hover:bg-amber-50 text-amber-900 border border-amber-300 font-bold text-xs flex items-center gap-1.5 transition"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                <span>Ingatkan Tim</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 3. REKAPITULASI TRIWULANAN (TW I - TW IV) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
