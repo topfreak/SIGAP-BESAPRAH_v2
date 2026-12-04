@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { PEGAWAI_LIST, INITIAL_TRANSACTIONS, REKON_PETUGAS_LIST } from '../lib/seedData';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { getDeskActionAuthority, canActOnTransaction } from '../lib/permissions';
+import { hashPasswordSync, verifyPasswordSync, normalizeUserSecurity, stripUserSecrets } from '../lib/security';
+import { removeStorageKeys } from '../lib/storageAdapter';
 
 const AuthContext = createContext();
 
@@ -114,9 +116,10 @@ const ROLE_PERMISSIONS = {
 // Helper untuk memastikan akun superadmin steril dari NIP, Pangkat/Gol, Jabatan Fungsional/Keuangan, dan Email
 function sanitizeUser(u) {
   if (!u) return u;
-  if (u.role === 'superadmin' || u.username === 'superadmin') {
+  const normalized = normalizeUserSecurity(u);
+  if (normalized.role === 'superadmin' || normalized.username === 'superadmin') {
     return {
-      ...u,
+      ...normalized,
       nip_baru: '',
       nip_lama: '',
       pangkat_golongan: '',
@@ -127,20 +130,15 @@ function sanitizeUser(u) {
       email: ''
     };
   }
-  return u;
+  return normalized;
 }
 
 export function AuthProvider({ children }) {
-  // Master users list (disimpan di localStorage atau fallback ke PEGAWAI_LIST)
+  // Master users list (disimpan tanpa password plaintext di sigap_users_v9)
   const [users, setUsers] = useState(() => {
-    // Bersihkan versi lama agar pembaruan data superadmin & pegawai langsung aktif
-    localStorage.removeItem('sigap_users');
-    localStorage.removeItem('sigap_users_v4');
-    localStorage.removeItem('sigap_users_v5');
-    localStorage.removeItem('sigap_users_v6');
-    localStorage.removeItem('sigap_users_v7');
+    removeStorageKeys(['sigap_users', 'sigap_users_v4', 'sigap_users_v5', 'sigap_users_v6', 'sigap_users_v7', 'sigap_users_v8']);
 
-    const saved = localStorage.getItem('sigap_users_v8');
+    const saved = localStorage.getItem('sigap_users_v9');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -148,21 +146,20 @@ export function AuthProvider({ children }) {
           return parsed.map(sanitizeUser);
         }
       } catch (e) {
-        console.error('Error parsing sigap_users_v8:', e);
+        console.error('Error parsing sigap_users_v9:', e);
       }
     }
     return PEGAWAI_LIST.map(sanitizeUser);
   });
 
-  // Current active logged-in user: STRICT REAL AUTH (starts as null if no active session)
+  // Current active logged-in user: STRICT REAL AUTH (tanpa password/hash di sigap_user)
   const [currentUser, setCurrentUser] = useState(() => {
     const saved = localStorage.getItem('sigap_user');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        // Validasi hanya user dengan has_account yang bisa memegang sesi aktif
         if (parsed && parsed.username && parsed.has_account !== false) {
-          return sanitizeUser(parsed);
+          return stripUserSecrets(sanitizeUser(parsed));
         }
       } catch (e) {
         console.error('Error parsing sigap_user:', e);
@@ -187,14 +184,14 @@ export function AuthProvider({ children }) {
     return REKON_PETUGAS_LIST;
   });
 
-  // Save changes to localStorage
+  // Save changes to localStorage (tanpa plaintext password)
   useEffect(() => {
-    localStorage.setItem('sigap_users_v8', JSON.stringify(users.map(sanitizeUser)));
+    localStorage.setItem('sigap_users_v9', JSON.stringify(users.map(sanitizeUser)));
   }, [users]);
 
   useEffect(() => {
     if (currentUser) {
-      localStorage.setItem('sigap_user', JSON.stringify(currentUser));
+      localStorage.setItem('sigap_user', JSON.stringify(stripUserSecrets(currentUser)));
     } else {
       localStorage.removeItem('sigap_user');
     }
@@ -234,19 +231,19 @@ export function AuthProvider({ children }) {
       return { success: false, message: 'Username atau NIP tidak ditemukan dalam sistem.' };
     }
 
-    if (!found.has_account || !found.password) {
+    if (!found.has_account || (!found.passwordHash && !found.password)) {
       return { 
         success: false, 
         message: 'Pegawai ini tidak memiliki akun login keuangan. Sesuai kebijakan, hanya pegawai dengan Jabatan Keuangan yang dibuatkan akun.' 
       };
     }
 
-    // Strict Password Validation
-    if (found.password !== passwordInput) {
+    // Hash-Verified Password Validation
+    if (!verifyPasswordSync(passwordInput, found)) {
       return { success: false, message: 'Kata sandi yang Anda masukkan salah.' };
     }
 
-    const cleanUser = sanitizeUser(found);
+    const cleanUser = stripUserSecrets(sanitizeUser(found));
     setCurrentUser(cleanUser);
     return { success: true, user: cleanUser };
   };
@@ -260,8 +257,12 @@ export function AuthProvider({ children }) {
   // User self change password
   const changePassword = (oldPassword, newPassword) => {
     if (!currentUser) return { success: false, message: 'Sesi pengguna tidak aktif.' };
-    
-    if (currentUser.password !== oldPassword) {
+
+    const targetUser = users.find(u =>
+      (u.username && u.username.toLowerCase() === currentUser.username?.toLowerCase()) ||
+      (u.nip_baru && u.nip_baru === currentUser.nip_baru)
+    );
+    if (!targetUser || !verifyPasswordSync(oldPassword, targetUser)) {
       return { success: false, message: 'Kata sandi saat ini tidak sesuai.' };
     }
     
@@ -269,9 +270,8 @@ export function AuthProvider({ children }) {
       return { success: false, message: 'Kata sandi baru minimal 6 karakter.' };
     }
 
-    const updatedUser = { ...currentUser, password: newPassword };
-    setUsers(prev => prev.map(u => u.nip_baru === currentUser.nip_baru ? updatedUser : u));
-    setCurrentUser(updatedUser);
+    const newHash = hashPasswordSync(newPassword, targetUser.username);
+    setUsers(prev => prev.map(u => u.username === targetUser.username ? { ...u, passwordHash: newHash } : u));
     return { success: true, message: 'Kata sandi berhasil diperbarui!' };
   };
 
@@ -310,7 +310,7 @@ export function AuthProvider({ children }) {
       nip_baru: userData.nip_baru.trim(),
       nip_lama: (userData.nip_lama || '').trim(),
       username: cleanUsername,
-      password: userData.password,
+      passwordHash: hashPasswordSync(userData.password, cleanUsername),
       nama: userData.nama.trim(),
       pangkat_golongan: userData.pangkat_golongan || 'Pengatur Muda/II/a',
       jabatan: userData.jabatan || 'Staf Pelaksana',
@@ -363,9 +363,9 @@ export function AuthProvider({ children }) {
                       u.nip_baru === identifier;
       if (isMatch) {
         foundTarget = true;
-        const updated = { ...u, password: newPassword };
+        const updated = { ...u, passwordHash: hashPasswordSync(newPassword, u.username) };
         if (currentUser?.nip_baru === identifier || currentUser?.username === identifier) {
-          setCurrentUser(updated);
+          setCurrentUser(stripUserSecrets(updated));
         }
         return updated;
       }
@@ -468,6 +468,21 @@ export function AuthProvider({ children }) {
     setRekonList(prev => prev.map(r => r.id === id ? { ...r, is_selesai: isSelesai, status: isSelesai ? 'Lengkap' : 'Belum Lengkap' } : r));
   };
 
+  /**
+   * Menandai seluruh SPJ yang sudah selesai (Meja Arsip) sampai tanggal cut-off
+   * agar tidak terhitung ganda (double counting) setelah sinkronisasi file realisasi BOS.
+   */
+  const markTransactionsSyncedToBos = (cutoffDate = new Date().toISOString().split('T')[0]) => {
+    setTransactions(prev => prev.map(t => {
+      if (t.status_dokumen !== 'Selesai') return t;
+      const txDate = t.tanggal_sp2d || t.tanggal_proses || t.tanggal_terima || '';
+      if (!cutoffDate || !txDate || txDate <= cutoffDate) {
+        return { ...t, sudah_sinkron_bos: true, tanggal_sinkron_bos: cutoffDate };
+      }
+      return t;
+    }));
+  };
+
   return (
     <AuthContext.Provider value={{
       currentUser,
@@ -482,6 +497,7 @@ export function AuthProvider({ children }) {
       transactions,
       addTransaction,
       updateTransactionStatus,
+      markTransactionsSyncedToBos,
       rekonList,
       updateRekonStatus,
       canAccess,

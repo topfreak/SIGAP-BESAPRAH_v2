@@ -2,47 +2,14 @@ import React, { useState } from 'react';
 import { FileText, Plus, Search, CheckCircle2, Clock, MapPin, Calendar, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { KECAMATAN_SAMBAS } from '../lib/seedData';
+import { loadSuratTugasList, saveSuratTugasList } from '../lib/suratTugasData';
 
 export default function SuratTugasPage() {
   const { currentUser, pegawaiList } = useAuth();
   const [showModal, setShowModal] = useState(false);
 
-  // Mock initial surat tugas
-  const [stList, setStList] = useState([
-    {
-      id: 'ST-01',
-      nomor_st: 'B-042/6101/VS.300/2026',
-      kegiatan: 'Supervisi Lapangan Pendataan Sakernas Februari',
-      tujuan: 'Kecamatan Tebas & Jawai',
-      petugas: 'Fauzan Azim, SST',
-      tanggal_mulai: '2026-02-10',
-      tanggal_selesai: '2026-02-12',
-      status: 'Disetujui',
-      statusColor: 'bg-emerald-100 text-emerald-800'
-    },
-    {
-      id: 'ST-02',
-      nomor_st: 'B-055/6101/VS.350/2026',
-      kegiatan: 'Pemeriksaan Lapangan Listing Indeks Komstrat',
-      tujuan: 'Kecamatan Paloh & Teluk Keramat',
-      petugas: 'Firmansyah, S.Si',
-      tanggal_mulai: '2026-03-01',
-      tanggal_selesai: '2026-03-03',
-      status: 'Disetujui',
-      statusColor: 'bg-emerald-100 text-emerald-800'
-    },
-    {
-      id: 'ST-03',
-      nomor_st: 'B-088/6101/VS.400/2026',
-      kegiatan: 'Pendataan Survei Harga Perdesaan (HD)',
-      tujuan: 'Kecamatan Sambas & Sejangkung',
-      petugas: 'Nuri Hayana, S.Si.',
-      tanggal_mulai: '2026-04-05',
-      tanggal_selesai: '2026-04-06',
-      status: 'Menunggu TTD KPA',
-      statusColor: 'bg-amber-100 text-amber-900'
-    }
-  ]);
+  // Shared Surat Tugas list
+  const [stList, setStList] = useState(() => loadSuratTugasList());
 
   return (
     <div className="space-y-6">

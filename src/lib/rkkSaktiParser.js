@@ -66,26 +66,97 @@ export async function parseRkkExcel(file) {
     tanggal_import: new Date().toISOString().split('T')[0]
   };
 
-  // Cari kolom bulan jika format RPD 12 bulan tersedia
+  // Cari kolom bulan jika format RPD 12 bulan tersedia (baik format BOS/SAKTI maupun hasil Export SIGAP)
   let hasMonthlyColumns = false;
   let monthStartCol = -1;
   let paguCol = -1;
+  let isSigapExportFormat = false;
+  let headerRowIdx = -1;
 
   for (let r = 0; r < Math.min(10, rows.length); r++) {
     const row = rows[r].map(c => String(c || '').trim());
-    const janIdx = row.findIndex(c => c.toLowerCase() === 'januari');
+    const janIdx = row.findIndex(c => c.toLowerCase() === 'januari' || c.toLowerCase().startsWith('januari ('));
     if (janIdx !== -1) {
       hasMonthlyColumns = true;
       monthStartCol = janIdx;
+      headerRowIdx = r;
     }
     const pIdx = row.findIndex(c => c.toLowerCase().includes('pagu'));
     if (pIdx !== -1 && paguCol === -1) {
       paguCol = pIdx;
     }
+    if (row[0]?.toLowerCase().includes('program / kegiatan / output') && row[1]?.toLowerCase() === 'kode akun') {
+      isSigapExportFormat = true;
+    }
   }
 
   // Fallback jika header Pagu di kolom indeks 9 atau 4
   if (paguCol === -1) paguCol = 9;
+
+  // Penanganan langsung untuk file Round-Trip hasil "Download Excel RPD" dari SIGAP BESAPRAH
+  if (isSigapExportFormat && hasMonthlyColumns) {
+    const roundTripAccounts = [];
+    for (let i = Math.max(1, headerRowIdx + 1); i < rows.length; i++) {
+      const row = rows[i];
+      if (!row || row.length === 0) continue;
+      const kodeAkun = String(row[1] || '').trim();
+      if (!/^5\d{5}$/.test(kodeAkun)) continue;
+
+      const pathParts = String(row[0] || '').split('/').map(s => s.trim());
+      const kegiatanKode = pathParts[0] || '';
+      const outputKode = pathParts[1] || '';
+      const komponenKode = pathParts[2] || '000';
+      const subKomponenKode = pathParts[3] || 'A';
+
+      const rawUraian = String(row[2] || '').trim();
+      const uraianMatch = rawUraian.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+      const namaAkun = uraianMatch ? uraianMatch[1].trim() : (rawUraian || `Akun ${kodeAkun}`);
+      const outputNama = uraianMatch ? uraianMatch[2].trim() : rawUraian;
+      const timKerja = String(row[3] || '').trim() || detectTimKerjaByKegiatan(kegiatanKode, `${namaAkun} ${outputNama}`);
+      const rowPagu = parseNum(row[paguCol]);
+
+      const rpdBulanan = new Array(12).fill(0);
+      const realisasiAwal = new Array(12).fill(0);
+      for (let mIdx = 0; mIdx < 12; mIdx++) {
+        rpdBulanan[mIdx] = parseNum(row[monthStartCol + mIdx * 2]);
+        realisasiAwal[mIdx] = parseNum(row[monthStartCol + mIdx * 2 + 1]);
+      }
+
+      roundTripAccounts.push({
+        id: `${outputKode || kegiatanKode}-${komponenKode}-${subKomponenKode}-${kodeAkun}-${roundTripAccounts.length}`,
+        programKode: kegiatanKode === '2886' ? '054.01.WA' : '054.01.GG',
+        programNama: kegiatanKode === '2886' ? 'Program Dukungan Manajemen' : 'Program Penyediaan dan Pelayanan Informasi Statistik',
+        kegiatanKode,
+        kegiatanNama: outputNama,
+        outputKode,
+        outputNama,
+        komponenKode,
+        komponenNama: `Komponen ${komponenKode}`,
+        subKomponenKode,
+        subKomponen: `${subKomponenKode} - TANPA SUB KOMPONEN`,
+        timKerja,
+        kodeAkun,
+        namaAkun,
+        sumberDana: 'RM',
+        pagu: rowPagu,
+        rpdBulanan,
+        realisasiAwal,
+        items: []
+      });
+    }
+
+    metadata.sumber_import = `Upload Balik Excel RPD (${file.name})`;
+    return {
+      metadata,
+      accounts: roundTripAccounts,
+      summary: {
+        totalAccounts: roundTripAccounts.length,
+        totalPagu: roundTripAccounts.reduce((sum, a) => sum + (a.pagu || 0), 0),
+        hasMonthlyRpd: true,
+        isRoundTripExport: true
+      }
+    };
+  }
 
   const accounts = [];
   let ctx = {
@@ -438,69 +509,110 @@ export async function parseRkkPdf(file) {
 }
 
 /**
- * SMART MERGE: Saat mengimpor dokumen RKK SAKTI murni (tanpa kolom Jan–Des),
- * pertahankan jadwal RPD & realisasi Jan–Des dari data baseline/aktif yang cocok,
- * lalu sesuaikan hanya selisih pagu revisi pada akhir tahun agar deviasi IKPA tetap akurat.
+ * Pembagian RPD awal untuk Tahun Anggaran Baru (ketika file RKK belum memiliki jadwal bulan).
  */
-export function mergeImportedPokAccounts(incomingAccounts, existingAccounts = [], hasMonthlyRpd = false) {
+export function distributeNewYearRpd(acc, mode = 'empty') {
+  const pagu = Number(acc?.pagu) || 0;
+  const arr = new Array(12).fill(0);
+  if (pagu <= 0 || mode === 'empty') return arr;
+
+  const isRoutine = String(acc?.kodeAkun || '').startsWith('51') ||
+    acc?.outputKode === '2886.EBA.994' ||
+    String(acc?.kegiatanKode || '') === '2886';
+
+  if (mode === 'equal12' || (mode === 'routine_auto' && isRoutine)) {
+    const base = Math.floor(pagu / 12);
+    for (let i = 0; i < 11; i++) arr[i] = base;
+    arr[11] = pagu - base * 11;
+    return arr;
+  }
+
+  return arr; // 'routine_auto' untuk kegiatan teknis dibiarkan Rp 0 agar dijadwalkan Tim Kerja
+}
+
+function matchExistingPokAccount(inc, existingAccounts, usedIndices) {
+  const subInc = inc.subKomponenKode || (inc.subKomponen ? inc.subKomponen.charAt(0) : 'A');
+
+  let idx = existingAccounts.findIndex((ex, i) =>
+    !usedIndices.has(i) &&
+    ex.outputKode === inc.outputKode &&
+    ex.komponenKode === inc.komponenKode &&
+    (ex.subKomponenKode || (ex.subKomponen ? ex.subKomponen.charAt(0) : 'A')) === subInc &&
+    ex.kodeAkun === inc.kodeAkun
+  );
+
+  if (idx === -1) {
+    idx = existingAccounts.findIndex((ex, i) =>
+      !usedIndices.has(i) &&
+      ex.outputKode === inc.outputKode &&
+      ex.komponenKode === inc.komponenKode &&
+      ex.kodeAkun === inc.kodeAkun
+    );
+  }
+
+  if (idx === -1) {
+    idx = existingAccounts.findIndex((ex, i) =>
+      !usedIndices.has(i) &&
+      ex.kegiatanKode === inc.kegiatanKode &&
+      ex.komponenKode === inc.komponenKode &&
+      ex.kodeAkun === inc.kodeAkun
+    );
+  }
+
+  if (idx !== -1) {
+    usedIndices.add(idx);
+    return existingAccounts[idx];
+  }
+  return null;
+}
+
+/**
+ * SMART MERGE & MODE TAHUN BARU:
+ * - Jika isNewFiscalYear = true: mulai bersih dari nol, realisasi 0, jadwal RPD sesuai newYearMode.
+ * - Jika file tidak memuat kolom Jan-Des: pertahankan jadwal RPD & realisasi Jan-Des akun cocok.
+ */
+export function mergeImportedPokAccounts(incomingAccounts, existingAccounts = [], options = {}) {
+  const opts = typeof options === 'boolean' ? { hasMonthlyRpd: options } : (options || {});
+  const { hasMonthlyRpd = false, isNewFiscalYear = false, newYearMode = 'empty' } = opts;
+
   if (!Array.isArray(incomingAccounts) || incomingAccounts.length === 0) {
     return { accounts: [], matchedCount: 0, newCount: 0 };
   }
 
+  if (isNewFiscalYear) {
+    const freshAccounts = incomingAccounts.map((inc) => ({
+      ...inc,
+      rpdBulanan: hasMonthlyRpd ? inc.rpdBulanan : distributeNewYearRpd(inc, newYearMode),
+      realisasiAwal: hasMonthlyRpd ? inc.realisasiAwal : new Array(12).fill(0)
+    }));
+    return { accounts: freshAccounts, matchedCount: 0, newCount: freshAccounts.length };
+  }
+
   if (hasMonthlyRpd || !Array.isArray(existingAccounts) || existingAccounts.length === 0) {
+    // Tetap cocokkan ID & items dari existing bila file Excel tidak membawa items (misal Round-Trip)
+    const usedIndices = new Set();
+    const accountsWithItems = incomingAccounts.map((inc) => {
+      const match = matchExistingPokAccount(inc, existingAccounts, usedIndices);
+      if (!match) return inc;
+      return {
+        ...inc,
+        id: match.id,
+        items: (inc.items && inc.items.length > 0) ? inc.items : (match.items || [])
+      };
+    });
     return {
-      accounts: incomingAccounts,
+      accounts: accountsWithItems,
       matchedCount: incomingAccounts.length,
       newCount: 0
     };
   }
 
   const usedIndices = new Set();
-
-  const findMatch = (inc) => {
-    const subInc = inc.subKomponenKode || (inc.subKomponen ? inc.subKomponen.charAt(0) : 'A');
-
-    // Tier 1: Output + Komponen + SubKomponen + Akun
-    let idx = existingAccounts.findIndex((ex, i) =>
-      !usedIndices.has(i) &&
-      ex.outputKode === inc.outputKode &&
-      ex.komponenKode === inc.komponenKode &&
-      (ex.subKomponenKode || (ex.subKomponen ? ex.subKomponen.charAt(0) : 'A')) === subInc &&
-      ex.kodeAkun === inc.kodeAkun
-    );
-
-    // Tier 2: Output + Komponen + Akun
-    if (idx === -1) {
-      idx = existingAccounts.findIndex((ex, i) =>
-        !usedIndices.has(i) &&
-        ex.outputKode === inc.outputKode &&
-        ex.komponenKode === inc.komponenKode &&
-        ex.kodeAkun === inc.kodeAkun
-      );
-    }
-
-    // Tier 3: Kegiatan + Komponen + Akun
-    if (idx === -1) {
-      idx = existingAccounts.findIndex((ex, i) =>
-        !usedIndices.has(i) &&
-        ex.kegiatanKode === inc.kegiatanKode &&
-        ex.komponenKode === inc.komponenKode &&
-        ex.kodeAkun === inc.kodeAkun
-      );
-    }
-
-    if (idx !== -1) {
-      usedIndices.add(idx);
-      return existingAccounts[idx];
-    }
-    return null;
-  };
-
   let matchedCount = 0;
   let newCount = 0;
 
   const mergedAccounts = incomingAccounts.map((inc) => {
-    const match = findMatch(inc);
+    const match = matchExistingPokAccount(inc, existingAccounts, usedIndices);
     if (!match) {
       newCount++;
       return inc;
@@ -510,15 +622,12 @@ export function mergeImportedPokAccounts(incomingAccounts, existingAccounts = []
     const preservedReal = [...(match.realisasiAwal || new Array(12).fill(0))];
     const preservedRpd = [...(match.rpdBulanan || new Array(12).fill(0))];
 
-    // Selisih pagu revisi antara RKK baru dengan total RPD yang ada
     const currentRpdTotal = preservedRpd.reduce((a, b) => a + b, 0);
     let delta = (inc.pagu || 0) - currentRpdTotal;
 
     if (delta > 0) {
-      // Penambahan alokasi pagu diarahkan ke bulan Desember (akhir tahun)
       preservedRpd[11] = (preservedRpd[11] || 0) + delta;
     } else if (delta < 0) {
-      // Pengurangan/blokir pagu memangkas dari Desember mundur ke bulan sebelumnya tanpa mengganggu realisasi
       let toCut = Math.abs(delta);
       for (let mIdx = 11; mIdx >= 0 && toCut > 0; mIdx--) {
         const floorVal = preservedReal[mIdx] || 0;
@@ -527,7 +636,6 @@ export function mergeImportedPokAccounts(incomingAccounts, existingAccounts = []
         preservedRpd[mIdx] -= cut;
         toCut -= cut;
       }
-      // Jika masih tersisa selisih (misal karena RPD sudah di bawah realisasi), kurangi dari Desember min 0
       for (let mIdx = 11; mIdx >= 0 && toCut > 0; mIdx--) {
         const cut = Math.min(preservedRpd[mIdx] || 0, toCut);
         preservedRpd[mIdx] -= cut;
@@ -537,13 +645,74 @@ export function mergeImportedPokAccounts(incomingAccounts, existingAccounts = []
 
     return {
       ...inc,
-      id: match.id, // Pertahankan ID agar relasi transaksi SPJ yang sudah tertaut tetap utuh
+      id: match.id,
       rpdBulanan: preservedRpd,
       realisasiAwal: preservedReal
     };
   });
 
   return { accounts: mergedAccounts, matchedCount, newCount };
+}
+
+/**
+ * DIFF AUDIT: Bandingkan file import vs data POK aktif sebelum diterapkan
+ * untuk mendeteksi pagu naik, turun, akun baru/terhapus, dan bentrok antrean SPJ.
+ */
+export function analyzePokImportDiff(incomingAccounts = [], currentPokAccounts = []) {
+  const usedIndices = new Set();
+  const increased = [];
+  const decreased = [];
+  const added = [];
+  const conflicts = [];
+  let unchangedCount = 0;
+
+  incomingAccounts.forEach((inc) => {
+    const match = matchExistingPokAccount(inc, currentPokAccounts, usedIndices);
+    if (!match) {
+      added.push(inc);
+      return;
+    }
+
+    const oldPagu = Number(match.pagu) || 0;
+    const newPagu = Number(inc.pagu) || 0;
+    const delta = newPagu - oldPagu;
+
+    if (delta > 0) {
+      increased.push({ ...inc, oldPagu, newPagu, delta });
+    } else if (delta < 0) {
+      decreased.push({ ...inc, oldPagu, newPagu, delta });
+    } else {
+      unchangedCount++;
+    }
+
+    // Cek bentrok terhadap total realisasi + komitmen antrean SPJ berjalan
+    const committed = (Number(match.totalRealisasi) || 0) + (Number(match.komitmenOnProgress) || 0);
+    if (newPagu < committed) {
+      conflicts.push({
+        ...inc,
+        oldPagu,
+        newPagu,
+        committed,
+        shortfall: committed - newPagu
+      });
+    }
+  });
+
+  const removed = currentPokAccounts.filter((_, i) => !usedIndices.has(i));
+  const oldTotalPagu = currentPokAccounts.reduce((s, a) => s + (a.pagu || 0), 0);
+  const newTotalPagu = incomingAccounts.reduce((s, a) => s + (a.pagu || 0), 0);
+
+  return {
+    increased,
+    decreased,
+    added,
+    removed,
+    conflicts,
+    unchangedCount,
+    oldTotalPagu,
+    newTotalPagu,
+    totalDeltaPagu: newTotalPagu - oldTotalPagu
+  };
 }
 
 /**
@@ -575,9 +744,10 @@ export function exportRkkRpdToExcel(pokAccounts, metadata) {
       : acc.realisasiAwal.reduce((a, b) => a + b, 0);
     const sisa = (acc.pagu || 0) - totalRealisasi;
     const persen = acc.pagu > 0 ? ((totalRealisasi / acc.pagu) * 100).toFixed(1) + '%' : '0%';
+    const subKode = acc.subKomponenKode || (acc.subKomponen ? acc.subKomponen.charAt(0) : 'A');
 
     const r = [
-      `${acc.kegiatanKode} / ${acc.outputKode} / ${acc.komponenKode}`,
+      `${acc.kegiatanKode} / ${acc.outputKode} / ${acc.komponenKode} / ${subKode}`,
       acc.kodeAkun,
       `${acc.namaAkun} (${acc.outputNama || acc.kegiatanNama})`,
       acc.timKerja,
@@ -597,6 +767,47 @@ export function exportRkkRpdToExcel(pokAccounts, metadata) {
 
   const ws = XLSX.utils.aoa_to_sheet(rows);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'POK_RPD_2026');
+  XLSX.utils.book_append_sheet(wb, ws, `POK_RPD_${metadata?.tahun_anggaran || 2026}`);
   XLSX.writeFile(wb, `POK_RPD_BPS_Sambas_${metadata?.tahun_anggaran || 2026}_${new Date().toISOString().split('T')[0]}.xlsx`);
+}
+
+/**
+ * 4. EKSPOR REKAP HALAMAN III DIPA (KEGIATAN x JENIS BELANJA 51/52/53 x TRIWULAN)
+ */
+export function exportHalaman3DipaToExcel(hal3Rows, metadata) {
+  const header = [
+    'Program',
+    'Kegiatan',
+    'Jenis Belanja',
+    'Pagu Revisi (Rp)',
+    'TW I (RPD)',
+    'TW I (Realisasi)',
+    'TW II (RPD)',
+    'TW II (Realisasi)',
+    'TW III (RPD)',
+    'TW III (Realisasi)',
+    'TW IV (RPD)',
+    'TW IV (Realisasi)',
+    ...NAMA_BULAN.map(b => `${b} (RPD)`)
+  ];
+
+  const rows = [header];
+  hal3Rows.forEach(item => {
+    rows.push([
+      item.programKode,
+      `${item.kegiatanKode} — ${item.kegiatanNama}`,
+      `${item.jenisKode} (${item.jenisNama})`,
+      item.pagu,
+      item.twRpd[0], item.twReal[0],
+      item.twRpd[1], item.twReal[1],
+      item.twRpd[2], item.twReal[2],
+      item.twRpd[3], item.twReal[3],
+      ...item.rpdBulanan
+    ]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Rekap_Hal_III_DIPA');
+  XLSX.writeFile(wb, `Rekap_Halaman_III_DIPA_BPS_Sambas_${metadata?.tahun_anggaran || 2026}.xlsx`);
 }

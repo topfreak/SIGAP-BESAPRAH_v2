@@ -29,7 +29,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import { KODE_AKUN_LIST } from '../lib/seedData';
 import { getDeskActionAuthority, DESK_CONFIG } from '../lib/permissions';
-import { formatFileSize } from '../lib/documentVault';
+import { documentVault, formatFileSize } from '../lib/documentVault';
 import Badge from '../components/common/Badge';
 import DocumentViewerModal from '../components/common/DocumentViewerModal';
 
@@ -49,6 +49,45 @@ export default function DetailSPJPage() {
   const [docVerifyMap, setDocVerifyMap] = useState(() => transaction?.doc_verify_status || {});
 
   const canVerifyDocs = ['superadmin', 'ppk', 'bendahara', 'ppspm', 'kpa'].includes(currentUser?.role);
+  const canReuploadDocs = ['Draft', 'Perlu Perbaikan'].includes(transaction?.status_dokumen) || currentUser?.role === 'superadmin';
+
+  const handleReuploadDoc = async (docName, e) => {
+    const file = e.target.files?.[0];
+    if (!file || !transaction?.id) return;
+    if (file.size > 10 * 1024 * 1024) {
+      alert('Ukuran file maksimal 10 MB.');
+      e.target.value = '';
+      return;
+    }
+    try {
+      const fileId = `doc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      await documentVault.saveFile(fileId, file);
+      const fileMeta = {
+        fileId,
+        fileName: file.name,
+        fileSize: file.size,
+        fileType: file.type || 'application/pdf',
+        uploadedAt: new Date().toLocaleDateString('id-ID', {
+          day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+        })
+      };
+      const nextDocs = { ...(transaction.uploaded_docs || {}), [docName]: fileMeta };
+      const nextVerifyMap = { ...docVerifyMap };
+      delete nextVerifyMap[docName];
+      setDocVerifyMap(nextVerifyMap);
+      updateTransactionStatus(transaction.id, {
+        uploaded_docs: nextDocs,
+        doc_verify_status: nextVerifyMap,
+        catatan: `Dokumen perbaikan diunggah ulang: ${docName} (${file.name})`
+      });
+      setSuccessNotice(`Dokumen "${docName}" berhasil diperbarui (${file.name}).`);
+    } catch (err) {
+      console.error('Gagal mengganti file di DetailSPJ:', err);
+      alert('Gagal menyimpan berkas perbaikan ke sistem.');
+    } finally {
+      e.target.value = '';
+    }
+  };
 
   const handleVerifyDoc = (docName, status, reason = '') => {
     const nextMap = { ...docVerifyMap, [docName]: { status, reason, verifiedBy: currentUser?.nama || 'Verifikator', verifiedAt: new Date().toLocaleDateString('id-ID') } };
@@ -672,16 +711,30 @@ export default function DetailSPJPage() {
                     </div>
                   </label>
 
-                  {uploadedMeta && (
-                    <button
-                      type="button"
-                      onClick={() => setPreviewDoc({ docName: syarat, ...uploadedMeta })}
-                      className="px-2.5 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold text-[11px] flex items-center gap-1 shrink-0 transition"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>Buka / Cek</span>
-                    </button>
-                  )}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {uploadedMeta && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewDoc({ docName: syarat, ...uploadedMeta })}
+                        className="px-2.5 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold text-[11px] flex items-center gap-1 shrink-0 transition"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Buka / Cek</span>
+                      </button>
+                    )}
+                    {canReuploadDocs && (
+                      <label className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-[11px] flex items-center gap-1 shrink-0 cursor-pointer transition">
+                        <UploadCloud className="w-3.5 h-3.5" />
+                        <span>{uploadedMeta ? 'Ganti' : 'Unggah'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,image/*,.xlsx,.xls"
+                          className="hidden"
+                          onChange={(e) => handleReuploadDoc(syarat, e)}
+                        />
+                      </label>
+                    )}
+                  </div>
                 </div>
               );
             })}

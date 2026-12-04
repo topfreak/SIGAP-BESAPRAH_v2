@@ -25,6 +25,7 @@ import { usePok } from '../context/PokContext';
 import { KODE_AKUN_LIST, TIM_KERJA_LIST } from '../lib/seedData';
 import { calculateTaxes } from '../lib/taxEngine';
 import { documentVault, formatFileSize } from '../lib/documentVault';
+import { loadSuratTugasList } from '../lib/suratTugasData';
 import DocumentViewerModal from '../components/common/DocumentViewerModal';
 
 export default function FormSPJPage() {
@@ -37,10 +38,13 @@ export default function FormSPJPage() {
 
   // Default POK account match
   const defaultPokAccount = pokAccounts.find(a => a.kodeAkun === '521213') || pokAccounts[0];
+  const suratTugasList = useMemo(() => loadSuratTugasList(), []);
 
   // Form state
   const [formData, setFormData] = useState({
     uraian_kegiatan: '',
+    surat_tugas_id: '',
+    surat_tugas_nomor: '',
     tim_kerja: currentUser?.tim_kerja || 'Produksi',
     pj_kegiatan_nip: currentUser?.role === 'pj_kegiatan' ? currentUser?.nip_baru : (pegawaiList.find(p => p.role === 'pj_kegiatan')?.nip_baru || pegawaiList[0]?.nip_baru),
     mekanisme_ls_gup: 'LS',
@@ -167,6 +171,7 @@ export default function FormSPJPage() {
       no_spm_spp: `00${Math.floor(100 + Math.random() * 900)}A`,
       pok_account_id: formData.pok_account_id || null,
       pok_output_nama: selectedPok?.outputNama || '',
+      surat_tugas_nomor: formData.surat_tugas_nomor || null,
       kategori_belanja: currentAccount.kategori,
       kode_akun: formData.kode_akun,
       uraian_kegiatan: formData.uraian_kegiatan.trim() || (selectedPok ? `${selectedPok.outputNama} (${selectedPok.namaAkun})` : "Pengajuan SPJ Baru"),
@@ -304,6 +309,52 @@ export default function FormSPJPage() {
             <div className="text-[11px] text-purple-800 bg-white px-3 py-1 rounded-xl border border-purple-200 shadow-2xs">
               Anda dapat menginput SPJ untuk diri sendiri atau mewakili <strong>PJ Kegiatan</strong> lain.
             </div>
+          </div>
+
+          {/* Tarik Data Cepat dari Surat Tugas (Opsional untuk SPJ Perjadin) */}
+          <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-extrabold text-indigo-950 flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5 text-indigo-700" />
+                <span>Tarik Data Cepat dari Surat Tugas / Perjadin (Opsional)</span>
+              </label>
+              {formData.surat_tugas_nomor && (
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-900">
+                  ST: {formData.surat_tugas_nomor}
+                </span>
+              )}
+            </div>
+            <select
+              value={formData.surat_tugas_id}
+              onChange={(e) => {
+                const st = suratTugasList.find(item => item.id === e.target.value);
+                if (!st) {
+                  setFormData(prev => ({ ...prev, surat_tugas_id: '', surat_tugas_nomor: '' }));
+                  return;
+                }
+                const matchingPok = pokAccounts.find(
+                  a => a.kodeAkun === st.kode_akun_saran && a.timKerja?.toLowerCase() === st.tim_kerja?.toLowerCase()
+                ) || pokAccounts.find(a => a.kodeAkun === st.kode_akun_saran);
+                setFormData(prev => ({
+                  ...prev,
+                  surat_tugas_id: st.id,
+                  surat_tugas_nomor: st.nomor_st,
+                  uraian_kegiatan: `${st.kegiatan} (${st.tujuan}) — ST ${st.nomor_st}`,
+                  tim_kerja: st.tim_kerja || prev.tim_kerja,
+                  kode_akun: st.kode_akun_saran || prev.kode_akun,
+                  pok_account_id: matchingPok?.id || prev.pok_account_id,
+                  nominal_bruto: st.estimasi_biaya || prev.nominal_bruto
+                }));
+              }}
+              className="w-full px-3.5 py-2 bg-white border border-indigo-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            >
+              <option value="">-- Ketik manual atau pilih Surat Tugas BPS Sambas --</option>
+              {suratTugasList.map(st => (
+                <option key={st.id} value={st.id}>
+                  [{st.nomor_st}] {st.kegiatan} • {st.tujuan} ({st.petugas})
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="space-y-4">

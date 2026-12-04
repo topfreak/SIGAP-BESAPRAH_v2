@@ -9,11 +9,21 @@ const PokContext = createContext();
 const STORAGE_KEYS = {
   metadata: 'sigap_pok_metadata_v2',
   accounts: 'sigap_pok_accounts_v2',
-  rpdConfirmed: 'sigap_rpd_confirmed_v1'
+  rpdConfirmed: 'sigap_rpd_confirmed_v1',
+  bosCutoff: 'sigap_bos_cutoff_v1'
 };
 
 export function PokProvider({ children }) {
-  const { transactions } = useAuth();
+  const { transactions, markTransactionsSyncedToBos } = useAuth();
+
+  // Tanggal Cut-Off Sinkronisasi BOS (mencegah double counting SPJ lama setelah upload realisasi BOS)
+  const [bosSyncCutoffDate, setBosSyncCutoffDate] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.bosCutoff) || '';
+    } catch (e) {
+      return '';
+    }
+  });
 
   // State Metadata RKK SAKTI
   const [metadata, setMetadata] = useState(() => {
@@ -51,10 +61,11 @@ export function PokProvider({ children }) {
       localStorage.setItem(STORAGE_KEYS.metadata, JSON.stringify(metadata));
       localStorage.setItem(STORAGE_KEYS.accounts, JSON.stringify(rawPokAccounts));
       localStorage.setItem(STORAGE_KEYS.rpdConfirmed, JSON.stringify(rpdConfirmedMap));
+      localStorage.setItem(STORAGE_KEYS.bosCutoff, bosSyncCutoffDate || '');
     } catch (e) {
       console.error('Gagal menyimpan data POK ke localStorage:', e);
     }
-  }, [metadata, rawPokAccounts, rpdConfirmedMap]);
+  }, [metadata, rawPokAccounts, rpdConfirmedMap, bosSyncCutoffDate]);
 
   const rpdReminderStatus = useMemo(() => {
     return getRpdReminderStatus(new Date(), rpdConfirmedMap);
@@ -107,8 +118,13 @@ export function PokProvider({ children }) {
           linkedTransactions.push(tx);
 
           if (tx.status_dokumen === 'Selesai') {
-            // Tentukan bulan SP2D (default bulan aktif saat ini jika tidak ada tanggal_sp2d)
-            const dateStr = tx.tanggal_sp2d || tx.tanggal_proses || tx.tanggal_terima;
+            const dateStr = tx.tanggal_sp2d || tx.tanggal_proses || tx.tanggal_terima || '';
+            // ANTI DOUBLE-COUNTING: Lewati SPJ yang sudah ditandai tersinkron dengan laporan BOS
+            const isAlreadySyncedBos = Boolean(tx.sudah_sinkron_bos) ||
+              (bosSyncCutoffDate && dateStr && dateStr <= bosSyncCutoffDate);
+            if (isAlreadySyncedBos) {
+              return;
+            }
             let monthIdx = new Date().getMonth(); // 0-11
             if (dateStr) {
               const parsedDate = new Date(dateStr);
@@ -227,7 +243,10 @@ export function PokProvider({ children }) {
    * Menerapkan data POK baru hasil Import XLSX / PDF RKK SAKTI
    * Jika file tidak memuat kolom bulan (RKK murni), gabungkan cerdas dengan jadwal RPD & Realisasi baseline/aktif.
    */
-  const applyImportedPok = useCallback((newAccounts, newMetadata, hasMonthlyRpd = false) => {
+  const applyImportedPok = useCallback((newAccounts, newMetadata, options = {}) => {
+    const opts = typeof options === 'boolean' ? { hasMonthlyRpd: options } : (options || {});
+    const { hasMonthlyRpd = false, isNewFiscalYear = false, newYearMode = 'empty' } = opts;
+
     if (Array.isArray(newAccounts) && newAccounts.length > 0) {
       const baselineForMerge = rawPokAccounts.length >= INITIAL_POK_ACCOUNTS.length
         ? rawPokAccounts
@@ -235,20 +254,35 @@ export function PokProvider({ children }) {
       const { accounts: merged, matchedCount } = mergeImportedPokAccounts(
         newAccounts,
         baselineForMerge,
-        hasMonthlyRpd
+        { hasMonthlyRpd, isNewFiscalYear, newYearMode }
       );
       setRawPokAccounts(merged);
+
+      // Jika sinkronisasi membawa data realisasi 12 bulan BOS atau mulai tahun baru, tetapkan cut-off anti double-count
+      if (hasMonthlyRpd || isNewFiscalYear) {
+        const cutoff = new Date().toISOString().split('T')[0];
+        setBosSyncCutoffDate(cutoff);
+        if (markTransactionsSyncedToBos) markTransactionsSyncedToBos(cutoff);
+      }
+
       setMetadata(prev => ({
         ...prev,
         ...newMetadata,
-        sumber_import: !hasMonthlyRpd && matchedCount > 0
-          ? `${newMetadata?.sumber_import || 'Import RKK SAKTI'} • Smart Merge RPD 12 Bln (${matchedCount} akun)`
-          : (newMetadata?.sumber_import || prev.sumber_import)
+        sumber_import: isNewFiscalYear
+          ? `${newMetadata?.sumber_import || 'RKK Tahun Baru'} • Mode Tahun Baru (${newYearMode})`
+          : !hasMonthlyRpd && matchedCount > 0
+            ? `${newMetadata?.sumber_import || 'Import RKK SAKTI'} • Smart Merge RPD 12 Bln (${matchedCount} akun)`
+            : (newMetadata?.sumber_import || prev.sumber_import)
       }));
       return true;
     }
     return false;
-  }, [rawPokAccounts]);
+  }, [rawPokAccounts, markTransactionsSyncedToBos]);
+
+  const syncCutoffNow = useCallback((cutoffDate = new Date().toISOString().split('T')[0]) => {
+    setBosSyncCutoffDate(cutoffDate);
+    if (markTransactionsSyncedToBos) markTransactionsSyncedToBos(cutoffDate);
+  }, [markTransactionsSyncedToBos]);
 
   /**
    * Memperbarui jadwal penarikan RPD 12 bulan (atau memperbarui pagu revisi)
@@ -289,6 +323,8 @@ export function PokProvider({ children }) {
     rekapSatker,
     rpdConfirmedMap,
     rpdReminderStatus,
+    bosSyncCutoffDate,
+    syncCutoffNow,
     confirmQuarterlyRpdUpdate,
     clearQuarterlyRpdConfirmation,
     applyImportedPok,

@@ -27,7 +27,7 @@ import { usePok } from '../context/PokContext';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import { NAMA_BULAN, NAMA_BULAN_SINGKAT } from '../lib/pokRpdData';
-import { parseRkkExcel, parseRkkPdf, exportRkkRpdToExcel } from '../lib/rkkSaktiParser';
+import { parseRkkExcel, parseRkkPdf, exportRkkRpdToExcel, analyzePokImportDiff, exportHalaman3DipaToExcel } from '../lib/rkkSaktiParser';
 import { downloadRpdCalendarIcs } from '../lib/rpdReminder';
 
 export default function POKRPDPage() {
@@ -38,6 +38,8 @@ export default function POKRPDPage() {
     pokAccounts, 
     rekapSatker,
     rpdReminderStatus,
+    bosSyncCutoffDate,
+    syncCutoffNow,
     confirmQuarterlyRpdUpdate,
     clearQuarterlyRpdConfirmation,
     applyImportedPok, 
@@ -45,7 +47,8 @@ export default function POKRPDPage() {
     resetToDefaultPok 
   } = usePok();
 
-  // Filter states
+  // Filter & Tab states
+  const [activeTab, setActiveTab] = useState('matriks'); // 'matriks' | 'hal3'
   const [searchQuery, setSearchQuery] = useState('');
   const [filterProgram, setFilterProgram] = useState('Semua');
   const [filterTim, setFilterTim] = useState('Semua');
@@ -57,6 +60,8 @@ export default function POKRPDPage() {
   const [importLoading, setImportLoading] = useState(false);
   const [importError, setImportError] = useState('');
   const [importPreview, setImportPreview] = useState(null);
+  const [isNewFiscalYear, setIsNewFiscalYear] = useState(false);
+  const [newYearMode, setNewYearMode] = useState('routine_auto'); // 'empty' | 'equal12' | 'routine_auto'
 
   const [editingAccount, setEditingAccount] = useState(null);
   const [editRpdValues, setEditRpdValues] = useState(new Array(12).fill(0));
@@ -144,14 +149,62 @@ export default function POKRPDPage() {
 
   const confirmImport = () => {
     if (!importPreview) return;
-    applyImportedPok(
-      importPreview.accounts,
-      importPreview.metadata,
-      Boolean(importPreview.summary?.hasMonthlyRpd)
-    );
+    applyImportedPok(importPreview.accounts, importPreview.metadata, {
+      hasMonthlyRpd: Boolean(importPreview.summary?.hasMonthlyRpd),
+      isNewFiscalYear,
+      newYearMode
+    });
     setShowImportModal(false);
     setImportPreview(null);
+    setIsNewFiscalYear(false);
   };
+
+  // Diff Audit Pratinjau Perubahan Import vs Data Aktif
+  const importDiff = useMemo(() => {
+    if (!importPreview || !importPreview.accounts) return null;
+    return analyzePokImportDiff(importPreview.accounts, pokAccounts);
+  }, [importPreview, pokAccounts]);
+
+  // Rekap Format Halaman III DIPA (Kegiatan x Jenis Belanja 51/52/53)
+  const hal3Rows = useMemo(() => {
+    const JENIS_MAP = {
+      '51': 'Belanja Pegawai',
+      '52': 'Belanja Barang',
+      '53': 'Belanja Modal'
+    };
+    const grouped = {};
+    filteredAccounts.forEach((acc) => {
+      const jenisKode = String(acc.kodeAkun || '').slice(0, 2);
+      const key = `${acc.programKode}__${acc.kegiatanKode}__${jenisKode}`;
+      if (!grouped[key]) {
+        grouped[key] = {
+          key,
+          programKode: acc.programKode,
+          kegiatanKode: acc.kegiatanKode || '-',
+          kegiatanNama: acc.kegiatanNama || acc.outputNama || 'Kegiatan Satker',
+          jenisKode,
+          jenisNama: JENIS_MAP[jenisKode] || 'Belanja Lainnya',
+          pagu: 0,
+          rpdBulanan: new Array(12).fill(0),
+          realBulanan: new Array(12).fill(0),
+          twRpd: [0, 0, 0, 0],
+          twReal: [0, 0, 0, 0]
+        };
+      }
+      const g = grouped[key];
+      g.pagu += Number(acc.pagu) || 0;
+      for (let m = 0; m < 12; m++) {
+        const rpdM = Number(acc.rpdBulanan?.[m]) || 0;
+        const realM = Number(acc.realisasiGabungan?.[m]) || 0;
+        g.rpdBulanan[m] += rpdM;
+        g.realBulanan[m] += realM;
+        const tw = Math.floor(m / 3);
+        g.twRpd[tw] += rpdM;
+        g.twReal[tw] += realM;
+      }
+    });
+    return Object.values(grouped).sort((a, b) => a.key.localeCompare(b.key));
+  }, [filteredAccounts]);
 
   // Handle Buka Modal Geser RPD / Ubah Pagu
   const openShiftModal = (acc) => {
@@ -544,20 +597,120 @@ export default function POKRPDPage() {
         </select>
       </div>
 
-      {/* 5. TABEL MATRIKS POK & RPD 12 BULAN (JANUARI - DESEMBER) */}
+      {/* 5. TAB SWITCHER & TABEL MATRIKS POK / HALAMAN III DIPA */}
       <div className="bg-white rounded-3xl border border-purple-100 shadow-xs overflow-hidden">
-        <div className="p-4 bg-purple-50/60 border-b border-purple-100 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <FileSpreadsheet className="w-4 h-4 text-purple-700" />
-            <span className="text-xs font-extrabold text-purple-950 uppercase tracking-wider">
-              Matriks POK & Target RPD vs Realisasi (Januari – Desember {metadata.tahun_anggaran})
-            </span>
+        <div className="p-4 bg-purple-50/60 border-b border-purple-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('matriks')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 ${
+                activeTab === 'matriks'
+                  ? 'bg-purple-800 text-white shadow-xs'
+                  : 'bg-white text-slate-600 hover:bg-purple-100 border border-purple-150'
+              }`}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Matriks POK &amp; RPD 12 Bulan ({filteredAccounts.length} Akun)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('hal3')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 ${
+                activeTab === 'hal3'
+                  ? 'bg-purple-800 text-white shadow-xs'
+                  : 'bg-white text-slate-600 hover:bg-purple-100 border border-purple-150'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Rekap Halaman III DIPA (51/52/53)</span>
+            </button>
           </div>
-          <span className="text-[11px] text-slate-500">
-            Menampilkan <strong>{filteredAccounts.length}</strong> akun • Geser ke kanan untuk lihat 12 bulan &rarr;
-          </span>
+
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            {bosSyncCutoffDate && (
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
+                Cut-off Sinkron BOS: {bosSyncCutoffDate}
+              </span>
+            )}
+            {canEditRpd && (
+              <button
+                type="button"
+                onClick={() => {
+                  syncCutoffNow();
+                  addNotification({
+                    title: 'Cut-Off Sinkronisasi BOS Diperbarui',
+                    message: `Seluruh SPJ berstatus Arsip/Selesai s.d. hari ini ditandai sudah masuk laporan BOS (mencegah hitung ganda).`,
+                    type: 'success',
+                    category: 'rpd_reminder',
+                    targetRole: ['superadmin', 'kpa', 'ppk', 'bendahara'],
+                    link: '/pok-rpd'
+                  });
+                }}
+                className="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold transition"
+                title="Tandai SPJ yang sudah cair s.d. hari ini sudah masuk laporan BOS agar tidak terhitung dobel"
+              >
+                Tandai Tersinkron BOS
+              </button>
+            )}
+            {activeTab === 'hal3' && (
+              <button
+                type="button"
+                onClick={() => exportHalaman3DipaToExcel(hal3Rows, metadata)}
+                className="px-3 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold flex items-center gap-1.5 transition"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download Rekap Hal. III</span>
+              </button>
+            )}
+          </div>
         </div>
 
+        {activeTab === 'hal3' ? (
+          <div className="overflow-x-auto">
+            <div className="px-4 py-2.5 bg-indigo-50/70 border-b border-indigo-100 text-[11px] text-indigo-900">
+              Ringkasan otomatis per <strong>Kegiatan × Jenis Belanja (51/52/53)</strong> untuk memudahkan Operator SAKTI menyalin angka saat <strong>Pemutakhiran Halaman III DIPA</strong>.
+            </div>
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 font-bold text-[10px] uppercase border-b border-slate-200">
+                  <th className="py-3 px-3 min-w-[260px] border-r border-slate-200">Kegiatan</th>
+                  <th className="py-3 px-3 min-w-[160px] border-r border-slate-200">Jenis Belanja</th>
+                  <th className="py-3 px-3 text-right min-w-[120px] border-r border-slate-200">Pagu Revisi</th>
+                  <th className="py-3 px-3 text-right min-w-[115px] border-r border-slate-200 bg-purple-50/70">TW I (RPD)</th>
+                  <th className="py-3 px-3 text-right min-w-[115px] border-r border-slate-200 bg-purple-50/70">TW II (RPD)</th>
+                  <th className="py-3 px-3 text-right min-w-[115px] border-r border-slate-200 bg-purple-50/70">TW III (RPD)</th>
+                  <th className="py-3 px-3 text-right min-w-[115px] bg-purple-50/70">TW IV (RPD)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-purple-50">
+                {hal3Rows.map((row) => (
+                  <tr key={row.key} className="hover:bg-purple-50/30 transition">
+                    <td className="py-2.5 px-3 border-r border-slate-100">
+                      <span className="font-mono font-bold text-purple-900 bg-purple-100 px-1.5 py-0.5 rounded text-[10px] mr-1.5">
+                        {row.kegiatanKode}
+                      </span>
+                      <span className="font-semibold text-slate-800">{row.kegiatanNama}</span>
+                    </td>
+                    <td className="py-2.5 px-3 border-r border-slate-100">
+                      <span className="font-mono font-extrabold text-indigo-800 mr-1">{row.jenisKode}</span>
+                      <span className="text-slate-600">— {row.jenisNama}</span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 border-r border-slate-100">
+                      {formatCompactIDR(row.pagu)}
+                    </td>
+                    {[0, 1, 2, 3].map((tw) => (
+                      <td key={tw} className="py-2.5 px-3 text-right font-mono text-slate-700 border-r border-slate-100 last:border-r-0">
+                        <span className="block font-bold">{formatCompactIDR(row.twRpd[tw])}</span>
+                        <span className="block text-[10px] text-emerald-700">Real: {formatCompactIDR(row.twReal[tw])}</span>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -774,6 +927,7 @@ export default function POKRPDPage() {
             </tfoot>
           </table>
         </div>
+        )}
       </div>
 
       {/* =================================================================== */}
@@ -831,9 +985,9 @@ export default function POKRPDPage() {
                 </div>
               )}
 
-              {/* Pratinjau Hasil Pembacaan RKK SAKTI */}
-              {importPreview && (
-                <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3 animate-in fade-in">
+              {/* Pratinjau Hasil Pembacaan + Diff Audit RKK SAKTI */}
+              {importPreview && importDiff && (
+                <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3 animate-in fade-in max-h-[55vh] overflow-y-auto">
                   <div className="flex items-center justify-between border-b border-emerald-200 pb-2">
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="w-5 h-5 text-emerald-600" />
@@ -852,24 +1006,99 @@ export default function POKRPDPage() {
                       <span className="font-mono font-black text-emerald-900 text-sm">
                         {formatIDR(importPreview.summary.totalPagu)}
                       </span>
+                      {importDiff.totalDeltaPagu !== 0 && !isNewFiscalYear && (
+                        <span className={`block text-[10px] font-bold mt-0.5 ${importDiff.totalDeltaPagu > 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
+                          Selisih vs aktif: {importDiff.totalDeltaPagu > 0 ? '+' : ''}{formatIDR(importDiff.totalDeltaPagu)}
+                        </span>
+                      )}
                     </div>
                     <div className="p-2.5 bg-white rounded-xl border border-emerald-100">
                       <span className="text-[10px] text-slate-400 block">Struktur RPD Bulanan</span>
                       <span className="font-bold text-slate-800">
                         {importPreview.summary.hasMonthlyRpd
-                          ? 'Lengkap dari File (Jan–Des)'
-                          : 'Smart Merge (Pertahankan RPD Jan–Des)'}
+                          ? (importPreview.summary.isRoundTripExport ? 'Upload Balik Template RPD (Jan–Des)' : 'Lengkap dari File (Jan–Des)')
+                          : isNewFiscalYear
+                            ? 'Tahun Baru (Mulai Dari Nol)'
+                            : 'Smart Merge (Pertahankan RPD Jan–Des)'}
                       </span>
                     </div>
                   </div>
 
-                  {!importPreview.summary.hasMonthlyRpd && (
+                  {/* Ringkasan Diff Audit Perubahan */}
+                  {!isNewFiscalYear && (
+                    <div className="grid grid-cols-4 gap-2 text-center text-[11px]">
+                      <div className="p-2 rounded-xl bg-white border border-emerald-100">
+                        <span className="block font-black text-emerald-700">{importDiff.increased.length}</span>
+                        <span className="text-[10px] text-slate-500">Pagu Naik</span>
+                      </div>
+                      <div className="p-2 rounded-xl bg-white border border-amber-100">
+                        <span className="block font-black text-amber-700">{importDiff.decreased.length}</span>
+                        <span className="text-[10px] text-slate-500">Pagu Turun</span>
+                      </div>
+                      <div className="p-2 rounded-xl bg-white border border-indigo-100">
+                        <span className="block font-black text-indigo-700">{importDiff.added.length}</span>
+                        <span className="text-[10px] text-slate-500">Akun Baru</span>
+                      </div>
+                      <div className="p-2 rounded-xl bg-white border border-slate-200">
+                        <span className="block font-black text-slate-700">{importDiff.removed.length}</span>
+                        <span className="text-[10px] text-slate-500">Tidak Ada</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Alarm Merah Jika Pagu Baru < Realisasi + Antrean SPJ */}
+                  {!isNewFiscalYear && importDiff.conflicts.length > 0 && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-[11px] space-y-1">
+                      <p className="font-extrabold flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                        <span>Peringatan Bentrok Pagu ({importDiff.conflicts.length} Akun)!</span>
+                      </p>
+                      <p className="text-rose-800">
+                        Pagu revisi baru lebih kecil dari realisasi + antrean SPJ berjalan pada akun berikut:
+                      </p>
+                      {importDiff.conflicts.slice(0, 3).map((c, idx) => (
+                        <div key={idx} className="font-mono text-[10px] bg-white/80 px-2 py-1 rounded border border-rose-200 flex justify-between">
+                          <span className="truncate pr-2">{c.kodeAkun} ({c.outputKode})</span>
+                          <span className="font-bold text-rose-700 shrink-0">Kurang {formatCompactIDR(c.shortfall)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Opsi Mode Tahun Baru (2027) */}
+                  <div className="p-3 rounded-xl bg-white border border-purple-150 space-y-2 text-xs">
+                    <label className="flex items-center gap-2 cursor-pointer font-bold text-purple-950">
+                      <input
+                        type="checkbox"
+                        checked={isNewFiscalYear}
+                        onChange={(e) => setIsNewFiscalYear(e.target.checked)}
+                        className="rounded text-purple-700 focus:ring-purple-500"
+                      />
+                      <span>Mode Tahun Anggaran Baru (Mulai Kosong / Tidak Gabung Data Tahun Lalu)</span>
+                    </label>
+                    {isNewFiscalYear && !importPreview.summary.hasMonthlyRpd && (
+                      <div className="pl-6 space-y-1">
+                        <span className="block text-[10px] text-slate-500 font-semibold">Pilih Pola Pembagian RPD Awal (Jan–Des):</span>
+                        <select
+                          value={newYearMode}
+                          onChange={(e) => setNewYearMode(e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-purple-200 text-xs font-semibold text-slate-800 bg-purple-50/40"
+                        >
+                          <option value="routine_auto">Otomatis Pintar (51xxx &amp; Perkantoran Bagi 12 Bln, Survei Rp 0)</option>
+                          <option value="empty">Biarkan Kosong Semua (Rp 0 — Diisi Tim Kerja)</option>
+                          <option value="equal12">Bagi Rata 12 Bulan Penuh (Jan–Des)</option>
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  {!importPreview.summary.hasMonthlyRpd && !isNewFiscalYear && (
                     <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
                       File RKK SAKTI murni tidak memiliki kolom bulan Jan–Des. Sistem akan <strong>mempertahankan jadwal RPD &amp; realisasi Jan–Des yang sudah ada</strong> pada akun yang cocok dan hanya menyesuaikan selisih pagu revisi.
                     </div>
                   )}
 
-                  <div className="max-h-36 overflow-y-auto bg-white rounded-xl border border-emerald-100 p-2 text-[11px] space-y-1">
+                  <div className="max-h-32 overflow-y-auto bg-white rounded-xl border border-emerald-100 p-2 text-[11px] space-y-1">
                     {importPreview.accounts.slice(0, 6).map((a, i) => (
                       <div key={i} className="flex justify-between py-0.5 border-b border-slate-50 last:border-0">
                         <span className="truncate pr-3 text-slate-700">
