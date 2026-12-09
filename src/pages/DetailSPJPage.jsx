@@ -22,7 +22,6 @@ import {
   Users2,
   Banknote,
   ExternalLink,
-  ClipboardCheck,
   X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -53,8 +52,7 @@ export default function DetailSPJPage() {
   const [previewDoc, setPreviewDoc] = useState(null);
   const [docVerifyMap, setDocVerifyMap] = useState(() => transaction?.doc_verify_status || {});
 
-  // In-app Popup States (Tanpa alert / prompt bawaan browser)
-  const [showVerifyPopup, setShowVerifyPopup] = useState(false);
+  // In-app Popup States (Khusus konfirmasi penolakan berkas & peringatan in-app, tanpa dialog browser)
   const [rejectModal, setRejectModal] = useState({ isOpen: false, docName: '', reason: '' });
   const [popupNotice, setPopupNotice] = useState(null); // { title, message, tone: 'warning'|'error'|'info' }
 
@@ -177,32 +175,12 @@ export default function DetailSPJPage() {
     if (rejectedCount > 0) {
       showInAppNotice(
         'Pengesahan Berkas Ditahan',
-        `Tidak dapat ${actionLabel}: masih ada ${rejectedCount} dokumen syarat berstatus "Tidak Sesuai / Ditolak". Kembalikan ke Meja PJ untuk revisi atau sahkan dokumen tersebut melalui popup verifikasi.`,
+        `Tidak dapat ${actionLabel}: masih ada ${rejectedCount} dokumen syarat berstatus "Tidak Sesuai / Ditolak". Kembalikan ke Meja PJ untuk revisi atau tandai sesuai pada daftar syarat dokumen terlebih dahulu.`,
         'error'
       );
       return false;
     }
     return true;
-  };
-
-  const handleMarkAllDocsSah = () => {
-    const nextMap = { ...docVerifyMap };
-    const nextChecked = { ...checkedDocs };
-    syaratList.forEach((syarat) => {
-      nextMap[syarat] = {
-        status: 'sah',
-        reason: '',
-        verifiedBy: currentUser?.nama || 'Verifikator',
-        verifiedRole: currentUser?.role || 'verifikator',
-        verifiedAt: new Date().toLocaleDateString('id-ID')
-      };
-      nextChecked[syarat] = true;
-    });
-    setDocVerifyMap(nextMap);
-    setCheckedDocs(nextChecked);
-    if (updateTransactionStatus && transaction?.id) {
-      updateTransactionStatus(transaction.id, { doc_verify_status: nextMap });
-    }
   };
 
   // Actions per Desk
@@ -637,17 +615,7 @@ export default function DetailSPJPage() {
             </h3>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {canVerifyDocs && (
-              <button
-                type="button"
-                onClick={() => setShowVerifyPopup(true)}
-                className="px-3 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-xs transition"
-              >
-                <ClipboardCheck className="w-3.5 h-3.5 text-amber-300" />
-                <span>Verifikasi Berkas SPJ (Popup)</span>
-              </button>
-            )}
+          <div className="flex items-center gap-2">
             {authority.isSuperadminOverride && (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1">
                 <Crown className="w-3 h-3 text-amber-700" />
@@ -934,19 +902,7 @@ export default function DetailSPJPage() {
                 {rejectedCount > 0 && <span className="text-rose-600 font-bold ml-2">• {rejectedCount} Ditolak</span>}
               </p>
             </div>
-            <div className="flex flex-col items-end gap-1.5 shrink-0">
-              <span className="text-[10px] text-purple-700 font-semibold text-right max-w-[170px] truncate">{akun.nama}</span>
-              {canVerifyDocs && (
-                <button
-                  type="button"
-                  onClick={() => setShowVerifyPopup(true)}
-                  className="px-2.5 py-1 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-900 text-[10px] font-extrabold inline-flex items-center gap-1 transition"
-                >
-                  <ClipboardCheck className="w-3 h-3" />
-                  <span>Buka Popup Verifikasi</span>
-                </button>
-              )}
-            </div>
+            <span className="text-[10px] text-purple-700 font-semibold text-right max-w-[170px] truncate">{akun.nama}</span>
           </div>
 
           <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
@@ -1112,168 +1068,7 @@ export default function DetailSPJPage() {
         onVerifyChange={handleVerifyDoc}
       />
 
-      {/* POPUP 1: POPUP VERIFIKASI BERKAS SPJ TERPUSAT (TANPA DIALOG BROWSER) */}
-      {showVerifyPopup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-3 sm:p-6">
-          <div className="bg-white rounded-3xl shadow-2xl border border-purple-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in duration-150">
-            {/* Modal Header */}
-            <div className="px-6 py-4 bg-gradient-to-r from-[#250b52] to-[#4c1d95] text-white flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-[10px] font-bold text-amber-300 uppercase">
-                  <ClipboardCheck className="w-3.5 h-3.5" />
-                  <span>Popup Pemeriksaan Kelengkapan Berkas SPJ</span>
-                </div>
-                <h3 className="text-base font-extrabold truncate mt-0.5">
-                  [{noSpm}] {transaction.uraian_kegiatan}
-                </h3>
-                <p className="text-[11px] text-purple-200 truncate">
-                  MAK {transaction.kode_akun} • PJ: {transaction.pj_nama} • Terverifikasi Sah: {verifiedSahCount}/{syaratList.length}
-                  {rejectedCount > 0 ? ` • ${rejectedCount} Ditolak` : ''}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowVerifyPopup(false)}
-                className="p-2 rounded-xl bg-white/10 hover:bg-rose-500 text-white transition shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Progress & Quick Mark All */}
-            <div className="px-6 py-3 bg-purple-50/70 border-b border-purple-100 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex-1 min-w-[200px] space-y-1">
-                <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
-                  <span>Progres Pemeriksaan Dokumen ({verifiedSahCount}/{syaratList.length} Sah)</span>
-                  <span className="text-purple-800 font-mono">
-                    {syaratList.length > 0 ? Math.round((verifiedSahCount / syaratList.length) * 100) : 0}%
-                  </span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-purple-100 overflow-hidden">
-                  <div
-                    className="h-full bg-emerald-500 transition-all duration-300"
-                    style={{ width: `${syaratList.length > 0 ? Math.round((verifiedSahCount / syaratList.length) * 100) : 0}%` }}
-                  />
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleMarkAllDocsSah}
-                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1.5 shadow-xs transition"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Tandai Semua Syarat Sesuai</span>
-              </button>
-            </div>
-
-            {/* Daftar Dokumen di Dalam Popup */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-2.5">
-              {syaratList.map((syarat, idx) => {
-                const uploadedMeta = transaction.uploaded_docs?.[syarat];
-                const verifyEntry = docVerifyMap[syarat];
-                const isSah = verifyEntry?.status === 'sah' || checkedDocs[syarat] || transaction.kelengkapan_dokumen === 'LENGKAP';
-                const isRejected = verifyEntry?.status === 'ditolak';
-
-                return (
-                  <div
-                    key={idx}
-                    className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs transition ${
-                      isRejected
-                        ? 'bg-rose-50/70 border-rose-200'
-                        : isSah
-                          ? 'bg-emerald-50/50 border-emerald-200'
-                          : 'bg-white border-purple-100'
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className={`font-bold ${isRejected ? 'text-rose-900' : 'text-slate-900'}`}>
-                        {idx + 1}. {syarat}
-                      </p>
-                      <p className="text-[10px] text-slate-500 mt-0.5 truncate">
-                        {uploadedMeta ? `File terlampir: ${uploadedMeta.fileName} (${formatFileSize(uploadedMeta.fileSize)})` : 'Belum ada file digital terlampir (periksa fisik / minta unggah)'}
-                      </p>
-                      {verifyEntry?.status === 'sah' && (
-                        <span className="inline-block mt-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                          ✓ Sah oleh {verifyEntry.verifiedBy}
-                        </span>
-                      )}
-                      {isRejected && (
-                        <span className="inline-block mt-1 px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">
-                          ✕ Ditolak: {verifyEntry.reason}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {uploadedMeta && (
-                        <button
-                          type="button"
-                          onClick={() => setPreviewDoc({ docName: syarat, ...uploadedMeta })}
-                          className="px-2.5 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold text-[11px] flex items-center gap-1"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Lihat File</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleVerifyDoc(syarat, verifyEntry?.status === 'sah' ? null : 'sah')}
-                        className={`px-3 py-1.5 rounded-xl font-bold text-[11px] flex items-center gap-1 border transition ${
-                          verifyEntry?.status === 'sah'
-                            ? 'bg-emerald-600 text-white border-emerald-700'
-                            : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'
-                        }`}
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Sesuai</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setRejectModal({
-                            isOpen: true,
-                            docName: syarat,
-                            reason: verifyEntry?.reason || 'Dokumen tidak sesuai / belum lengkap'
-                          })
-                        }
-                        className={`px-3 py-1.5 rounded-xl font-bold text-[11px] flex items-center gap-1 border transition ${
-                          isRejected
-                            ? 'bg-rose-600 text-white border-rose-700'
-                            : 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50'
-                        }`}
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                        <span>Tolak</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Footer Popup Verifikasi */}
-            <div className="px-6 py-4 bg-slate-50 border-t border-purple-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <span className="text-slate-600 font-medium">
-                {rejectedCount > 0
-                  ? `Perhatian: ${rejectedCount} dokumen ditolak — silakan kembalikan ke PJ untuk perbaikan.`
-                  : 'Hasil verifikasi otomatis tersimpan pada jejak berkas SPJ.'}
-              </span>
-              <div className="flex items-center gap-2 self-end sm:self-auto">
-                <button
-                  type="button"
-                  onClick={() => setShowVerifyPopup(false)}
-                  className="px-5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs shadow-sm"
-                >
-                  Selesai & Tutup Popup
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* POPUP 2: MODAL PENOLAKAN DOKUMEN IN-APP (MENGGANTIKAN WINDOW.PROMPT) */}
+      {/* POPUP KONFIRMASI PENOLAKAN DOKUMEN IN-APP (SAAT TOMBOL X DIKLIK, MENGGANTIKAN WINDOW.PROMPT) */}
       {rejectModal.isOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
           <div className="bg-white rounded-3xl shadow-2xl border border-rose-200 w-full max-w-md p-6 space-y-4 animate-in zoom-in-95 duration-150">
