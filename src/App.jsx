@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import MainLayout from './components/layout/MainLayout';
 
@@ -6,24 +6,39 @@ import MainLayout from './components/layout/MainLayout';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 
+// Helper agar halaman lazy-load otomatis muat ulang 1x jika hash chunk berubah setelah deploy Vercel baru
+function lazyWithRetry(importer) {
+  return lazy(() =>
+    importer().catch((err) => {
+      const key = 'sigap_chunk_reloaded';
+      if (typeof window !== 'undefined' && !sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, '1');
+        window.location.reload();
+        return new Promise(() => {});
+      }
+      throw err;
+    })
+  );
+}
+
 // Lazy-loaded Authenticated Pages (Code Splitting)
-const DashboardPage = lazy(() => import('./pages/DashboardPage'));
-const ProfilePage = lazy(() => import('./pages/ProfilePage'));
-const DaftarSPJPage = lazy(() => import('./pages/DaftarSPJPage'));
-const FormSPJPage = lazy(() => import('./pages/FormSPJPage'));
-const DetailSPJPage = lazy(() => import('./pages/DetailSPJPage'));
-const POKRPDPage = lazy(() => import('./pages/POKRPDPage'));
-const PanduanAlurPage = lazy(() => import('./pages/PanduanAlurPage'));
-const PanduanAkunPage = lazy(() => import('./pages/PanduanAkunPage'));
-const KalkulatorPajakPage = lazy(() => import('./pages/KalkulatorPajakPage'));
-const JadwalKegiatanPage = lazy(() => import('./pages/JadwalKegiatanPage'));
-const MonitoringMitraPage = lazy(() => import('./pages/MonitoringMitraPage'));
-const RekapitulasiPage = lazy(() => import('./pages/RekapitulasiPage'));
-const LacakBerkasPage = lazy(() => import('./pages/LacakBerkasPage'));
-const MasterPegawaiPage = lazy(() => import('./pages/MasterPegawaiPage'));
-const MasterWilayahPage = lazy(() => import('./pages/MasterWilayahPage'));
-const MasterAkunPage = lazy(() => import('./pages/MasterAkunPage'));
-const PengaturanPage = lazy(() => import('./pages/PengaturanPage'));
+const DashboardPage = lazyWithRetry(() => import('./pages/DashboardPage'));
+const ProfilePage = lazyWithRetry(() => import('./pages/ProfilePage'));
+const DaftarSPJPage = lazyWithRetry(() => import('./pages/DaftarSPJPage'));
+const FormSPJPage = lazyWithRetry(() => import('./pages/FormSPJPage'));
+const DetailSPJPage = lazyWithRetry(() => import('./pages/DetailSPJPage'));
+const POKRPDPage = lazyWithRetry(() => import('./pages/POKRPDPage'));
+const PanduanAlurPage = lazyWithRetry(() => import('./pages/PanduanAlurPage'));
+const PanduanAkunPage = lazyWithRetry(() => import('./pages/PanduanAkunPage'));
+const KalkulatorPajakPage = lazyWithRetry(() => import('./pages/KalkulatorPajakPage'));
+const JadwalKegiatanPage = lazyWithRetry(() => import('./pages/JadwalKegiatanPage'));
+const MonitoringMitraPage = lazyWithRetry(() => import('./pages/MonitoringMitraPage'));
+const RekapitulasiPage = lazyWithRetry(() => import('./pages/RekapitulasiPage'));
+const LacakBerkasPage = lazyWithRetry(() => import('./pages/LacakBerkasPage'));
+const MasterPegawaiPage = lazyWithRetry(() => import('./pages/MasterPegawaiPage'));
+const MasterWilayahPage = lazyWithRetry(() => import('./pages/MasterWilayahPage'));
+const MasterAkunPage = lazyWithRetry(() => import('./pages/MasterAkunPage'));
+const PengaturanPage = lazyWithRetry(() => import('./pages/PengaturanPage'));
 
 function PageLoader() {
   return (
@@ -37,6 +52,14 @@ function PageLoader() {
 }
 
 export default function App() {
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem('sigap_chunk_reloaded');
+    } catch {
+      // Abaikan jika sessionStorage tidak tersedia
+    }
+  }, []);
+
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
