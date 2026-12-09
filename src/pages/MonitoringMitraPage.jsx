@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Users2,
@@ -134,13 +134,34 @@ export default function MonitoringMitraPage() {
 
   const [previewModal, setPreviewModal] = useState(null); // { kind: 'SPK'|'BAST', contract, mitra, html }
 
+  const isFirstMitraMount = useRef(true);
+  const isFirstContractsMount = useRef(true);
+
   useEffect(() => {
-    saveMitraList(mitraList);
+    if (isFirstMitraMount.current) {
+      isFirstMitraMount.current = false;
+      return;
+    }
+    saveMitraList(mitraList, true);
   }, [mitraList]);
 
   useEffect(() => {
-    saveMitraContracts(contracts);
+    if (isFirstContractsMount.current) {
+      isFirstContractsMount.current = false;
+      return;
+    }
+    saveMitraContracts(contracts, true);
   }, [contracts]);
+
+  useEffect(() => {
+    const handleCloudSynced = () => {
+      setMitraList(loadMitraList());
+      setContracts(loadMitraContracts());
+      setSpkConfig(loadSpkNumberingConfig());
+    };
+    window.addEventListener('sigap-mitra-synced', handleCloudSynced);
+    return () => window.removeEventListener('sigap-mitra-synced', handleCloudSynced);
+  }, []);
 
   const role = currentUser?.role || 'pegawai';
   const canManageMitra = ['superadmin', 'ppk', 'pj_kegiatan', 'pegawai'].includes(role);

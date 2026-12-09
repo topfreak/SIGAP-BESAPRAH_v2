@@ -5,6 +5,8 @@
  * BPS Kabupaten Sambas
  */
 
+import { upsertAppSettingCloud } from './supabaseSync';
+
 export const DESK_CONFIG = {
   Draft: {
     deskName: 'Meja PJ Kegiatan (Draf Pengajuan)',
@@ -76,10 +78,11 @@ export function loadNationalHolidays() {
 
 export function saveNationalHolidays(list) {
   try {
+    const clean = Array.from(new Set((list || []).filter(Boolean))).sort();
     if (typeof localStorage !== 'undefined') {
-      const clean = Array.from(new Set((list || []).filter(Boolean))).sort();
       localStorage.setItem(HOLIDAY_STORAGE_KEY, JSON.stringify(clean));
     }
+    upsertAppSettingCloud('national_holidays', clean);
   } catch (e) { }
 }
 

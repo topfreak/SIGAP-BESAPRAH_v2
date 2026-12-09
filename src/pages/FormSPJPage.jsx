@@ -548,12 +548,13 @@ export default function FormSPJPage() {
 
     const fileId = `doc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     try {
-      await documentVault.saveFile(fileId, file);
+      const savedRec = await documentVault.saveFile(fileId, file);
       setUploadedDocs(prev => ({
         ...prev,
         [docName]: {
           docName,
           fileId,
+          storagePath: savedRec?.storagePath || '',
           fileName: file.name,
           fileSize: file.size,
           fileType: file.type,
@@ -568,7 +569,7 @@ export default function FormSPJPage() {
   const handleRemoveUploadedFile = async (docName) => {
     const existing = uploadedDocs[docName];
     if (existing?.fileId) {
-      await documentVault.deleteFile(existing.fileId);
+      await documentVault.deleteFile(existing.fileId, existing.storagePath);
     }
     setUploadedDocs(prev => {
       const next = { ...prev };

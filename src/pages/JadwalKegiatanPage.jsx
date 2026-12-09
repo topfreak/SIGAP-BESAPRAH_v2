@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Calendar as CalendarIcon,
@@ -78,9 +78,25 @@ export default function JadwalKegiatanPage() {
     catatan: ''
   });
 
+  const isFirstScheduleMount = useRef(true);
+  const [cloudTick, setCloudTick] = useState(0);
+
   useEffect(() => {
-    savePpkSchedules(ppkSchedules);
+    if (isFirstScheduleMount.current) {
+      isFirstScheduleMount.current = false;
+      return;
+    }
+    savePpkSchedules(ppkSchedules, true);
   }, [ppkSchedules]);
+
+  useEffect(() => {
+    const handleCloudSynced = () => {
+      setPpkSchedules(loadPpkSchedules());
+      setCloudTick(c => c + 1);
+    };
+    window.addEventListener('sigap-mitra-synced', handleCloudSynced);
+    return () => window.removeEventListener('sigap-mitra-synced', handleCloudSynced);
+  }, []);
 
   const role = currentUser?.role || 'pegawai';
   const isPpkMode = role === 'ppk' || role === 'superadmin';
@@ -219,7 +235,7 @@ export default function JadwalKegiatanPage() {
     }
 
     return events;
-  }, [transactions, pokAccounts, ppkSchedules, viewMonth, viewYear, rpdReminderStatus]);
+  }, [transactions, pokAccounts, ppkSchedules, viewMonth, viewYear, rpdReminderStatus, cloudTick]);
 
   const filteredEvents = useMemo(() => {
     if (filterCategory === 'Semua') return allEvents;

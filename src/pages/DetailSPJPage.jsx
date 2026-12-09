@@ -96,9 +96,10 @@ export default function DetailSPJPage() {
     }
     try {
       const fileId = `doc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      await documentVault.saveFile(fileId, file);
+      const savedRec = await documentVault.saveFile(fileId, file);
       const fileMeta = {
         fileId,
+        storagePath: savedRec?.storagePath || '',
         fileName: file.name,
         fileSize: file.size,
         fileType: file.type || 'application/pdf',

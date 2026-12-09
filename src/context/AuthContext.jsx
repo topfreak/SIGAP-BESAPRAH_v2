@@ -4,7 +4,20 @@ import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { getDeskActionAuthority, canActOnTransaction } from '../lib/permissions';
 import { hashPasswordSync, verifyPasswordSync, normalizeUserSecurity, stripUserSecrets } from '../lib/security';
 import { removeStorageKeys } from '../lib/storageAdapter';
-import { syncMitraAssignmentsFromSpj, resyncMitraAssignmentsFromSpj } from '../lib/mitraData';
+import { syncMitraAssignmentsFromSpj, resyncMitraAssignmentsFromSpj, hydrateMitraDomainFromCloud } from '../lib/mitraData';
+import {
+  fetchUsersCloud,
+  upsertUsersCloud,
+  deleteUserCloud,
+  fetchTransactionsCloud,
+  upsertTransactionCloud,
+  upsertTransactionsBatchCloud,
+  fetchRekonCloud,
+  upsertRekonCloud,
+  fetchAppSettingCloud,
+  upsertAppSettingCloud,
+  rowToTx
+} from '../lib/supabaseSync';
 
 const AuthContext = createContext();
 
@@ -229,6 +242,94 @@ export function AuthProvider({ children }) {
     localStorage.setItem('sigap_rekon', JSON.stringify(rekonList));
   }, [rekonList]);
 
+  // Hidrasi & Sinkronisasi Real-Time dari Supabase PostgreSQL
+  const [cloudSyncedAt, setCloudSyncedAt] = useState(null);
+  const refreshAuthFromCloud = async () => {
+    if (!isSupabaseConfigured || !supabase) return false;
+    try {
+      const [cloudUsers, cloudTxs, cloudRekon, cloudTimeout] = await Promise.all([
+        fetchUsersCloud(),
+        fetchTransactionsCloud(),
+        fetchRekonCloud(),
+        fetchAppSettingCloud('session_timeout_minutes')
+      ]);
+
+      if (cloudUsers !== null) {
+        if (cloudUsers.length > 0) {
+          setUsers(cloudUsers.map(sanitizeUser));
+        } else if (users.length > 0) {
+          upsertUsersCloud(users);
+        }
+      }
+
+      if (cloudTxs !== null) {
+        if (cloudTxs.length > 0) {
+          setTransactions(cloudTxs);
+        } else if (transactions.length > 0) {
+          upsertTransactionsBatchCloud(transactions);
+        }
+      }
+
+      if (cloudRekon !== null) {
+        if (cloudRekon.length > 0) {
+          setRekonList(cloudRekon);
+        } else if (rekonList.length > 0) {
+          upsertRekonCloud(rekonList);
+        }
+      }
+
+      if (cloudTimeout !== null && !isNaN(Number(cloudTimeout))) {
+        setSessionTimeoutMinutes(Number(cloudTimeout));
+      }
+
+      // Hidrasi juga data Mitra, SPK/BAST bulanan, Jadwal PPK & Penomoran
+      await hydrateMitraDomainFromCloud();
+      setCloudSyncedAt(new Date().toISOString());
+      return true;
+    } catch (e) {
+      console.warn('[AuthContext] Cloud hydration fallback lokal:', e.message);
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    refreshAuthFromCloud();
+
+    const channel = supabase
+      .channel('sigap-spj-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'pengajuan_spj' },
+        (payload) => {
+          if (payload.eventType === 'DELETE' && payload.old?.id) {
+            setTransactions(prev => prev.filter(t => t.id !== payload.old.id));
+            return;
+          }
+          if (payload.new) {
+            const incoming = rowToTx(payload.new);
+            if (!incoming?.id) return;
+            setTransactions(prev => {
+              const idx = prev.findIndex(t => t.id === incoming.id);
+              if (idx >= 0) {
+                const next = [...prev];
+                next[idx] = incoming;
+                return next;
+              }
+              return [incoming, ...prev];
+            });
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      try {
+        supabase.removeChannel(channel);
+      } catch (e) { }
+    };
+  }, []);
+
   // Check if current user can access a route (strictly avoids prefix leak on /pengajuan-spj/baru)
   const canAccess = (path) => {
     const cleanPath = String(path || '/').split('?')[0];
@@ -322,6 +423,7 @@ export function AuthProvider({ children }) {
     try {
       localStorage.setItem(SESSION_TIMEOUT_KEY, String(valid));
     } catch (e) { }
+    upsertAppSettingCloud('session_timeout_minutes', valid);
     extendSession();
   };
 
@@ -426,7 +528,9 @@ export function AuthProvider({ children }) {
     }
 
     const newHash = hashPasswordSync(newPassword, targetUser.username);
-    setUsers(prev => prev.map(u => u.username === targetUser.username ? { ...u, passwordHash: newHash } : u));
+    const updatedUser = { ...targetUser, passwordHash: newHash };
+    setUsers(prev => prev.map(u => u.username === targetUser.username ? updatedUser : u));
+    upsertUsersCloud([updatedUser]);
     return { success: true, message: 'Kata sandi berhasil diperbarui!' };
   };
 
@@ -480,24 +584,29 @@ export function AuthProvider({ children }) {
     };
 
     setUsers(prev => [newUser, ...prev]);
+    upsertUsersCloud([newUser]);
     return { success: true, user: newUser, message: `Akun ${newUser.nama} (${newUser.username}) berhasil ditambahkan!` };
   };
 
   // Superadmin: Update User Details
   const updateUser = (identifier, updates) => {
-    setUsers(prev => prev.map(u => {
+    let changedUser = null;
+    const nextUsers = users.map(u => {
       const isMatch = (u.nip_baru && u.nip_baru !== '-' && u.nip_baru === identifier) ||
         (u.username && u.username === identifier) ||
         u.nip_baru === identifier;
       if (isMatch) {
         const updated = { ...u, ...updates };
+        changedUser = updated;
         if (currentUser?.nip_baru === identifier || currentUser?.username === identifier) {
           setCurrentUser(updated);
         }
         return updated;
       }
       return u;
-    }));
+    });
+    setUsers(nextUsers);
+    if (changedUser) upsertUsersCloud([changedUser]);
     return { success: true, message: 'Data akun berhasil diperbarui.' };
   };
 
@@ -511,26 +620,28 @@ export function AuthProvider({ children }) {
       return { success: false, message: 'Kata sandi baru minimal 6 karakter.' };
     }
 
-    let foundTarget = false;
-    setUsers(prev => prev.map(u => {
+    let foundTarget = null;
+    const nextUsers = users.map(u => {
       const isMatch = (u.nip_baru && u.nip_baru !== '-' && u.nip_baru === identifier) ||
         (u.username && u.username === identifier) ||
         u.nip_baru === identifier;
       if (isMatch) {
-        foundTarget = true;
         const updated = { ...u, passwordHash: hashPasswordSync(newPassword, u.username) };
+        foundTarget = updated;
         if (currentUser?.nip_baru === identifier || currentUser?.username === identifier) {
           setCurrentUser(stripUserSecrets(updated));
         }
         return updated;
       }
       return u;
-    }));
+    });
 
     if (!foundTarget) {
       return { success: false, message: 'Pengguna tersebut tidak ditemukan.' };
     }
 
+    setUsers(nextUsers);
+    upsertUsersCloud([foundTarget]);
     return { success: true, message: 'Kata sandi pengguna berhasil diubah.' };
   };
 
@@ -544,12 +655,19 @@ export function AuthProvider({ children }) {
       return { success: false, message: 'Tidak dapat menghapus akun Anda sendiri yang sedang aktif digunakan.' };
     }
 
+    const removedTarget = users.find(u =>
+      (u.nip_baru && u.nip_baru !== '-' && u.nip_baru === identifier) ||
+      (u.username && u.username === identifier) ||
+      u.nip_baru === identifier
+    );
+
     setUsers(prev => prev.filter(u => {
       const isMatch = (u.nip_baru && u.nip_baru !== '-' && u.nip_baru === identifier) ||
         (u.username && u.username === identifier) ||
         u.nip_baru === identifier;
       return !isMatch;
     }));
+    if (removedTarget) deleteUserCloud(removedTarget);
     return { success: true, message: 'Akun pegawai berhasil dihapus dari sistem.' };
   };
 
@@ -573,6 +691,7 @@ export function AuthProvider({ children }) {
       created_at: new Date().toISOString()
     };
     setTransactions(prev => [tx, ...prev]);
+    upsertTransactionCloud(tx);
     // Sinkronkan penugasan petugas mitra ke basis data Manajemen Mitra & SPK/BAST (termasuk Draft SPJ)
     try {
       syncMitraAssignmentsFromSpj(tx);
@@ -585,97 +704,93 @@ export function AuthProvider({ children }) {
    * sekaligus menyinkronkan ulang Daftar Uraian Tugas SPK & BAST bulan berjalan.
    */
   const updateTransaction = (id, updatedFields, editNote = 'Pembaruan data personil, volume & nilai SPJ') => {
-    let savedTx = null;
-    setTransactions(prev => prev.map(t => {
-      if (t.id !== id) return t;
-      let targetMeja = updatedFields.meja_berkas || t.meja_berkas;
-      const targetStatus = updatedFields.status_dokumen || t.status_dokumen;
-      if (!updatedFields.meja_berkas) {
-        if (targetStatus === 'Draft') targetMeja = 'Draft Pra-Kegiatan (Meja PJ)';
-        else if (targetStatus === 'Di PPK') targetMeja = 'Meja PPK (Peninjauan Komitmen & SPP)';
-        else if (targetStatus === 'Di Bendahara') targetMeja = 'Meja Bendahara (Pilih LS/GUP, Verifikasi Kuitansi & Pajak)';
-        else if (targetStatus === 'Di PPSPM') targetMeja = 'Meja PPSPM (Pengujian Formal & Penerbitan SPM)';
-        else if (targetStatus === 'Perlu Perbaikan') targetMeja = 'Meja PJ Kegiatan (Revisi Dokumen)';
-      }
+    const existingTx = transactions.find(t => t.id === id);
+    if (!existingTx) return null;
 
-      const editLog = {
-        id: `log-edit-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-        timestamp: new Date().toISOString(),
-        actor_nama: currentUser?.nama || 'Pengaju',
-        actor_nip: currentUser?.nip_baru || '-',
-        actor_role: currentUser?.role || 'pegawai',
-        meja_asal: t.meja_berkas || targetMeja,
-        meja_tujuan: targetMeja,
-        status_tujuan: targetStatus,
-        catatan: editNote
-      };
-
-      const existingLogs = Array.isArray(t.logs) ? t.logs : [];
-      savedTx = {
-        ...t,
-        ...updatedFields,
-        meja_berkas: targetMeja,
-        status_dokumen: targetStatus,
-        updated_at: new Date().toISOString(),
-        logs: [editLog, ...existingLogs]
-      };
-      return savedTx;
-    }));
-
-    if (savedTx) {
-      try {
-        resyncMitraAssignmentsFromSpj(savedTx);
-      } catch (e) { }
+    let targetMeja = updatedFields.meja_berkas || existingTx.meja_berkas;
+    const targetStatus = updatedFields.status_dokumen || existingTx.status_dokumen;
+    if (!updatedFields.meja_berkas) {
+      if (targetStatus === 'Draft') targetMeja = 'Draft Pra-Kegiatan (Meja PJ)';
+      else if (targetStatus === 'Di PPK') targetMeja = 'Meja PPK (Peninjauan Komitmen & SPP)';
+      else if (targetStatus === 'Di Bendahara') targetMeja = 'Meja Bendahara (Pilih LS/GUP, Verifikasi Kuitansi & Pajak)';
+      else if (targetStatus === 'Di PPSPM') targetMeja = 'Meja PPSPM (Pengujian Formal & Penerbitan SPM)';
+      else if (targetStatus === 'Perlu Perbaikan') targetMeja = 'Meja PJ Kegiatan (Revisi Dokumen)';
     }
+
+    const editLog = {
+      id: `log-edit-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      timestamp: new Date().toISOString(),
+      actor_nama: currentUser?.nama || 'Pengaju',
+      actor_nip: currentUser?.nip_baru || '-',
+      actor_role: currentUser?.role || 'pegawai',
+      meja_asal: existingTx.meja_berkas || targetMeja,
+      meja_tujuan: targetMeja,
+      status_tujuan: targetStatus,
+      catatan: editNote
+    };
+
+    const existingLogs = Array.isArray(existingTx.logs) ? existingTx.logs : [];
+    const savedTx = {
+      ...existingTx,
+      ...updatedFields,
+      meja_berkas: targetMeja,
+      status_dokumen: targetStatus,
+      updated_at: new Date().toISOString(),
+      logs: [editLog, ...existingLogs]
+    };
+
+    setTransactions(prev => prev.map(t => (t.id === id ? savedTx : t)));
+    upsertTransactionCloud(savedTx);
+    try {
+      resyncMitraAssignmentsFromSpj(savedTx);
+    } catch (e) { }
     return savedTx;
   };
 
   const updateTransactionStatus = (id, updates) => {
-    let updatedTxRef = null;
-    setTransactions(prev => prev.map(t => {
-      if (t.id === id) {
-        let meja = t.meja_berkas;
-        if (updates.status_dokumen === 'Draft') meja = 'Draft Pra-Kegiatan (Meja PJ)';
-        else if (updates.status_dokumen === 'Di PPK') meja = 'Meja PPK (Peninjauan Komitmen & SPP)';
-        else if (updates.status_dokumen === 'Di Bendahara') meja = 'Meja Bendahara (Pilih LS/GUP, Verifikasi Kuitansi & Pajak)';
-        else if (updates.status_dokumen === 'Di PPSPM') meja = 'Meja PPSPM (Pengujian Formal & Penerbitan SPM)';
-        else if (updates.status_dokumen === 'Menunggu Pencairan') meja = 'Meja Bendahara (Menunggu Pencairan Dana SPM)';
-        else if (updates.status_dokumen === 'Perlu Perbaikan') meja = 'Meja PJ Kegiatan (Revisi Dokumen)';
-        else if (updates.status_dokumen === 'Selesai') meja = 'Meja Arsip Keuangan (Lunas / SP2D Terbit)';
+    const existingTx = transactions.find(t => t.id === id);
+    if (!existingTx) return;
 
-        const targetMeja = updates.meja_berkas || meja;
-        const targetStatus = updates.status_dokumen || t.status_dokumen;
+    let meja = existingTx.meja_berkas;
+    if (updates.status_dokumen === 'Draft') meja = 'Draft Pra-Kegiatan (Meja PJ)';
+    else if (updates.status_dokumen === 'Di PPK') meja = 'Meja PPK (Peninjauan Komitmen & SPP)';
+    else if (updates.status_dokumen === 'Di Bendahara') meja = 'Meja Bendahara (Pilih LS/GUP, Verifikasi Kuitansi & Pajak)';
+    else if (updates.status_dokumen === 'Di PPSPM') meja = 'Meja PPSPM (Pengujian Formal & Penerbitan SPM)';
+    else if (updates.status_dokumen === 'Menunggu Pencairan') meja = 'Meja Bendahara (Menunggu Pencairan Dana SPM)';
+    else if (updates.status_dokumen === 'Perlu Perbaikan') meja = 'Meja PJ Kegiatan (Revisi Dokumen)';
+    else if (updates.status_dokumen === 'Selesai') meja = 'Meja Arsip Keuangan (Lunas / SP2D Terbit)';
 
-        // Catat jejak audit trail (Chain of Custody Log)
-        const transitionLog = {
-          id: `log-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-          timestamp: new Date().toISOString(),
-          actor_nama: currentUser?.nama || 'Sistem',
-          actor_nip: currentUser?.nip_baru || '-',
-          actor_role: currentUser?.role || 'pegawai',
-          meja_asal: t.meja_berkas || 'Meja Sebelumnya',
-          meja_tujuan: targetMeja,
-          status_tujuan: targetStatus,
-          catatan: updates.catatan || updates.review_ppk || updates.review_ppspm || updates.review_bdh || updates.catatan_kekurangan || 'Perpindahan meja berkas'
-        };
+    const targetMeja = updates.meja_berkas || meja;
+    const targetStatus = updates.status_dokumen || existingTx.status_dokumen;
 
-        const existingLogs = Array.isArray(t.logs) ? t.logs : [];
+    const transitionLog = {
+      id: `log-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      timestamp: new Date().toISOString(),
+      actor_nama: currentUser?.nama || 'Sistem',
+      actor_nip: currentUser?.nip_baru || '-',
+      actor_role: currentUser?.role || 'pegawai',
+      meja_asal: existingTx.meja_berkas || 'Meja Sebelumnya',
+      meja_tujuan: targetMeja,
+      status_tujuan: targetStatus,
+      catatan: updates.catatan || updates.review_ppk || updates.review_ppspm || updates.review_bdh || updates.catatan_kekurangan || 'Perpindahan meja berkas'
+    };
 
-        updatedTxRef = {
-          ...t,
-          ...updates,
-          meja_berkas: targetMeja,
-          status_dokumen: targetStatus,
-          logs: [transitionLog, ...existingLogs],
-          tanggal_proses: updates.status_dokumen && updates.status_dokumen !== 'Draft'
-            ? (t.tanggal_proses || new Date().toISOString().split('T')[0])
-            : t.tanggal_proses
-        };
-        return updatedTxRef;
-      }
-      return t;
-    }));
-    if (updatedTxRef && (updates.status_dokumen === 'Di PPK' || updates.status_dokumen === 'Selesai')) {
+    const existingLogs = Array.isArray(existingTx.logs) ? existingTx.logs : [];
+    const updatedTxRef = {
+      ...existingTx,
+      ...updates,
+      meja_berkas: targetMeja,
+      status_dokumen: targetStatus,
+      logs: [transitionLog, ...existingLogs],
+      tanggal_proses: updates.status_dokumen && updates.status_dokumen !== 'Draft'
+        ? (existingTx.tanggal_proses || new Date().toISOString().split('T')[0])
+        : existingTx.tanggal_proses
+    };
+
+    setTransactions(prev => prev.map(t => (t.id === id ? updatedTxRef : t)));
+    upsertTransactionCloud(updatedTxRef);
+
+    if (updates.status_dokumen === 'Di PPK' || updates.status_dokumen === 'Selesai') {
       try {
         resyncMitraAssignmentsFromSpj(updatedTxRef);
       } catch (e) { }
@@ -683,7 +798,9 @@ export function AuthProvider({ children }) {
   };
 
   const updateRekonStatus = (id, isSelesai) => {
-    setRekonList(prev => prev.map(r => r.id === id ? { ...r, is_selesai: isSelesai, status: isSelesai ? 'Lengkap' : 'Belum Lengkap' } : r));
+    const nextList = rekonList.map(r => r.id === id ? { ...r, is_selesai: isSelesai, status: isSelesai ? 'Lengkap' : 'Belum Lengkap' } : r);
+    setRekonList(nextList);
+    upsertRekonCloud(nextList);
   };
 
   /**
@@ -691,14 +808,16 @@ export function AuthProvider({ children }) {
    * agar tidak terhitung ganda (double counting) setelah sinkronisasi file realisasi BOS.
    */
   const markTransactionsSyncedToBos = (cutoffDate = new Date().toISOString().split('T')[0]) => {
-    setTransactions(prev => prev.map(t => {
+    const nextTxs = transactions.map(t => {
       if (t.status_dokumen !== 'Selesai') return t;
       const txDate = t.tanggal_sp2d || t.tanggal_proses || t.tanggal_terima || '';
       if (!cutoffDate || !txDate || txDate <= cutoffDate) {
         return { ...t, sudah_sinkron_bos: true, tanggal_sinkron_bos: cutoffDate };
       }
       return t;
-    }));
+    });
+    setTransactions(nextTxs);
+    upsertTransactionsBatchCloud(nextTxs.filter(t => t.sudah_sinkron_bos));
   };
 
   return (
@@ -723,6 +842,8 @@ export function AuthProvider({ children }) {
       getDeskActionAuthority,
       canActOnTransaction,
       isSupabaseConfigured,
+      cloudSyncedAt,
+      refreshAuthFromCloud,
       sessionTimeoutMinutes,
       updateSessionTimeoutMinutes,
       showTimeoutWarning,

@@ -1,6 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from './AuthContext';
 import { usePok } from './PokContext';
+import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+import {
+  fetchNotificationsCloud,
+  upsertNotificationCloud,
+  upsertNotificationsBatchCloud
+} from '../lib/supabaseSync';
 
 const NotificationContext = createContext();
 
@@ -109,6 +115,56 @@ export function NotificationProvider({ children }) {
       console.error('Gagal menyimpan notifikasi ke localStorage:', e);
     }
   }, [notifications]);
+
+  // Hidrasi & Realtime listener Notifikasi dari Supabase
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    let active = true;
+    fetchNotificationsCloud().then(cloudList => {
+      if (!active || cloudList === null) return;
+      if (cloudList.length > 0) {
+        setNotifications(cloudList);
+      } else if (notifications.length > 0) {
+        upsertNotificationsBatchCloud(notifications);
+      }
+    });
+
+    const channel = supabase
+      .channel('sigap-notif-realtime')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifikasi' },
+        (payload) => {
+          const r = payload.new;
+          if (!r?.id) return;
+          const mapped = {
+            id: r.id,
+            title: r.title,
+            message: r.message,
+            type: r.type,
+            category: r.category,
+            targetRole: r.target_role || ['all'],
+            targetNip: r.target_nip || [],
+            targetNames: r.target_names || [],
+            transactionId: r.transaction_id,
+            no_spm: r.no_spm,
+            link: r.link,
+            isRead: Boolean(r.is_read),
+            readBy: r.read_by || [],
+            timestamp: r.timestamp
+          };
+          setNotifications(prev => (prev.some(n => n.id === mapped.id) ? prev : [mapped, ...prev]));
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      try {
+        supabase.removeChannel(channel);
+      } catch (e) { }
+    };
+  }, []);
 
   // Otomatis buat/perbarui pengingat pemutakhiran RPD 3-bulanan di Lonceng Notifikasi
   useEffect(() => {
@@ -235,6 +291,7 @@ export function NotificationProvider({ children }) {
     };
 
     setNotifications(prev => [newNotif, ...prev]);
+    upsertNotificationCloud(newNotif);
 
     // Tampilkan toast pop-up HANYA jika relevan dengan user yang sedang aktif saat ini
     if (!currentUser || isNotificationForUser(newNotif, currentUser)) {
@@ -252,22 +309,38 @@ export function NotificationProvider({ children }) {
 
   // Tandai notifikasi spesifik sebagai sudah dibaca
   const markAsRead = useCallback((notifId) => {
-    setNotifications(prev => prev.map(n => 
-      n.id === notifId ? { ...n, isRead: true } : n
-    ));
+    let targetObj = null;
+    setNotifications(prev => prev.map(n => {
+      if (n.id === notifId) {
+        targetObj = { ...n, isRead: true };
+        return targetObj;
+      }
+      return n;
+    }));
+    if (targetObj) upsertNotificationCloud(targetObj);
   }, []);
 
   // Tandai semua notifikasi relevan user sebagai sudah dibaca
   const markAllAsRead = useCallback(() => {
     if (!currentUser) return;
-    setNotifications(prev => prev.map(n =>
-      isNotificationForUser(n, currentUser) ? { ...n, isRead: true } : n
-    ));
+    const changed = [];
+    setNotifications(prev => prev.map(n => {
+      if (isNotificationForUser(n, currentUser) && !n.isRead) {
+        const up = { ...n, isRead: true };
+        changed.push(up);
+        return up;
+      }
+      return n;
+    }));
+    if (changed.length > 0) upsertNotificationsBatchCloud(changed);
   }, [currentUser, isNotificationForUser]);
 
   // Hapus notifikasi
   const deleteNotification = useCallback((notifId) => {
     setNotifications(prev => prev.filter(n => n.id !== notifId));
+    if (isSupabaseConfigured && supabase) {
+      supabase.from('notifikasi').delete().eq('id', notifId).then(() => {});
+    }
   }, []);
 
   // Bersihkan semua notifikasi

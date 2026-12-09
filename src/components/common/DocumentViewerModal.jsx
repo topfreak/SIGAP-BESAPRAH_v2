@@ -42,8 +42,8 @@ export default function DocumentViewerModal({
       setRejectReason('');
 
       try {
-        if (docInfo.fileId) {
-          const res = await documentVault.getFileObjectUrl(docInfo.fileId);
+        if (docInfo.fileId || docInfo.storagePath) {
+          const res = await documentVault.getFileObjectUrl(docInfo.fileId, docInfo);
           if (res) {
             objectUrlToRevoke = res.url;
             setFileData(res);

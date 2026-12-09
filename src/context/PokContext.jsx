@@ -3,6 +3,12 @@ import { useAuth } from './AuthContext';
 import { INITIAL_POK_ACCOUNTS, INITIAL_RKK_METADATA } from '../lib/pokRpdData';
 import { mergeImportedPokAccounts } from '../lib/rkkSaktiParser';
 import { getRpdReminderStatus } from '../lib/rpdReminder';
+import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
+import {
+  fetchPokCloud,
+  upsertPokMetadataCloud,
+  upsertPokAccountsCloud
+} from '../lib/supabaseSync';
 
 const PokContext = createContext();
 
@@ -67,29 +73,61 @@ export function PokProvider({ children }) {
     }
   }, [metadata, rawPokAccounts, rpdConfirmedMap, bosSyncCutoffDate]);
 
+  // Hidrasi awal POK & RPD dari Supabase PostgreSQL
+  const refreshPokFromCloud = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) return false;
+    try {
+      const cloud = await fetchPokCloud();
+      if (!cloud) return false;
+      if (cloud.metadataRow) {
+        if (cloud.metadataRow.metadata) setMetadata(cloud.metadataRow.metadata);
+        if (cloud.metadataRow.rpd_confirmed) setRpdConfirmedMap(cloud.metadataRow.rpd_confirmed);
+        if (typeof cloud.metadataRow.bos_cutoff_date === 'string') setBosSyncCutoffDate(cloud.metadataRow.bos_cutoff_date);
+      } else {
+        upsertPokMetadataCloud(metadata, rpdConfirmedMap, bosSyncCutoffDate);
+      }
+
+      if (cloud.accounts.length > 0) {
+        setRawPokAccounts(cloud.accounts);
+      } else if (rawPokAccounts.length > 0) {
+        await upsertPokAccountsCloud(rawPokAccounts, false);
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isSupabaseConfigured && supabase) {
+      refreshPokFromCloud();
+    }
+  }, [refreshPokFromCloud]);
+
   const rpdReminderStatus = useMemo(() => {
     return getRpdReminderStatus(new Date(), rpdConfirmedMap);
   }, [rpdConfirmedMap]);
 
   const confirmQuarterlyRpdUpdate = useCallback((actorName = 'PPK/Operator', note = '', customQuarterKey = null) => {
     const key = customQuarterKey || rpdReminderStatus.currentQuarterKey;
-    setRpdConfirmedMap(prev => ({
-      ...prev,
+    const nextMap = {
+      ...rpdConfirmedMap,
       [key]: {
         confirmedAt: new Date().toISOString(),
         confirmedBy: actorName,
         note: note || 'RPD & sinkronisasi triwulanan telah diperiksa'
       }
-    }));
-  }, [rpdReminderStatus.currentQuarterKey]);
+    };
+    setRpdConfirmedMap(nextMap);
+    upsertPokMetadataCloud(metadata, nextMap, bosSyncCutoffDate);
+  }, [rpdReminderStatus.currentQuarterKey, rpdConfirmedMap, metadata, bosSyncCutoffDate]);
 
   const clearQuarterlyRpdConfirmation = useCallback((quarterKey) => {
-    setRpdConfirmedMap(prev => {
-      const next = { ...prev };
-      delete next[quarterKey];
-      return next;
-    });
-  }, []);
+    const nextMap = { ...rpdConfirmedMap };
+    delete nextMap[quarterKey];
+    setRpdConfirmedMap(nextMap);
+    upsertPokMetadataCloud(metadata, nextMap, bosSyncCutoffDate);
+  }, [rpdConfirmedMap, metadata, bosSyncCutoffDate]);
 
   /**
    * KONEKSI REAL-TIME: Sinkronkan RKK SAKTI dengan transaksi SPJ SIGAP BESAPRAH
@@ -291,45 +329,51 @@ export function PokProvider({ children }) {
       );
       setRawPokAccounts(merged);
 
+      let nextCutoff = bosSyncCutoffDate;
       // Jika sinkronisasi membawa data realisasi 12 bulan BOS atau mulai tahun baru, tetapkan cut-off anti double-count
       if (hasMonthlyRpd || isNewFiscalYear) {
-        const cutoff = new Date().toISOString().split('T')[0];
-        setBosSyncCutoffDate(cutoff);
-        if (markTransactionsSyncedToBos) markTransactionsSyncedToBos(cutoff);
+        nextCutoff = new Date().toISOString().split('T')[0];
+        setBosSyncCutoffDate(nextCutoff);
+        if (markTransactionsSyncedToBos) markTransactionsSyncedToBos(nextCutoff);
       }
 
-      setMetadata(prev => ({
-        ...prev,
+      const nextMeta = {
+        ...metadata,
         ...newMetadata,
         sumber_import: isNewFiscalYear
           ? `${newMetadata?.sumber_import || 'RKK Tahun Baru'} • Mode Tahun Baru (${newYearMode})`
           : !hasMonthlyRpd && matchedCount > 0
             ? `${newMetadata?.sumber_import || 'Import RKK SAKTI'} • Smart Merge RPD 12 Bln (${matchedCount} akun)`
-            : (newMetadata?.sumber_import || prev.sumber_import)
-      }));
+            : (newMetadata?.sumber_import || metadata.sumber_import)
+      };
+      setMetadata(nextMeta);
+      upsertPokMetadataCloud(nextMeta, rpdConfirmedMap, nextCutoff);
+      upsertPokAccountsCloud(merged, true);
       return true;
     }
     return false;
-  }, [rawPokAccounts, markTransactionsSyncedToBos]);
+  }, [rawPokAccounts, metadata, rpdConfirmedMap, bosSyncCutoffDate, markTransactionsSyncedToBos]);
 
   const syncCutoffNow = useCallback((cutoffDate = new Date().toISOString().split('T')[0]) => {
     setBosSyncCutoffDate(cutoffDate);
     if (markTransactionsSyncedToBos) markTransactionsSyncedToBos(cutoffDate);
-  }, [markTransactionsSyncedToBos]);
+    upsertPokMetadataCloud(metadata, rpdConfirmedMap, cutoffDate);
+  }, [markTransactionsSyncedToBos, metadata, rpdConfirmedMap]);
 
   /**
    * Memperbarui jadwal penarikan RPD 12 bulan (atau memperbarui pagu revisi)
    */
   const updateRpdSchedule = useCallback((accountId, newRpdBulanan, newPagu = null) => {
-    setRawPokAccounts(prev => prev.map(acc => {
-      if (acc.id !== accountId) return acc;
-      return {
-        ...acc,
-        pagu: newPagu !== null ? Number(newPagu) : acc.pagu,
-        rpdBulanan: newRpdBulanan.map(v => Number(v) || 0)
-      };
-    }));
-  }, []);
+    const targetAcc = rawPokAccounts.find(acc => acc.id === accountId);
+    const updatedAcc = targetAcc ? {
+      ...targetAcc,
+      pagu: newPagu !== null ? Number(newPagu) : targetAcc.pagu,
+      rpdBulanan: newRpdBulanan.map(v => Number(v) || 0)
+    } : null;
+
+    setRawPokAccounts(prev => prev.map(acc => (acc.id === accountId && updatedAcc ? updatedAcc : acc)));
+    if (updatedAcc) upsertPokAccountsCloud([updatedAcc], false);
+  }, [rawPokAccounts]);
 
   /**
    * Reset data POK & RPD ke kondisi baseline resmi T.A. 2026
@@ -341,7 +385,9 @@ export function PokProvider({ children }) {
     localStorage.removeItem(STORAGE_KEYS.metadata);
     localStorage.removeItem('sigap_pok_accounts_v1');
     localStorage.removeItem('sigap_pok_metadata_v1');
-  }, []);
+    upsertPokMetadataCloud(INITIAL_RKK_METADATA, rpdConfirmedMap, bosSyncCutoffDate);
+    upsertPokAccountsCloud(INITIAL_POK_ACCOUNTS, true);
+  }, [rpdConfirmedMap, bosSyncCutoffDate]);
 
   /**
    * Ambil status pagu akun spesifik untuk validasi di Form Pengajuan SPJ Baru
@@ -363,7 +409,8 @@ export function PokProvider({ children }) {
     applyImportedPok,
     updateRpdSchedule,
     resetToDefaultPok,
-    getAccountById
+    getAccountById,
+    refreshPokFromCloud
   };
 
   return (

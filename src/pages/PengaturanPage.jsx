@@ -11,10 +11,25 @@ import {
   Trash2,
   RotateCcw,
   HardDrive,
-  Clock
+  Clock,
+  RefreshCw,
+  Loader2,
+  XCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { usePok } from '../context/PokContext';
+import { useNotification } from '../context/NotificationContext';
 import { getSupabaseConfig } from '../lib/supabaseClient';
+import {
+  checkSupabaseConnection,
+  pushFullSnapshotToSupabase
+} from '../lib/supabaseSync';
+import {
+  loadMitraList,
+  loadMitraContracts,
+  loadPpkSchedules,
+  loadSpkNumberingConfig
+} from '../lib/mitraData';
 import {
   loadNationalHolidays,
   saveNationalHolidays,
@@ -30,18 +45,42 @@ const BACKUP_STORAGE_KEYS = [
   'sigap_users_v9',
   'sigap_rekon',
   'sigap_mitra_master_v1',
+  'sigap_mitra_contracts_v2',
   'sigap_mitra_contracts_v1',
   'sigap_ppk_schedule_v1',
+  'sigap_spk_numbering_config_v1',
   'sigap_national_holidays_v1',
   'sigap_session_timeout_mins'
 ];
 
 export default function PengaturanPage() {
-  const { currentUser, isSupabaseConfigured, sessionTimeoutMinutes, updateSessionTimeoutMinutes } = useAuth();
+  const {
+    currentUser,
+    isSupabaseConfigured,
+    cloudSyncedAt,
+    refreshAuthFromCloud,
+    pegawaiList,
+    transactions,
+    rekonList,
+    sessionTimeoutMinutes,
+    updateSessionTimeoutMinutes
+  } = useAuth();
+  const {
+    metadata: pokMetadata,
+    pokAccounts,
+    rpdConfirmedMap,
+    bosSyncCutoffDate,
+    refreshPokFromCloud
+  } = usePok();
+  const { rawNotifications } = useNotification();
   const config = getSupabaseConfig();
 
   const [supabaseUrl, setSupabaseUrl] = useState(config.url || '');
   const [savedNotice, setSavedNotice] = useState('');
+  const [diagResult, setDiagResult] = useState(null);
+  const [isCheckingCloud, setIsCheckingCloud] = useState(false);
+  const [isPushingCloud, setIsPushingCloud] = useState(false);
+  const [isPullingCloud, setIsPullingCloud] = useState(false);
 
   // State Hari Libur Nasional untuk Jadwal Cair LS H+2 Hari Kerja
   const [holidays, setHolidays] = useState(() => loadNationalHolidays());
@@ -55,6 +94,66 @@ export default function PengaturanPage() {
   const handleSave = (e) => {
     e.preventDefault();
     showToast('Pengaturan konfigurasi berhasil disimpan.');
+  };
+
+  const handleTestSupabase = async () => {
+    setIsCheckingCloud(true);
+    try {
+      const res = await checkSupabaseConnection();
+      setDiagResult(res);
+      if (res.ok) {
+        showToast('Koneksi Supabase berhasil dan seluruh 10 tabel skema v2 siap digunakan!');
+      } else if (!res.configured) {
+        showToast('Variabel .env Supabase belum diisi.');
+      } else {
+        showToast(`Terhubung ke Supabase, namun ${res.missingTables.length} tabel belum dibuat (jalankan supabase_schema.sql).`);
+      }
+    } finally {
+      setIsCheckingCloud(false);
+    }
+  };
+
+  const handlePushSnapshotToSupabase = async () => {
+    setIsPushingCloud(true);
+    try {
+      const res = await pushFullSnapshotToSupabase({
+        users: pegawaiList,
+        transactions,
+        rekonList,
+        pokMetadata,
+        pokAccounts,
+        rpdConfirmed: rpdConfirmedMap,
+        bosCutoffDate: bosSyncCutoffDate,
+        mitraList: loadMitraList(),
+        contracts: loadMitraContracts(),
+        schedules: loadPpkSchedules(),
+        spkConfig: loadSpkNumberingConfig(),
+        holidays: loadNationalHolidays(),
+        sessionTimeoutMinutes,
+        notifications: rawNotifications
+      });
+      showToast(res.message);
+      await handleTestSupabase();
+    } finally {
+      setIsPushingCloud(false);
+    }
+  };
+
+  const handlePullFromSupabase = async () => {
+    setIsPullingCloud(true);
+    try {
+      const [aOk, pOk] = await Promise.all([
+        refreshAuthFromCloud?.(),
+        refreshPokFromCloud?.()
+      ]);
+      if (aOk || pOk) {
+        showToast('Data terbaru dari database Supabase berhasil ditarik ke perangkat ini!');
+      } else {
+        showToast('Gagal menarik data Supabase (pastikan supabase_schema.sql sudah dijalankan di Dashboard).');
+      }
+    } finally {
+      setIsPullingCloud(false);
+    }
   };
 
   const handleAddHoliday = (e) => {
@@ -317,8 +416,89 @@ export default function PengaturanPage() {
         </div>
 
         <p className="text-xs text-slate-600 leading-relaxed">
-          Aplikasi berjalan mandiri di browser menggunakan penyimpanan terstruktur lokal (siap dimigrasikan ke PostgreSQL/Supabase Self-Hosting BPS Kab. Sambas melalui <code>storageAdapter.js</code> dan <code>supabase_schema.sql</code>).
+          {isSupabaseConfigured
+            ? `Terhubung aktif ke cloud PostgreSQL & Storage Supabase (${config.url}). Seluruh perubahan SPJ, POK/RPD, Mitra/SPK/BAST, dan berkas upload otomatis disinkronkan lintas perangkat dengan cache lokal sebagai cadangan.`
+            : 'Aplikasi berjalan mandiri di browser menggunakan penyimpanan terstruktur lokal (siap dimigrasikan ke PostgreSQL/Supabase melalui storageAdapter.js dan supabase_schema.sql).'}
         </p>
+
+        {cloudSyncedAt && (
+          <p className="text-[11px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
+            Terakhir disinkronkan dari Cloud: {new Date(cloudSyncedAt).toLocaleString('id-ID')}
+          </p>
+        )}
+
+        {/* Kontrol Sinkronisasi & Diagnostik Skema Supabase */}
+        <div className="p-4 rounded-2xl bg-purple-50/60 border border-purple-200 space-y-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={isCheckingCloud}
+              onClick={handleTestSupabase}
+              className="px-4 py-2 rounded-xl bg-purple-800 hover:bg-purple-900 text-white font-bold text-xs flex items-center gap-1.5 disabled:opacity-60 transition"
+            >
+              {isCheckingCloud ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5 text-amber-300" />}
+              <span>Uji Koneksi &amp; Cek Tabel SQL</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!isSupabaseConfigured || isPushingCloud}
+              onClick={handlePushSnapshotToSupabase}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 disabled:opacity-50 transition"
+            >
+              {isPushingCloud ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UploadCloud className="w-3.5 h-3.5" />}
+              <span>Upload Data Lokal ke Supabase</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!isSupabaseConfigured || isPullingCloud}
+              onClick={handlePullFromSupabase}
+              className="px-4 py-2 rounded-xl bg-white hover:bg-purple-100 text-purple-900 border border-purple-200 font-bold text-xs flex items-center gap-1.5 disabled:opacity-50 transition"
+            >
+              {isPullingCloud ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              <span>Tarik Data dari Supabase</span>
+            </button>
+          </div>
+
+          {diagResult && (
+            <div className="space-y-2 pt-2 border-t border-purple-200/70">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-extrabold text-slate-900">
+                  Hasil Pemeriksaan Tabel &amp; Storage Supabase:
+                </span>
+                <span className={`font-bold ${diagResult.storageOk ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  Bucket Storage (spj-documents): {diagResult.storageOk ? '✓ Aktif' : '✕ Belum tersedia'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
+                {diagResult.tables?.map(t => (
+                  <div
+                    key={t.table}
+                    className={`p-2 rounded-xl border font-mono ${
+                      t.ok
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                        : 'bg-rose-50 border-rose-200 text-rose-900'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1 font-bold truncate">
+                      {t.ok ? <CheckCircle2 className="w-3 h-3 shrink-0 text-emerald-600" /> : <XCircle className="w-3 h-3 shrink-0 text-rose-600" />}
+                      <span className="truncate">{t.table}</span>
+                    </div>
+                    <div className="text-[10px] opacity-80 mt-0.5">
+                      {t.ok ? `${t.count} baris` : 'Belum ada tabel'}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {diagResult.missingTables?.length > 0 && (
+                <p className="text-[11px] text-rose-800 font-semibold">
+                  Salin isi file <code>supabase_schema.sql</code> dan jalankan di menu <strong>SQL Editor</strong> Dashboard Supabase Anda, lalu klik ulang <em>Uji Koneksi</em>.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
 
         <form onSubmit={handleSave} className="space-y-4 pt-2">
           <div>
@@ -336,22 +516,16 @@ export default function PengaturanPage() {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Anon Public API Key (VITE_SUPABASE_ANON_KEY)
+              Publishable / Anon API Key (dari .env)
             </label>
             <input
               type="password"
-              placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-              className="w-full px-3.5 py-2.5 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-mono text-slate-800 focus:ring-2 focus:ring-purple-500"
+              readOnly
+              value={config.hasKey ? '********************************' : ''}
+              placeholder="Diatur melalui file .env lokal"
+              className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-mono text-slate-700"
             />
           </div>
-
-          <button
-            type="submit"
-            className="px-5 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs shadow-md transition flex items-center gap-2"
-          >
-            <Save className="w-4 h-4 text-amber-300" />
-            <span>Simpan Konfigurasi</span>
-          </button>
         </form>
       </div>
 

@@ -7,6 +7,13 @@
  * seluruh baris "Daftar Uraian Tugas" dari Draft/SPJ bulan berjalan.
  */
 import { calculateTaxes } from './taxEngine';
+import {
+  fetchMitraDomainCloud,
+  syncMitraListCloud,
+  syncContractsCloud,
+  syncSchedulesCloud,
+  upsertAppSettingCloud
+} from './supabaseSync';
 
 const STORAGE_KEYS = {
   mitra: 'sigap_mitra_master_v1',
@@ -579,10 +586,14 @@ export function loadSpkNumberingConfig() {
   return { ...DEFAULT_SPK_NUMBERING_CONFIG };
 }
 
-export function saveSpkNumberingConfig(cfg) {
+export function saveSpkNumberingConfig(cfg, pushCloud = true) {
+  const merged = { ...DEFAULT_SPK_NUMBERING_CONFIG, ...cfg };
   try {
-    localStorage.setItem(STORAGE_KEYS.spkConfig, JSON.stringify({ ...DEFAULT_SPK_NUMBERING_CONFIG, ...cfg }));
+    localStorage.setItem(STORAGE_KEYS.spkConfig, JSON.stringify(merged));
   } catch (e) { }
+  if (pushCloud) {
+    upsertAppSettingCloud('spk_numbering_config', merged);
+  }
 }
 
 export function formatSpkNumber(seq, periodeBulan, cfg = loadSpkNumberingConfig()) {
@@ -707,10 +718,13 @@ export function loadMitraList() {
   return INITIAL_MITRA_LIST;
 }
 
-export function saveMitraList(list) {
+export function saveMitraList(list, pushCloud = true) {
   try {
     localStorage.setItem(STORAGE_KEYS.mitra, JSON.stringify(list));
   } catch (e) { }
+  if (pushCloud && Array.isArray(list)) {
+    syncMitraListCloud(list);
+  }
 }
 
 export function loadMitraContracts() {
@@ -732,12 +746,15 @@ export function loadMitraContracts() {
   return INITIAL_MITRA_CONTRACTS.map(c => normalizeContract(c, mitraMaster));
 }
 
-export function saveMitraContracts(list) {
+export function saveMitraContracts(list, pushCloud = true) {
   const mitraMaster = loadMitraList();
   const normalized = (list || []).map(c => normalizeContract(c, mitraMaster));
   try {
     localStorage.setItem(STORAGE_KEYS.contracts, JSON.stringify(normalized));
   } catch (e) { }
+  if (pushCloud && normalized.length > 0) {
+    syncContractsCloud(normalized);
+  }
   return normalized;
 }
 
@@ -752,10 +769,58 @@ export function loadPpkSchedules() {
   return INITIAL_PPK_SCHEDULES;
 }
 
-export function savePpkSchedules(list) {
+export function savePpkSchedules(list, pushCloud = true) {
   try {
     localStorage.setItem(STORAGE_KEYS.ppkSchedule, JSON.stringify(list));
   } catch (e) { }
+  if (pushCloud && Array.isArray(list)) {
+    syncSchedulesCloud(list);
+  }
+}
+
+/**
+ * Menghidrasi data Mitra, Kontrak SPK/BAST, Jadwal PPK & Pengaturan Penomoran dari Supabase.
+ * Jika tabel Supabase sudah ada namun masih kosong (0 baris), dorong seed lokal sekali jalan.
+ */
+export async function hydrateMitraDomainFromCloud() {
+  try {
+    const cloud = await fetchMitraDomainCloud();
+    if (!cloud) return false;
+
+    if (cloud.mitraList.length > 0) {
+      saveMitraList(cloud.mitraList, false);
+    } else {
+      const localM = loadMitraList();
+      if (localM.length > 0) await syncMitraListCloud(localM);
+    }
+
+    if (cloud.contracts.length > 0) {
+      saveMitraContracts(cloud.contracts, false);
+    } else {
+      const localC = loadMitraContracts();
+      if (localC.length > 0) await syncContractsCloud(localC);
+    }
+
+    if (cloud.schedules.length > 0) {
+      savePpkSchedules(cloud.schedules, false);
+    } else {
+      const localS = loadPpkSchedules();
+      if (localS.length > 0) await syncSchedulesCloud(localS);
+    }
+
+    if (cloud.spkConfig) {
+      saveSpkNumberingConfig(cloud.spkConfig, false);
+    } else {
+      await upsertAppSettingCloud('spk_numbering_config', loadSpkNumberingConfig());
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('sigap-mitra-synced'));
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 /**
