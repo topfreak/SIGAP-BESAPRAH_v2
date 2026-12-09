@@ -1,7 +1,7 @@
 /**
- * SIGAP BESAPRAH - Wewenang Aksi Berdasarkan Posisi Meja Berkas
- * Alur Standar Kedinasan: PJ -> PPK -> Bendahara -> PPSPM -> Arsip
- * Chain of Custody & Desk-Based Role Based Access Control (RBAC)
+ * SIGAP BESAPRAH - Wewenang Aksi Berdasarkan Posisi Meja Berkas & Jadwal Pencairan LS/GUP
+ * Alur Standar Kedinasan:
+ * PJ -> PPK -> Bendahara (Pilih LS/GUP) -> PPSPM (Terbitkan SPM) -> Pencairan (LS H+2 Hari Kerja / GUP Hari H) -> Arsip
  * BPS Kabupaten Sambas
  */
 
@@ -19,7 +19,7 @@ export const DESK_CONFIG = {
     color: 'bg-purple-100 text-purple-900 border-purple-300'
   },
   'Di Bendahara': {
-    deskName: 'Meja Bendahara (Verifikasi Kuitansi, Pajak & Kas)',
+    deskName: 'Meja Bendahara (Pilih LS/GUP, Verifikasi Kuitansi & Pajak)',
     activeRole: 'bendahara',
     activeRoleLabel: 'Bendahara Pengeluaran',
     color: 'bg-amber-100 text-amber-900 border-amber-300'
@@ -29,6 +29,12 @@ export const DESK_CONFIG = {
     activeRole: 'ppspm',
     activeRoleLabel: 'Pejabat Penandatangan SPM (PPSPM)',
     color: 'bg-indigo-100 text-indigo-900 border-indigo-300'
+  },
+  'Menunggu Pencairan': {
+    deskName: 'Meja Bendahara (Menunggu Pencairan Dana SPM)',
+    activeRole: 'bendahara',
+    activeRoleLabel: 'Bendahara Pengeluaran (Eksekusi Pencairan)',
+    color: 'bg-cyan-100 text-cyan-900 border-cyan-300'
   },
   'Perlu Perbaikan': {
     deskName: 'Meja PJ Kegiatan (Revisi Dokumen Kekurangan)',
@@ -45,8 +51,82 @@ export const DESK_CONFIG = {
 };
 
 /**
+ * Tambah N hari kerja (melewati Sabtu & Minggu) dari tanggal awal YYYY-MM-DD atau Date
+ */
+export function addWorkingDays(startDateInput, workingDays = 2) {
+  const base = startDateInput ? new Date(startDateInput) : new Date();
+  if (isNaN(base.getTime())) return new Date().toISOString().split('T')[0];
+
+  const cursor = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  if (workingDays <= 0) {
+    return formatDateISO(cursor);
+  }
+
+  let added = 0;
+  while (added < workingDays) {
+    cursor.setDate(cursor.getDate() + 1);
+    const day = cursor.getDay(); // 0 = Minggu, 6 = Sabtu
+    if (day !== 0 && day !== 6) {
+      added += 1;
+    }
+  }
+  return formatDateISO(cursor);
+}
+
+export function formatDateISO(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function formatTanggalID(isoDate) {
+  if (!isoDate) return '-';
+  const parsed = new Date(isoDate);
+  if (isNaN(parsed.getTime())) return isoDate;
+  return parsed.toLocaleDateString('id-ID', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+}
+
+/**
+ * Menghitung jadwal & aturan pencairan setelah SPM diterbitkan PPSPM:
+ * - LS  : Pencairan dijadwalkan H+2 hari kerja setelah tanggal SPM diterbitkan
+ * - GUP : Dapat langsung diproses cair pada Hari H saat PPSPM klik setuju (eksekusi Bendahara)
+ */
+export function computeDisbursementSchedule(mekanisme = 'LS', tanggalSpmInput = null) {
+  const spmDate = tanggalSpmInput || formatDateISO(new Date());
+  const normalizedMech = String(mekanisme || '').toUpperCase() === 'GUP' ? 'GUP' : 'LS';
+
+  if (normalizedMech === 'GUP') {
+    return {
+      mekanisme: 'GUP',
+      tanggalSpm: spmDate,
+      estimasiCairTanggal: spmDate,
+      hariKerjaOffset: 0,
+      labelJadwal: 'Hari H (Langsung Siap Dicairkan Bendahara)',
+      mejaText: 'Siap Dicairkan Bendahara (GUP Hari H)',
+      keterangan: 'Mekanisme GUP: Dana siap dicairkan pada Hari H setelah persetujuan PPSPM sesuai eksekusi Bendahara.'
+    };
+  }
+
+  const cairDate = addWorkingDays(spmDate, 2);
+  return {
+    mekanisme: 'LS',
+    tanggalSpm: spmDate,
+    estimasiCairTanggal: cairDate,
+    hariKerjaOffset: 2,
+    labelJadwal: `H+2 Hari Kerja (${formatTanggalID(cairDate)})`,
+    mejaText: `Menunggu Pencairan LS (Jadwal H+2: ${formatTanggalID(cairDate)})`,
+    keterangan: `Mekanisme LS: Pencairan KPPN dijadwalkan H+2 hari kerja setelah SPM diterbitkan (${formatTanggalID(cairDate)}).`
+  };
+}
+
+/**
  * Evaluasi apakah pengguna berhak memberi aksi pada transaksi tertentu
- * Alur: PJ -> PPK -> Bendahara -> PPSPM -> Arsip
  */
 export function getDeskActionAuthority(currentUser, transaction) {
   if (!currentUser || !transaction) {
@@ -63,7 +143,6 @@ export function getDeskActionAuthority(currentUser, transaction) {
   const role = currentUser.role || 'pegawai';
   const isSuperadmin = role === 'superadmin';
 
-  // Superadmin memiliki wewenang administrator darurat
   if (isSuperadmin) {
     return {
       canAct: true,
@@ -76,22 +155,20 @@ export function getDeskActionAuthority(currentUser, transaction) {
     };
   }
 
-  // Berkas telah selesai / final
   if (status === 'Selesai') {
     return {
       canAct: false,
       deskName: deskInfo.deskName,
       activeRole: deskInfo.activeRole,
       activeRoleLabel: deskInfo.activeRoleLabel,
-      reason: 'Berkas telah selesai diproses (Lunas / SPM-SP2D terbit) dan telah disimpan di Meja Arsip Keuangan secara permanen (Read-Only).',
+      reason: 'Berkas telah selesai diproses (Dana Cair / SP2D Terbit) dan telah disimpan di Meja Arsip Keuangan secara permanen (Read-Only).',
       allowedActions: []
     };
   }
 
-  // Evaluasi per tahapan meja: PJ -> PPK -> Bendahara -> PPSPM -> Arsip
   switch (status) {
     case 'Draft': {
-      const isOwner = currentUser.nip_baru === transaction.pj_kegiatan_nip || 
+      const isOwner = currentUser.nip_baru === transaction.pj_kegiatan_nip ||
                       currentUser.nip_baru === transaction.pengaju_nip ||
                       role === 'pj_kegiatan';
       if (isOwner) {
@@ -119,7 +196,6 @@ export function getDeskActionAuthority(currentUser, transaction) {
           deskName: deskInfo.deskName,
           activeRole: 'ppk',
           activeRoleLabel: 'Pejabat Pembuat Komitmen (PPK)',
-          // Dari PPK, berkas disetujui dan diteruskan ke Meja Bendahara
           allowedActions: ['APPROVE_PPK_TO_BENDAHARA', 'REQUEST_REVISION']
         };
       }
@@ -128,7 +204,7 @@ export function getDeskActionAuthority(currentUser, transaction) {
         deskName: deskInfo.deskName,
         activeRole: 'ppk',
         activeRoleLabel: 'Pejabat Pembuat Komitmen (PPK)',
-        reason: `Berkas saat ini sedang ditinjau komitmennya di Meja PPK. Anda sedang masuk sebagai ${currentUser.nama} (${role.toUpperCase()}). Berkas belum disetujui PPK untuk diteruskan ke Meja Bendahara.`
+        reason: `Berkas saat ini sedang ditinjau komitmennya di Meja PPK. Anda masuk sebagai ${currentUser.nama} (${role.toUpperCase()}).`
       };
     }
 
@@ -139,8 +215,7 @@ export function getDeskActionAuthority(currentUser, transaction) {
           deskName: deskInfo.deskName,
           activeRole: 'bendahara',
           activeRoleLabel: 'Bendahara Pengeluaran',
-          // Dari Bendahara, berkas diverifikasi pajak & kas lalu diteruskan ke Meja PPSPM
-          allowedActions: ['VERIFY_BENDAHARA_TO_PPSPM', 'RETURN_TO_PPK']
+          allowedActions: ['SET_MECHANISM_LS_GUP', 'VERIFY_BENDAHARA_TO_PPSPM', 'RETURN_TO_PPK']
         };
       }
       return {
@@ -148,7 +223,7 @@ export function getDeskActionAuthority(currentUser, transaction) {
         deskName: deskInfo.deskName,
         activeRole: 'bendahara',
         activeRoleLabel: 'Bendahara Pengeluaran',
-        reason: `Berkas saat ini sedang diverifikasi bukti pengeluaran dan perhitungan pajaknya di Meja Bendahara Pengeluaran. Pejabat lain belum memiliki wewenang aksi pada tahap ini.`
+        reason: 'Berkas saat ini berada di Meja Bendahara untuk penentuan mekanisme pembayaran (LS/GUP), verifikasi kuitansi, dan perhitungan pajak.'
       };
     }
 
@@ -159,8 +234,7 @@ export function getDeskActionAuthority(currentUser, transaction) {
           deskName: deskInfo.deskName,
           activeRole: 'ppspm',
           activeRoleLabel: 'Pejabat Penandatangan SPM (PPSPM)',
-          // Dari PPSPM, pengujian akhir dilakukan dan SPM diterbitkan -> Selesai / Arsip
-          allowedActions: ['APPROVE_PPSPM_TO_ARSIP', 'REJECT_TO_BENDAHARA']
+          allowedActions: ['APPROVE_PPSPM_TO_DISBURSEMENT', 'REJECT_TO_BENDAHARA']
         };
       }
       return {
@@ -168,12 +242,31 @@ export function getDeskActionAuthority(currentUser, transaction) {
         deskName: deskInfo.deskName,
         activeRole: 'ppspm',
         activeRoleLabel: 'Pejabat Penandatangan SPM (PPSPM)',
-        reason: `Berkas saat ini sedang dalam pengujian SPM akhir di Meja PPSPM. Anda baru dapat melihat berkas ini setelah SPM disahkan.`
+        reason: 'Berkas saat ini sedang dalam pengujian SPM di Meja PPSPM.'
+      };
+    }
+
+    case 'Menunggu Pencairan': {
+      if (role === 'bendahara') {
+        return {
+          canAct: true,
+          deskName: deskInfo.deskName,
+          activeRole: 'bendahara',
+          activeRoleLabel: 'Bendahara Pengeluaran (Eksekusi Pencairan)',
+          allowedActions: ['EXECUTE_DISBURSEMENT_TO_ARSIP', 'RETURN_TO_PPSPM']
+        };
+      }
+      return {
+        canAct: false,
+        deskName: deskInfo.deskName,
+        activeRole: 'bendahara',
+        activeRoleLabel: 'Bendahara Pengeluaran',
+        reason: `SPM sudah terbit dan berkas berada dalam antrean pencairan (${transaction.mekanisme_ls_gup || 'LS/GUP'}). Eksekusi pencairan / konfirmasi SP2D dilakukan di Meja Bendahara.`
       };
     }
 
     case 'Perlu Perbaikan': {
-      const isOwner = currentUser.nip_baru === transaction.pj_kegiatan_nip || 
+      const isOwner = currentUser.nip_baru === transaction.pj_kegiatan_nip ||
                       currentUser.nip_baru === transaction.pengaju_nip ||
                       role === 'pj_kegiatan';
       if (isOwner) {
@@ -190,7 +283,7 @@ export function getDeskActionAuthority(currentUser, transaction) {
         deskName: deskInfo.deskName,
         activeRole: 'pj_kegiatan',
         activeRoleLabel: 'PJ Kegiatan / Pengaju',
-        reason: `Berkas dikembalikan ke Meja PJ Kegiatan (${transaction.pj_nama}) untuk perbaikan dokumen. Bagian keuangan sedang menunggu revisi dari tim kegiatan.`
+        reason: `Berkas dikembalikan ke Meja PJ Kegiatan (${transaction.pj_nama}) untuk perbaikan dokumen.`
       };
     }
 
@@ -203,9 +296,6 @@ export function getDeskActionAuthority(currentUser, transaction) {
   }
 }
 
-/**
- * Pengecekan cepat boolean untuk proteksi baris tabel atau mass action
- */
 export function canActOnTransaction(currentUser, transaction) {
   return getDeskActionAuthority(currentUser, transaction).canAct;
 }

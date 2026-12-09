@@ -30,7 +30,7 @@ export function PokProvider({ children }) {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.metadata);
       if (saved) return JSON.parse(saved);
-    } catch (e) {}
+    } catch (e) { }
     return INITIAL_RKK_METADATA;
   });
 
@@ -42,7 +42,7 @@ export function PokProvider({ children }) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
-    } catch (e) {}
+    } catch (e) { }
     return INITIAL_POK_ACCOUNTS;
   });
 
@@ -51,7 +51,7 @@ export function PokProvider({ children }) {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.rpdConfirmed);
       if (saved) return JSON.parse(saved);
-    } catch (e) {}
+    } catch (e) { }
     return {};
   });
 

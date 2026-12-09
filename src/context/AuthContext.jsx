@@ -4,10 +4,11 @@ import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { getDeskActionAuthority, canActOnTransaction } from '../lib/permissions';
 import { hashPasswordSync, verifyPasswordSync, normalizeUserSecurity, stripUserSecrets } from '../lib/security';
 import { removeStorageKeys } from '../lib/storageAdapter';
+import { syncMitraAssignmentsFromSpj } from '../lib/mitraData';
 
 const AuthContext = createContext();
 
-// Matrix izin akses menu per peran (RBAC)
+// Matrix izin akses menu per peran (RBAC) — Menu Surat Tugas & Laporan telah dihapus
 const ROLE_PERMISSIONS = {
   superadmin: ['*'], // Superadmin memiliki akses 100% tanpa batas
   kpa: [
@@ -18,8 +19,6 @@ const ROLE_PERMISSIONS = {
     '/panduan-alur',
     '/panduan-akun',
     '/kalkulator-pajak',
-    '/surat-tugas',
-    '/laporan-perjadin',
     '/kalender-perjadin',
     '/matriks-perjadin',
     '/monitoring-mitra',
@@ -37,10 +36,9 @@ const ROLE_PERMISSIONS = {
     '/panduan-alur',
     '/panduan-akun',
     '/kalkulator-pajak',
-    '/surat-tugas',
-    '/laporan-perjadin',
     '/kalender-perjadin',
     '/matriks-perjadin',
+    '/monitoring-mitra',
     '/rekapitulasi',
     '/lacak',
     '/pegawai'
@@ -53,9 +51,10 @@ const ROLE_PERMISSIONS = {
     '/panduan-alur',
     '/panduan-akun',
     '/kalkulator-pajak',
+    '/kalender-perjadin',
+    '/monitoring-mitra',
     '/rekapitulasi',
-    '/lacak',
-    '/pegawai'
+    '/lacak'
   ],
   bendahara: [
     '/dashboard',
@@ -65,10 +64,10 @@ const ROLE_PERMISSIONS = {
     '/panduan-alur',
     '/panduan-akun',
     '/kalkulator-pajak',
+    '/kalender-perjadin',
     '/monitoring-mitra',
     '/rekapitulasi',
-    '/lacak',
-    '/pegawai'
+    '/lacak'
   ],
   verifikator: [
     '/dashboard',
@@ -79,8 +78,7 @@ const ROLE_PERMISSIONS = {
     '/panduan-akun',
     '/kalkulator-pajak',
     '/rekapitulasi',
-    '/lacak',
-    '/pegawai'
+    '/lacak'
   ],
   pj_kegiatan: [
     '/dashboard',
@@ -91,8 +89,6 @@ const ROLE_PERMISSIONS = {
     '/panduan-alur',
     '/panduan-akun',
     '/kalkulator-pajak',
-    '/surat-tugas',
-    '/laporan-perjadin',
     '/kalender-perjadin',
     '/monitoring-mitra',
     '/lacak'
@@ -106,9 +102,8 @@ const ROLE_PERMISSIONS = {
     '/panduan-alur',
     '/panduan-akun',
     '/kalkulator-pajak',
-    '/surat-tugas',
-    '/laporan-perjadin',
     '/kalender-perjadin',
+    '/monitoring-mitra',
     '/lacak'
   ]
 };
@@ -171,7 +166,7 @@ export function AuthProvider({ children }) {
   const [transactions, setTransactions] = useState(() => {
     const saved = localStorage.getItem('sigap_transactions');
     if (saved) {
-      try { return JSON.parse(saved); } catch (e) {}
+      try { return JSON.parse(saved); } catch (e) { }
     }
     return INITIAL_TRANSACTIONS;
   });
@@ -179,7 +174,7 @@ export function AuthProvider({ children }) {
   const [rekonList, setRekonList] = useState(() => {
     const saved = localStorage.getItem('sigap_rekon');
     if (saved) {
-      try { return JSON.parse(saved); } catch (e) {}
+      try { return JSON.parse(saved); } catch (e) { }
     }
     return REKON_PETUGAS_LIST;
   });
@@ -205,14 +200,24 @@ export function AuthProvider({ children }) {
     localStorage.setItem('sigap_rekon', JSON.stringify(rekonList));
   }, [rekonList]);
 
-  // Check if current user can access a route
+  // Check if current user can access a route (strictly avoids prefix leak on /pengajuan-spj/baru)
   const canAccess = (path) => {
-    if (!currentUser) return path === '/' || path === '/login' || path === '/lacak';
-    if (path === '/profile') return true;
+    const cleanPath = String(path || '/').split('?')[0];
+    if (!currentUser) return cleanPath === '/' || cleanPath === '/login' || cleanPath === '/lacak';
+    if (cleanPath === '/profile') return true;
     const role = currentUser.role || 'pegawai';
     const allowed = ROLE_PERMISSIONS[role] || ROLE_PERMISSIONS.pegawai;
     if (allowed.includes('*')) return true; // Superadmin
-    return allowed.some(p => path === p || (p !== '/dashboard' && path.startsWith(p)));
+    if (allowed.includes(cleanPath)) return true;
+    // Allow viewing SPJ detail page (/pengajuan-spj/:id) for roles that can open /pengajuan-spj, without unlocking /pengajuan-spj/baru
+    if (
+      cleanPath.startsWith('/pengajuan-spj/') &&
+      cleanPath !== '/pengajuan-spj/baru' &&
+      allowed.includes('/pengajuan-spj')
+    ) {
+      return true;
+    }
+    return false;
   };
 
   // Real Login with Username and Password
@@ -222,7 +227,7 @@ export function AuthProvider({ children }) {
     }
 
     const cleanInput = usernameInput.trim().toLowerCase();
-    const found = users.find(p => 
+    const found = users.find(p =>
       (p.username && p.username.toLowerCase() === cleanInput) ||
       p.nip_baru === usernameInput.trim()
     );
@@ -232,9 +237,9 @@ export function AuthProvider({ children }) {
     }
 
     if (!found.has_account || (!found.passwordHash && !found.password)) {
-      return { 
-        success: false, 
-        message: 'Pegawai ini tidak memiliki akun login keuangan. Sesuai kebijakan, hanya pegawai dengan Jabatan Keuangan yang dibuatkan akun.' 
+      return {
+        success: false,
+        message: 'Pegawai ini tidak memiliki akun login keuangan. Sesuai kebijakan, hanya pegawai dengan Jabatan Keuangan yang dibuatkan akun.'
       };
     }
 
@@ -265,7 +270,7 @@ export function AuthProvider({ children }) {
     if (!targetUser || !verifyPasswordSync(oldPassword, targetUser)) {
       return { success: false, message: 'Kata sandi saat ini tidak sesuai.' };
     }
-    
+
     if (!newPassword || newPassword.length < 6) {
       return { success: false, message: 'Kata sandi baru minimal 6 karakter.' };
     }
@@ -331,9 +336,9 @@ export function AuthProvider({ children }) {
   // Superadmin: Update User Details
   const updateUser = (identifier, updates) => {
     setUsers(prev => prev.map(u => {
-      const isMatch = (u.nip_baru && u.nip_baru !== '-' && u.nip_baru === identifier) || 
-                      (u.username && u.username === identifier) || 
-                      u.nip_baru === identifier;
+      const isMatch = (u.nip_baru && u.nip_baru !== '-' && u.nip_baru === identifier) ||
+        (u.username && u.username === identifier) ||
+        u.nip_baru === identifier;
       if (isMatch) {
         const updated = { ...u, ...updates };
         if (currentUser?.nip_baru === identifier || currentUser?.username === identifier) {
@@ -358,9 +363,9 @@ export function AuthProvider({ children }) {
 
     let foundTarget = false;
     setUsers(prev => prev.map(u => {
-      const isMatch = (u.nip_baru && u.nip_baru !== '-' && u.nip_baru === identifier) || 
-                      (u.username && u.username === identifier) || 
-                      u.nip_baru === identifier;
+      const isMatch = (u.nip_baru && u.nip_baru !== '-' && u.nip_baru === identifier) ||
+        (u.username && u.username === identifier) ||
+        u.nip_baru === identifier;
       if (isMatch) {
         foundTarget = true;
         const updated = { ...u, passwordHash: hashPasswordSync(newPassword, u.username) };
@@ -390,9 +395,9 @@ export function AuthProvider({ children }) {
     }
 
     setUsers(prev => prev.filter(u => {
-      const isMatch = (u.nip_baru && u.nip_baru !== '-' && u.nip_baru === identifier) || 
-                      (u.username && u.username === identifier) || 
-                      u.nip_baru === identifier;
+      const isMatch = (u.nip_baru && u.nip_baru !== '-' && u.nip_baru === identifier) ||
+        (u.username && u.username === identifier) ||
+        u.nip_baru === identifier;
       return !isMatch;
     }));
     return { success: true, message: 'Akun pegawai berhasil dihapus dari sistem.' };
@@ -413,11 +418,15 @@ export function AuthProvider({ children }) {
 
     const tx = {
       ...newTx,
-      id: `spj-${Date.now()}`,
+      id: newTx.id || `spj-${Date.now()}`,
       logs: [initialLog],
       created_at: new Date().toISOString()
     };
     setTransactions(prev => [tx, ...prev]);
+    // Sinkronkan penugasan petugas mitra ke basis data Manajemen Mitra & SPK/BAST
+    try {
+      syncMitraAssignmentsFromSpj(tx);
+    } catch (e) { }
     return tx;
   };
 
@@ -426,8 +435,9 @@ export function AuthProvider({ children }) {
       if (t.id === id) {
         let meja = t.meja_berkas;
         if (updates.status_dokumen === 'Di PPK') meja = 'Meja PPK (Peninjauan Komitmen & SPP)';
-        else if (updates.status_dokumen === 'Di Bendahara') meja = 'Meja Bendahara (Verifikasi Kuitansi, Pajak & Kas)';
+        else if (updates.status_dokumen === 'Di Bendahara') meja = 'Meja Bendahara (Pilih LS/GUP, Verifikasi Kuitansi & Pajak)';
         else if (updates.status_dokumen === 'Di PPSPM') meja = 'Meja PPSPM (Pengujian Formal & Penerbitan SPM)';
+        else if (updates.status_dokumen === 'Menunggu Pencairan') meja = 'Meja Bendahara (Menunggu Pencairan Dana SPM)';
         else if (updates.status_dokumen === 'Perlu Perbaikan') meja = 'Meja PJ Kegiatan (Revisi Dokumen)';
         else if (updates.status_dokumen === 'Selesai') meja = 'Meja Arsip Keuangan (Lunas / SP2D Terbit)';
 
@@ -455,8 +465,8 @@ export function AuthProvider({ children }) {
           meja_berkas: targetMeja,
           status_dokumen: targetStatus,
           logs: [transitionLog, ...existingLogs],
-          tanggal_proses: updates.status_dokumen && updates.status_dokumen !== 'Draft' 
-            ? (t.tanggal_proses || new Date().toISOString().split('T')[0]) 
+          tanggal_proses: updates.status_dokumen && updates.status_dokumen !== 'Draft'
+            ? (t.tanggal_proses || new Date().toISOString().split('T')[0])
             : t.tanggal_proses
         };
       }

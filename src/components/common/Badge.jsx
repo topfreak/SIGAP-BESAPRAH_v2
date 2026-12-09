@@ -12,11 +12,18 @@ import {
 
 export default function Badge({ status, type = 'status', meja = null }) {
   if (type === 'ls_gup') {
+    if (!status || status === 'BELUM_DITENTUKAN' || status === 'Menunggu Bendahara') {
+      return (
+        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold tracking-wide bg-slate-100 text-slate-600 border border-slate-300">
+          Menunggu Bendahara
+        </span>
+      );
+    }
     const isLS = status === 'LS';
     return (
       <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-extrabold tracking-wider ${
-        isLS 
-          ? 'bg-blue-100 text-blue-900 border border-blue-300' 
+        isLS
+          ? 'bg-blue-100 text-blue-900 border border-blue-300'
           : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
       }`}>
         {status}
@@ -54,6 +61,14 @@ export default function Badge({ status, type = 'status', meja = null }) {
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-indigo-100 text-indigo-900 border border-indigo-300 text-[11px] font-extrabold shadow-2xs">
           <span>⚖️</span>
           <span>Meja PPSPM</span>
+        </span>
+      );
+    }
+    if (mejaText.includes('Pencairan') || mejaText.includes('Dicairkan')) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-cyan-100 text-cyan-900 border border-cyan-300 text-[11px] font-extrabold shadow-2xs">
+          <span>💸</span>
+          <span>Siap / Jadwal Cair</span>
         </span>
       );
     }
@@ -102,6 +117,9 @@ export default function Badge({ status, type = 'status', meja = null }) {
       break;
     case 'Di PPSPM':
       colorStyle = 'bg-indigo-100 text-indigo-900 border-indigo-300 font-bold';
+      break;
+    case 'Menunggu Pencairan':
+      colorStyle = 'bg-cyan-100 text-cyan-900 border-cyan-300 font-bold';
       break;
     case 'Di Bendahara':
       colorStyle = 'bg-blue-100 text-blue-900 border-blue-300 font-bold';

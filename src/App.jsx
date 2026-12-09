@@ -13,8 +13,6 @@ import DetailSPJPage from './pages/DetailSPJPage';
 import PanduanAlurPage from './pages/PanduanAlurPage';
 import PanduanAkunPage from './pages/PanduanAkunPage';
 import KalkulatorPajakPage from './pages/KalkulatorPajakPage';
-import SuratTugasPage from './pages/SuratTugasPage';
-import LaporanPerjadinPage from './pages/LaporanPerjadinPage';
 import KalenderPerjadinPage from './pages/KalenderPerjadinPage';
 import MatriksPerjadinPage from './pages/MatriksPerjadinPage';
 import MonitoringMitraPage from './pages/MonitoringMitraPage';
@@ -47,9 +45,9 @@ export default function App() {
         <Route path="/panduan-akun" element={<PanduanAkunPage />} />
         <Route path="/kalkulator-pajak" element={<KalkulatorPajakPage />} />
 
-        {/* Surat Tugas & Perjadin */}
-        <Route path="/surat-tugas" element={<SuratTugasPage />} />
-        <Route path="/laporan-perjadin" element={<LaporanPerjadinPage />} />
+        {/* Menu Surat Tugas & Laporan telah dihapus sesuai penataan navigasi; redirect aman */}
+        <Route path="/surat-tugas" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/laporan-perjadin" element={<Navigate to="/dashboard" replace />} />
         <Route path="/kalender-perjadin" element={<KalenderPerjadinPage />} />
         <Route path="/matriks-perjadin" element={<MatriksPerjadinPage />} />
 

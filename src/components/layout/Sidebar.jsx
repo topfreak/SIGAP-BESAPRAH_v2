@@ -35,6 +35,7 @@ export default function Sidebar() {
   const countPerluRevisi = transactions.filter(t => t.status_dokumen === 'Perlu Perbaikan' || t.kelengkapan_dokumen === 'BELUM LENGKAP').length;
 
   const isSuperadmin = currentUser?.role === 'superadmin';
+  const isPPK = currentUser?.role === 'ppk';
 
   const rawMenuGroups = [
     {
@@ -42,42 +43,39 @@ export default function Sidebar() {
       items: [
         { name: "Dasbor", path: "/dashboard", icon: LayoutDashboard },
         { name: "Profil & Keamanan Akun", path: "/profile", icon: UserCircle },
-        { name: "Kalender Kegiatan & Perjadin", path: "/kalender-perjadin", icon: Calendar },
+        {
+          name: isPPK ? "Jadwal Bulanan PPK & Kegiatan" : "Kalender & Jadwal Kegiatan",
+          path: "/kalender-perjadin",
+          icon: Calendar
+        },
         { name: "Matriks & Rekap Perjadin", path: "/matriks-perjadin", icon: Users2 },
       ]
     },
     {
       group: "ADMINISTRASI & SPJ",
       items: [
-        { 
-          name: "Monitoring & Daftar SPJ", 
-          path: "/pengajuan-spj", 
+        {
+          name: "Monitoring & Daftar SPJ",
+          path: "/pengajuan-spj",
           icon: FileSpreadsheet,
           badge: countPerluRevisi > 0 ? countPerluRevisi : null,
           badgeColor: "bg-amber-400 text-purple-950 font-bold"
         },
         { name: "Buat Pengajuan SPJ Baru", path: "/pengajuan-spj/baru", icon: FilePlus2 },
         { name: "POK & RPD (SAKTI)", path: "/pok-rpd", icon: Coins },
-        { 
-          name: "Panduan Alur Pengajuan SPJ", 
-          path: "/panduan-alur", 
-          icon: Milestone 
+        {
+          name: "Panduan Alur Pengajuan SPJ",
+          path: "/panduan-alur",
+          icon: Milestone
         },
         { name: "Panduan Kelengkapan Akun", path: "/panduan-akun", icon: BookOpenCheck },
         { name: "Kalkulator Pajak (Tax Engine)", path: "/kalkulator-pajak", icon: Calculator },
       ]
     },
     {
-      group: "SURAT TUGAS & LAPORAN",
+      group: "MITRA, MONITORING & LAPORAN",
       items: [
-        { name: "Surat Tugas", path: "/surat-tugas", icon: FileText },
-        { name: "Laporan & Visum Perjadin", path: "/laporan-perjadin", icon: Car },
-      ]
-    },
-    {
-      group: "MONITORING & LAPORAN",
-      items: [
-        { name: "Monitoring Honor Mitra", path: "/monitoring-mitra", icon: Coins },
+        { name: "Manajemen Mitra & SPK/BAST", path: "/monitoring-mitra", icon: Users2 },
         { name: "Rekapitulasi SPJ (Export Excel)", path: "/rekapitulasi", icon: Download },
         { name: "Lacak Posisi Berkas Cepat", path: "/lacak", icon: Search },
       ]
@@ -151,8 +149,9 @@ export default function Sidebar() {
             </div>
             {group.items.map((item, iIdx) => {
               const Icon = item.icon;
-              const isActive = location.pathname === item.path || 
-                (item.path !== '/dashboard' && item.path !== '/' && location.pathname.startsWith(item.path));
+              const isActive = location.pathname === item.path ||
+                (item.path === '/pengajuan-spj' && location.pathname.startsWith('/pengajuan-spj/') && location.pathname !== '/pengajuan-spj/baru') ||
+                (item.path !== '/dashboard' && item.path !== '/' && item.path !== '/pengajuan-spj' && location.pathname.startsWith(item.path));
 
               return (
                 <NavLink

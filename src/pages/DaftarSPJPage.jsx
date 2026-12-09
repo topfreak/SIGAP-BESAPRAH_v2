@@ -23,7 +23,7 @@ import {
 import * as XLSX from 'xlsx';
 import { useAuth } from '../context/AuthContext';
 import { TIM_KERJA_LIST } from '../lib/seedData';
-import { canActOnTransaction } from '../lib/permissions';
+import { canActOnTransaction, computeDisbursementSchedule } from '../lib/permissions';
 import Badge from '../components/common/Badge';
 
 export default function DaftarSPJPage() {
@@ -44,7 +44,7 @@ export default function DaftarSPJPage() {
   const isSuperadmin = currentUser?.role === 'superadmin';
   const isPimpinanOrKeuangan = ['superadmin', 'kpa', 'ppk', 'ppspm', 'bendahara'].includes(currentUser?.role);
 
-  // Counts for tabs (Alur: PJ -> PPK -> Bendahara -> PPSPM -> Arsip)
+  // Counts for tabs (Alur: PJ -> PPK -> Bendahara -> PPSPM -> Pencairan -> Arsip)
   const tabCounts = useMemo(() => {
     return {
       Semua: transactions.length,
@@ -52,6 +52,7 @@ export default function DaftarSPJPage() {
       'Di PPK': transactions.filter(t => t.status_dokumen === 'Di PPK').length,
       'Di Bendahara': transactions.filter(t => t.status_dokumen === 'Di Bendahara').length,
       'Di PPSPM': transactions.filter(t => t.status_dokumen === 'Di PPSPM').length,
+      'Menunggu Pencairan': transactions.filter(t => t.status_dokumen === 'Menunggu Pencairan').length,
       'Selesai': transactions.filter(t => t.status_dokumen === 'Selesai').length,
     };
   }, [transactions]);
@@ -64,6 +65,7 @@ export default function DaftarSPJPage() {
       if (activeTab === 'Di PPK' && item.status_dokumen !== 'Di PPK') return false;
       if (activeTab === 'Di PPSPM' && item.status_dokumen !== 'Di PPSPM') return false;
       if (activeTab === 'Di Bendahara' && item.status_dokumen !== 'Di Bendahara') return false;
+      if (activeTab === 'Menunggu Pencairan' && item.status_dokumen !== 'Menunggu Pencairan') return false;
       if (activeTab === 'Selesai' && item.status_dokumen !== 'Selesai') return false;
 
       // Tim filter
@@ -142,21 +144,37 @@ export default function DaftarSPJPage() {
         });
         processedCount++;
       } else if (tx.status_dokumen === 'Di Bendahara' && (currentUser?.role === 'bendahara' || isSuperadmin)) {
+        const mech = tx.mekanisme_ls_gup === 'LS' || tx.mekanisme_ls_gup === 'GUP' ? tx.mekanisme_ls_gup : 'LS';
         updateTransactionStatus(id, {
+          mekanisme_ls_gup: mech,
           status_dokumen: 'Di PPSPM',
           posisi_dokumen: 'Di PPSPM',
           meja_berkas: 'Meja PPSPM (Pengujian Formal & Penerbitan SPM)',
-          review_bdh: 'Diverifikasi massal oleh Bendahara'
+          review_bdh: `Diverifikasi massal Bendahara (Mekanisme: ${mech})`
         });
         processedCount++;
       } else if (tx.status_dokumen === 'Di PPSPM' && (currentUser?.role === 'ppspm' || currentUser?.role === 'kpa' || isSuperadmin)) {
+        const todayISO = new Date().toISOString().split('T')[0];
+        const sched = computeDisbursementSchedule(tx.mekanisme_ls_gup || 'LS', todayISO);
+        updateTransactionStatus(id, {
+          status_dokumen: 'Menunggu Pencairan',
+          posisi_dokumen: 'Menunggu Pencairan',
+          meja_berkas: sched.mejaText,
+          kelengkapan_dokumen: 'LENGKAP',
+          tanggal_spm: sched.tanggalSpm,
+          estimasi_cair_tanggal: sched.estimasiCairTanggal,
+          jadwal_cair_label: sched.labelJadwal,
+          review_ppspm: `SPM diterbitkan massal oleh PPSPM. ${sched.keterangan}`
+        });
+        processedCount++;
+      } else if (tx.status_dokumen === 'Menunggu Pencairan' && (currentUser?.role === 'bendahara' || isSuperadmin)) {
         updateTransactionStatus(id, {
           status_dokumen: 'Selesai',
           posisi_dokumen: 'Selesai',
           meja_berkas: 'Meja Arsip Keuangan (Lunas / SP2D Terbit)',
           kelengkapan_dokumen: 'LENGKAP',
           tanggal_sp2d: new Date().toISOString().split('T')[0],
-          review_ppspm: 'SPM disahkan massal oleh PPSPM'
+          review_bdh: 'Pencairan dana dikonfirmasi massal oleh Bendahara'
         });
         processedCount++;
       } else if (tx.status_dokumen === 'Draft' || tx.status_dokumen === 'Perlu Perbaikan') {
@@ -287,7 +305,7 @@ export default function DaftarSPJPage() {
         </div>
       )}
 
-      {/* Filter Tabs Bar (Alur: PJ -> PPK -> Bendahara -> PPSPM -> Arsip) */}
+      {/* Filter Tabs Bar (Alur: PJ -> PPK -> Bendahara -> PPSPM -> Pencairan -> Arsip) */}
       <div className="flex flex-wrap items-center gap-2 border-b border-purple-100 pb-2.5">
         {[
           { key: 'Semua', label: 'Semua Berkas' },
@@ -295,6 +313,7 @@ export default function DaftarSPJPage() {
           { key: 'Di PPK', label: 'Meja PPK' },
           { key: 'Di Bendahara', label: 'Meja Bendahara' },
           { key: 'Di PPSPM', label: 'Meja PPSPM' },
+          { key: 'Menunggu Pencairan', label: 'Jadwal / Siap Cair' },
           { key: 'Selesai', label: 'Meja Arsip (Cair)' }
         ].map((tab) => {
           const isActive = activeTab === tab.key;

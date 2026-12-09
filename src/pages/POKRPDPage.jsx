@@ -1,19 +1,19 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  FileSpreadsheet, 
-  UploadCloud, 
-  Download, 
-  Search, 
-  ChevronDown, 
-  ChevronRight, 
-  TrendingUp, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Calendar, 
-  SlidersHorizontal, 
-  RotateCcw, 
-  Edit3, 
-  X, 
+import {
+  FileSpreadsheet,
+  UploadCloud,
+  Download,
+  Search,
+  ChevronDown,
+  ChevronRight,
+  TrendingUp,
+  CheckCircle2,
+  AlertTriangle,
+  Calendar,
+  SlidersHorizontal,
+  RotateCcw,
+  Edit3,
+  X,
   FileText,
   Layers,
   ShieldCheck,
@@ -33,18 +33,18 @@ import { downloadRpdCalendarIcs } from '../lib/rpdReminder';
 export default function POKRPDPage() {
   const { currentUser } = useAuth();
   const { addNotification } = useNotification();
-  const { 
-    metadata, 
-    pokAccounts, 
+  const {
+    metadata,
+    pokAccounts,
     rekapSatker,
     rpdReminderStatus,
     bosSyncCutoffDate,
     syncCutoffNow,
     confirmQuarterlyRpdUpdate,
     clearQuarterlyRpdConfirmation,
-    applyImportedPok, 
-    updateRpdSchedule, 
-    resetToDefaultPok 
+    applyImportedPok,
+    updateRpdSchedule,
+    resetToDefaultPok
   } = usePok();
 
   // Filter & Tab states
@@ -67,7 +67,7 @@ export default function POKRPDPage() {
   const [editRpdValues, setEditRpdValues] = useState(new Array(12).fill(0));
   const [editPaguValue, setEditPaguValue] = useState(0);
 
-  const canEditRpd = ['superadmin', 'kpa', 'ppk', 'bendahara', 'pj_kegiatan'].includes(currentUser?.role);
+  const canEditRpd = ['superadmin', 'ppk'].includes(currentUser?.role);
 
   const formatIDR = (val) => {
     return new Intl.NumberFormat('id-ID', {
@@ -242,7 +242,7 @@ export default function POKRPDPage() {
       {/* 1. HEADER & ACTION BAR */}
       <div className="p-6 md:p-7 rounded-3xl bg-gradient-to-r from-[#22094c] via-[#35106e] to-[#551884] text-white shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative overflow-hidden">
         <div className="absolute -right-12 -top-12 w-60 h-60 rounded-full bg-white/5 blur-2xl pointer-events-none" />
-        
+
         <div className="space-y-1.5 relative z-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-purple-200 text-xs font-semibold backdrop-blur-sm border border-white/10">
             <ShieldCheck className="w-3.5 h-3.5 text-amber-300" />
@@ -252,7 +252,7 @@ export default function POKRPDPage() {
             POK & Rencana Penarikan Dana (RPD) Terpadu
           </h1>
           <p className="text-xs text-purple-200/90 max-w-2xl">
-            Sumber aktif: <strong className="text-amber-300">{metadata.sumber_import}</strong>. 
+            Sumber aktif: <strong className="text-amber-300">{metadata.sumber_import}</strong>.
             Setiap SPJ yang cair di Meja Arsip otomatis menambah realisasi RPD dan mengurangi sisa pagu akun.
           </p>
         </div>
@@ -345,18 +345,16 @@ export default function POKRPDPage() {
           </p>
         </div>
 
-        <div className={`p-5 rounded-2xl border shadow-xs ${
-          rekapSatker.avgDeviasiIkpa <= 5 
-            ? 'bg-emerald-50/40 border-emerald-200' 
-            : rekapSatker.avgDeviasiIkpa <= 10 
-            ? 'bg-amber-50/40 border-amber-200' 
-            : 'bg-rose-50/40 border-rose-200'
-        }`}>
+        <div className={`p-5 rounded-2xl border shadow-xs ${rekapSatker.avgDeviasiIkpa <= 5
+            ? 'bg-emerald-50/40 border-emerald-200'
+            : rekapSatker.avgDeviasiIkpa <= 10
+              ? 'bg-amber-50/40 border-amber-200'
+              : 'bg-rose-50/40 border-rose-200'
+          }`}>
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Deviasi Hal. III DIPA (IKPA)</span>
-            <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-              rekapSatker.avgDeviasiIkpa <= 5 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'
-            }`}>
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${rekapSatker.avgDeviasiIkpa <= 5 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'
+              }`}>
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
@@ -364,13 +362,12 @@ export default function POKRPDPage() {
             <span className="text-2xl font-black text-slate-900 font-mono">
               {rekapSatker.avgDeviasiIkpa}%
             </span>
-            <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-              rekapSatker.avgDeviasiIkpa <= 5 
-                ? 'bg-emerald-100 text-emerald-800' 
-                : rekapSatker.avgDeviasiIkpa <= 10 
-                ? 'bg-amber-100 text-amber-900' 
-                : 'bg-rose-100 text-rose-800'
-            }`}>
+            <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${rekapSatker.avgDeviasiIkpa <= 5
+                ? 'bg-emerald-100 text-emerald-800'
+                : rekapSatker.avgDeviasiIkpa <= 10
+                  ? 'bg-amber-100 text-amber-900'
+                  : 'bg-rose-100 text-rose-800'
+              }`}>
               {rekapSatker.statusIkpa}
             </span>
           </div>
@@ -382,21 +379,19 @@ export default function POKRPDPage() {
 
       {/* 2B. PENGINGAT PEMUTAKHIRAN RPD TRIWULANAN (SETIAP 3 BULAN) */}
       {rpdReminderStatus && (
-        <div className={`p-5 rounded-3xl border shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4 ${
-          rpdReminderStatus.phase === 'open'
+        <div className={`p-5 rounded-3xl border shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4 ${rpdReminderStatus.phase === 'open'
             ? 'bg-gradient-to-r from-rose-50 via-amber-50/60 to-white border-rose-200'
             : rpdReminderStatus.phase === 'upcoming' || rpdReminderStatus.phase === 'pending'
               ? 'bg-gradient-to-r from-amber-50/90 via-white to-purple-50/60 border-amber-200'
               : 'bg-gradient-to-r from-emerald-50/80 via-white to-purple-50/50 border-emerald-200'
-        }`}>
+          }`}>
           <div className="flex items-start gap-3.5 min-w-0">
-            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-xs ${
-              rpdReminderStatus.phase === 'open'
+            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-xs ${rpdReminderStatus.phase === 'open'
                 ? 'bg-rose-600 text-white'
                 : rpdReminderStatus.phase === 'done'
                   ? 'bg-emerald-600 text-white'
                   : 'bg-amber-500 text-purple-950'
-            }`}>
+              }`}>
               <Bell className="w-5 h-5" />
             </div>
             <div className="space-y-1.5 min-w-0">
@@ -404,11 +399,10 @@ export default function POKRPDPage() {
                 <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-900 text-white">
                   Pengingat RPD 3-Bulanan
                 </span>
-                <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
-                  rpdReminderStatus.isCurrentConfirmed
+                <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${rpdReminderStatus.isCurrentConfirmed
                     ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
                     : 'bg-amber-100 text-amber-900 border-amber-200'
-                }`}>
+                  }`}>
                   {rpdReminderStatus.isCurrentConfirmed
                     ? `✓ TW ${rpdReminderStatus.currentQ.q} Dikonfirmasi`
                     : `Menunggu Konfirmasi TW ${rpdReminderStatus.currentQ.q}`}
@@ -431,13 +425,12 @@ export default function POKRPDPage() {
                 {rpdReminderStatus.scheduleList.map((item) => (
                   <span
                     key={item.key}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border ${
-                      item.confirmedInfo
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border ${item.confirmedInfo
                         ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                         : item.isCurrent
                           ? 'bg-amber-100 text-amber-950 border-amber-300'
                           : 'bg-white text-slate-600 border-slate-200'
-                    }`}
+                      }`}
                   >
                     <span>TW {item.q}: {item.windowText}</span>
                     {item.confirmedInfo && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
@@ -520,9 +513,8 @@ export default function POKRPDPage() {
                 <span className="text-xs font-extrabold text-purple-950">{tw.label}</span>
                 <span className="text-[10px] text-slate-400 ml-1.5">({tw.periode})</span>
               </div>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                tw.deviasi <= 5 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'
-              }`}>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${tw.deviasi <= 5 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'
+                }`}>
                 Dev: {tw.deviasi}%
               </span>
             </div>
@@ -539,7 +531,7 @@ export default function POKRPDPage() {
             </div>
 
             <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div 
+              <div
                 className="h-full bg-gradient-to-r from-purple-600 to-emerald-500 rounded-full"
                 style={{ width: `${Math.min(100, tw.persenReal)}%` }}
               />
@@ -604,11 +596,10 @@ export default function POKRPDPage() {
             <button
               type="button"
               onClick={() => setActiveTab('matriks')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 ${
-                activeTab === 'matriks'
+              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 ${activeTab === 'matriks'
                   ? 'bg-purple-800 text-white shadow-xs'
                   : 'bg-white text-slate-600 hover:bg-purple-100 border border-purple-150'
-              }`}
+                }`}
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
               <span>Matriks POK &amp; RPD 12 Bulan ({filteredAccounts.length} Akun)</span>
@@ -616,11 +607,10 @@ export default function POKRPDPage() {
             <button
               type="button"
               onClick={() => setActiveTab('hal3')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 ${
-                activeTab === 'hal3'
+              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 ${activeTab === 'hal3'
                   ? 'bg-purple-800 text-white shadow-xs'
                   : 'bg-white text-slate-600 hover:bg-purple-100 border border-purple-150'
-              }`}
+                }`}
             >
               <Layers className="w-3.5 h-3.5" />
               <span>Rekap Halaman III DIPA (51/52/53)</span>
@@ -711,222 +701,221 @@ export default function POKRPDPage() {
             </table>
           </div>
         ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-100/90 text-slate-700 font-bold text-[10px] uppercase border-b border-slate-200">
-                <th rowSpan="2" className="py-3 px-3 min-w-[280px] sticky left-0 bg-slate-100 z-10 border-r border-slate-200">
-                  Kegiatan / Output / Akun Belanja
-                </th>
-                <th rowSpan="2" className="py-3 px-2.5 text-right min-w-[115px] border-r border-slate-200">
-                  Pagu Revisi
-                </th>
-                <th rowSpan="2" className="py-3 px-2.5 text-right min-w-[115px] border-r border-slate-200">
-                  Realisasi (%)
-                </th>
-                <th rowSpan="2" className="py-3 px-2.5 text-right min-w-[115px] border-r border-slate-200">
-                  Sisa Pagu
-                </th>
-                <th rowSpan="2" className="py-3 px-2 text-center min-w-[85px] border-r border-slate-200">
-                  Aksi
-                </th>
-                {NAMA_BULAN_SINGKAT.map((bln, i) => (
-                  <th key={i} colSpan="2" className="py-1.5 px-2 text-center border-r border-slate-200 bg-purple-50/80 text-purple-950">
-                    {bln}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-100/90 text-slate-700 font-bold text-[10px] uppercase border-b border-slate-200">
+                  <th rowSpan="2" className="py-3 px-3 min-w-[280px] sticky left-0 bg-slate-100 z-10 border-r border-slate-200">
+                    Kegiatan / Output / Akun Belanja
                   </th>
-                ))}
-              </tr>
-              <tr className="bg-slate-50 text-[9px] font-bold uppercase text-slate-500 border-b border-slate-200">
-                {NAMA_BULAN_SINGKAT.map((_, i) => (
-                  <React.Fragment key={i}>
-                    <th className="py-1 px-2 text-right min-w-[85px] border-r border-slate-100">RPD</th>
-                    <th className="py-1 px-2 text-right min-w-[85px] border-r border-slate-200 text-emerald-700">Real.</th>
-                  </React.Fragment>
-                ))}
-              </tr>
-            </thead>
+                  <th rowSpan="2" className="py-3 px-2.5 text-right min-w-[115px] border-r border-slate-200">
+                    Pagu Revisi
+                  </th>
+                  <th rowSpan="2" className="py-3 px-2.5 text-right min-w-[115px] border-r border-slate-200">
+                    Realisasi (%)
+                  </th>
+                  <th rowSpan="2" className="py-3 px-2.5 text-right min-w-[115px] border-r border-slate-200">
+                    Sisa Pagu
+                  </th>
+                  <th rowSpan="2" className="py-3 px-2 text-center min-w-[85px] border-r border-slate-200">
+                    Aksi
+                  </th>
+                  {NAMA_BULAN_SINGKAT.map((bln, i) => (
+                    <th key={i} colSpan="2" className="py-1.5 px-2 text-center border-r border-slate-200 bg-purple-50/80 text-purple-950">
+                      {bln}
+                    </th>
+                  ))}
+                </tr>
+                <tr className="bg-slate-50 text-[9px] font-bold uppercase text-slate-500 border-b border-slate-200">
+                  {NAMA_BULAN_SINGKAT.map((_, i) => (
+                    <React.Fragment key={i}>
+                      <th className="py-1 px-2 text-right min-w-[85px] border-r border-slate-100">RPD</th>
+                      <th className="py-1 px-2 text-right min-w-[85px] border-r border-slate-200 text-emerald-700">Real.</th>
+                    </React.Fragment>
+                  ))}
+                </tr>
+              </thead>
 
-            <tbody className="divide-y divide-purple-50">
-              {filteredAccounts.map((acc) => {
-                const isExpanded = Boolean(expandedIds[acc.id]);
-                const hasItems = acc.items && acc.items.length > 0;
-                const rpdSum = acc.rpdBulanan?.reduce((a, b) => a + b, 0) || 0;
-                const rpdBalanced = rpdSum === acc.pagu;
+              <tbody className="divide-y divide-purple-50">
+                {filteredAccounts.map((acc) => {
+                  const isExpanded = Boolean(expandedIds[acc.id]);
+                  const hasItems = acc.items && acc.items.length > 0;
+                  const rpdSum = acc.rpdBulanan?.reduce((a, b) => a + b, 0) || 0;
+                  const rpdBalanced = rpdSum === acc.pagu;
 
-                return (
-                  <React.Fragment key={acc.id}>
-                    <tr className="hover:bg-purple-50/30 transition group">
-                      {/* Sticky Left Info Column */}
-                      <td className="py-3 px-3 sticky left-0 bg-white group-hover:bg-[#FAF7FF] z-10 border-r border-slate-200 align-top">
-                        <div className="flex items-start gap-2">
-                          {hasItems ? (
-                            <button
-                              onClick={() => toggleExpand(acc.id)}
-                              className="p-0.5 mt-0.5 rounded hover:bg-purple-100 text-purple-700 flex-shrink-0"
-                              title="Lihat rincian item POK"
-                            >
-                              {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                            </button>
-                          ) : (
-                            <span className="w-5 flex-shrink-0" />
-                          )}
+                  return (
+                    <React.Fragment key={acc.id}>
+                      <tr className="hover:bg-purple-50/30 transition group">
+                        {/* Sticky Left Info Column */}
+                        <td className="py-3 px-3 sticky left-0 bg-white group-hover:bg-[#FAF7FF] z-10 border-r border-slate-200 align-top">
+                          <div className="flex items-start gap-2">
+                            {hasItems ? (
+                              <button
+                                onClick={() => toggleExpand(acc.id)}
+                                className="p-0.5 mt-0.5 rounded hover:bg-purple-100 text-purple-700 flex-shrink-0"
+                                title="Lihat rincian item POK"
+                              >
+                                {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                              </button>
+                            ) : (
+                              <span className="w-5 flex-shrink-0" />
+                            )}
 
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-mono font-extrabold text-[11px] px-1.5 py-0.2 rounded bg-purple-100 text-purple-900">
-                                {acc.kodeAkun}
-                              </span>
-                              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700">
-                                Tim {acc.timKerja}
-                              </span>
-                              <span className="text-[10px] font-mono text-slate-400">
-                                {acc.outputKode} • Komp.{acc.komponenKode}
-                              </span>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-mono font-extrabold text-[11px] px-1.5 py-0.2 rounded bg-purple-100 text-purple-900">
+                                  {acc.kodeAkun}
+                                </span>
+                                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700">
+                                  Tim {acc.timKerja}
+                                </span>
+                                <span className="text-[10px] font-mono text-slate-400">
+                                  {acc.outputKode} • Komp.{acc.komponenKode}
+                                </span>
+                              </div>
+                              <p className="font-bold text-slate-900 text-xs mt-1 leading-snug">
+                                {acc.namaAkun}
+                              </p>
+                              <p className="text-[10px] text-slate-500 truncate max-w-[240px]" title={acc.outputNama}>
+                                {acc.outputNama || acc.kegiatanNama}
+                              </p>
                             </div>
-                            <p className="font-bold text-slate-900 text-xs mt-1 leading-snug">
-                              {acc.namaAkun}
-                            </p>
-                            <p className="text-[10px] text-slate-500 truncate max-w-[240px]" title={acc.outputNama}>
-                              {acc.outputNama || acc.kegiatanNama}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Pagu Revisi */}
-                      <td className="py-3 px-2.5 text-right font-mono font-bold text-slate-900 border-r border-slate-100 align-top">
-                        {formatCompactIDR(acc.pagu)}
-                        {!rpdBalanced && (
-                          <span className="block text-[9px] text-amber-600 font-sans font-semibold mt-0.5" title={`Total RPD: ${formatCompactIDR(rpdSum)}`}>
-                            *RPD ≠ Pagu
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Total Realisasi */}
-                      <td className="py-3 px-2.5 text-right font-mono border-r border-slate-100 align-top">
-                        <span className="font-bold text-emerald-700 block">
-                          {formatCompactIDR(acc.totalRealisasi)}
-                        </span>
-                        <span className="text-[10px] text-slate-400 font-sans">
-                          {acc.persenSerapan}%
-                        </span>
-                        {acc.komitmenOnProgress > 0 && (
-                          <span className="block text-[9px] text-amber-700 font-sans font-semibold">
-                            +{formatCompactIDR(acc.komitmenOnProgress)} antre
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Sisa Anggaran */}
-                      <td className="py-3 px-2.5 text-right font-mono font-bold border-r border-slate-100 align-top">
-                        <span className={acc.sisaAnggaran < 0 ? 'text-rose-600' : 'text-slate-700'}>
-                          {formatCompactIDR(acc.sisaAnggaran)}
-                        </span>
-                      </td>
-
-                      {/* Aksi Geser RPD */}
-                      <td className="py-3 px-2 text-center border-r border-slate-200 align-top">
-                        {canEditRpd && (
-                          <button
-                            onClick={() => openShiftModal(acc)}
-                            className="px-2 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-[10px] font-bold inline-flex items-center gap-1 transition"
-                            title="Sesuaikan / Geser Jadwal RPD atau Revisi Pagu"
-                          >
-                            <Edit3 className="w-3 h-3" />
-                            <span>RPD</span>
-                          </button>
-                        )}
-                      </td>
-
-                      {/* 24 Sub-Kolom Bulanan (RPD | Realisasi Jan-Des) */}
-                      {NAMA_BULAN_SINGKAT.map((_, mIdx) => {
-                        const valRpd = acc.rpdBulanan?.[mIdx] || 0;
-                        const valReal = acc.realisasiGabungan?.[mIdx] || 0;
-                        const isOverOrMatch = valRpd > 0 && valReal >= valRpd;
-
-                        return (
-                          <React.Fragment key={mIdx}>
-                            <td className="py-3 px-2 text-right font-mono text-[11px] text-slate-600 border-r border-slate-50 align-top">
-                              {valRpd > 0 ? formatCompactIDR(valRpd) : <span className="text-slate-300">-</span>}
-                            </td>
-                            <td className={`py-3 px-2 text-right font-mono text-[11px] border-r border-slate-200 align-top ${
-                              valReal > 0 ? (isOverOrMatch ? 'text-emerald-700 font-bold bg-emerald-50/30' : 'text-blue-700 font-bold') : 'text-slate-300'
-                            }`}>
-                              {valReal > 0 ? formatCompactIDR(valReal) : '-'}
-                            </td>
-                          </React.Fragment>
-                        );
-                      })}
-                    </tr>
-
-                    {/* Expanded Sub-Row: Rincian Item POK (Volume, Satuan, Harga Satuan) */}
-                    {isExpanded && hasItems && (
-                      <tr className="bg-purple-50/20">
-                        <td colSpan={29} className="py-2.5 px-8 border-b border-purple-100">
-                          <div className="bg-white rounded-2xl border border-purple-100 p-3 shadow-2xs max-w-4xl">
-                            <p className="text-[10px] font-extrabold uppercase text-purple-800 tracking-wider mb-2">
-                              Rincian Item Belanja POK ({acc.kodeAkun} — {acc.komponenNama})
-                            </p>
-                            <table className="w-full text-[11px]">
-                              <thead>
-                                <tr className="text-slate-400 border-b border-slate-100 text-[10px]">
-                                  <th className="py-1 text-left">Uraian Detil Item</th>
-                                  <th className="py-1 text-right w-24">Volume</th>
-                                  <th className="py-1 text-right w-32">Harga Satuan</th>
-                                  <th className="py-1 text-right w-32">Jumlah Pagu</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-50">
-                                {acc.items.map((it, idx) => (
-                                  <tr key={idx}>
-                                    <td className="py-1.5 text-slate-700 font-medium">• {it.deskripsi}</td>
-                                    <td className="py-1.5 text-right font-mono text-slate-600">{it.volume} {it.satuan}</td>
-                                    <td className="py-1.5 text-right font-mono text-slate-600">{formatCompactIDR(it.hargaSatuan)}</td>
-                                    <td className="py-1.5 text-right font-mono font-bold text-slate-900">{formatCompactIDR(it.jumlah)}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
                           </div>
                         </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
-                );
-              })}
-            </tbody>
 
-            {/* Table Footer Summary */}
-            <tfoot className="bg-purple-950 text-white font-mono text-[11px] font-bold">
-              <tr>
-                <td className="py-3 px-3 sticky left-0 bg-purple-950 z-10 border-r border-purple-800 font-sans">
-                  JUMLAH KESELURUHAN ({pokAccounts.length} AKUN)
-                </td>
-                <td className="py-3 px-2.5 text-right border-r border-purple-800">
-                  {formatCompactIDR(rekapSatker.totalPagu)}
-                </td>
-                <td className="py-3 px-2.5 text-right text-emerald-300 border-r border-purple-800">
-                  {formatCompactIDR(rekapSatker.totalRealisasi)}
-                </td>
-                <td className="py-3 px-2.5 text-right text-amber-300 border-r border-purple-800">
-                  {formatCompactIDR(rekapSatker.totalSisa)}
-                </td>
-                <td className="py-3 px-2 text-center border-r border-purple-800">-</td>
-                {NAMA_BULAN_SINGKAT.map((_, mIdx) => (
-                  <React.Fragment key={mIdx}>
-                    <td className="py-3 px-2 text-right border-r border-purple-900 text-purple-200">
-                      {formatCompactIDR(rekapSatker.rpdPerBulan[mIdx])}
-                    </td>
-                    <td className="py-3 px-2 text-right border-r border-purple-800 text-emerald-300">
-                      {formatCompactIDR(rekapSatker.realisasiPerBulan[mIdx])}
-                    </td>
-                  </React.Fragment>
-                ))}
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+                        {/* Pagu Revisi */}
+                        <td className="py-3 px-2.5 text-right font-mono font-bold text-slate-900 border-r border-slate-100 align-top">
+                          {formatCompactIDR(acc.pagu)}
+                          {!rpdBalanced && (
+                            <span className="block text-[9px] text-amber-600 font-sans font-semibold mt-0.5" title={`Total RPD: ${formatCompactIDR(rpdSum)}`}>
+                              *RPD ≠ Pagu
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Total Realisasi */}
+                        <td className="py-3 px-2.5 text-right font-mono border-r border-slate-100 align-top">
+                          <span className="font-bold text-emerald-700 block">
+                            {formatCompactIDR(acc.totalRealisasi)}
+                          </span>
+                          <span className="text-[10px] text-slate-400 font-sans">
+                            {acc.persenSerapan}%
+                          </span>
+                          {acc.komitmenOnProgress > 0 && (
+                            <span className="block text-[9px] text-amber-700 font-sans font-semibold">
+                              +{formatCompactIDR(acc.komitmenOnProgress)} antre
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Sisa Anggaran */}
+                        <td className="py-3 px-2.5 text-right font-mono font-bold border-r border-slate-100 align-top">
+                          <span className={acc.sisaAnggaran < 0 ? 'text-rose-600' : 'text-slate-700'}>
+                            {formatCompactIDR(acc.sisaAnggaran)}
+                          </span>
+                        </td>
+
+                        {/* Aksi Geser RPD */}
+                        <td className="py-3 px-2 text-center border-r border-slate-200 align-top">
+                          {canEditRpd && (
+                            <button
+                              onClick={() => openShiftModal(acc)}
+                              className="px-2 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-[10px] font-bold inline-flex items-center gap-1 transition"
+                              title="Sesuaikan / Geser Jadwal RPD atau Revisi Pagu"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                              <span>RPD</span>
+                            </button>
+                          )}
+                        </td>
+
+                        {/* 24 Sub-Kolom Bulanan (RPD | Realisasi Jan-Des) */}
+                        {NAMA_BULAN_SINGKAT.map((_, mIdx) => {
+                          const valRpd = acc.rpdBulanan?.[mIdx] || 0;
+                          const valReal = acc.realisasiGabungan?.[mIdx] || 0;
+                          const isOverOrMatch = valRpd > 0 && valReal >= valRpd;
+
+                          return (
+                            <React.Fragment key={mIdx}>
+                              <td className="py-3 px-2 text-right font-mono text-[11px] text-slate-600 border-r border-slate-50 align-top">
+                                {valRpd > 0 ? formatCompactIDR(valRpd) : <span className="text-slate-300">-</span>}
+                              </td>
+                              <td className={`py-3 px-2 text-right font-mono text-[11px] border-r border-slate-200 align-top ${valReal > 0 ? (isOverOrMatch ? 'text-emerald-700 font-bold bg-emerald-50/30' : 'text-blue-700 font-bold') : 'text-slate-300'
+                                }`}>
+                                {valReal > 0 ? formatCompactIDR(valReal) : '-'}
+                              </td>
+                            </React.Fragment>
+                          );
+                        })}
+                      </tr>
+
+                      {/* Expanded Sub-Row: Rincian Item POK (Volume, Satuan, Harga Satuan) */}
+                      {isExpanded && hasItems && (
+                        <tr className="bg-purple-50/20">
+                          <td colSpan={29} className="py-2.5 px-8 border-b border-purple-100">
+                            <div className="bg-white rounded-2xl border border-purple-100 p-3 shadow-2xs max-w-4xl">
+                              <p className="text-[10px] font-extrabold uppercase text-purple-800 tracking-wider mb-2">
+                                Rincian Item Belanja POK ({acc.kodeAkun} — {acc.komponenNama})
+                              </p>
+                              <table className="w-full text-[11px]">
+                                <thead>
+                                  <tr className="text-slate-400 border-b border-slate-100 text-[10px]">
+                                    <th className="py-1 text-left">Uraian Detil Item</th>
+                                    <th className="py-1 text-right w-24">Volume</th>
+                                    <th className="py-1 text-right w-32">Harga Satuan</th>
+                                    <th className="py-1 text-right w-32">Jumlah Pagu</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-50">
+                                  {acc.items.map((it, idx) => (
+                                    <tr key={idx}>
+                                      <td className="py-1.5 text-slate-700 font-medium">• {it.deskripsi}</td>
+                                      <td className="py-1.5 text-right font-mono text-slate-600">{it.volume} {it.satuan}</td>
+                                      <td className="py-1.5 text-right font-mono text-slate-600">{formatCompactIDR(it.hargaSatuan)}</td>
+                                      <td className="py-1.5 text-right font-mono font-bold text-slate-900">{formatCompactIDR(it.jumlah)}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </tbody>
+
+              {/* Table Footer Summary */}
+              <tfoot className="bg-purple-950 text-white font-mono text-[11px] font-bold">
+                <tr>
+                  <td className="py-3 px-3 sticky left-0 bg-purple-950 z-10 border-r border-purple-800 font-sans">
+                    JUMLAH KESELURUHAN ({pokAccounts.length} AKUN)
+                  </td>
+                  <td className="py-3 px-2.5 text-right border-r border-purple-800">
+                    {formatCompactIDR(rekapSatker.totalPagu)}
+                  </td>
+                  <td className="py-3 px-2.5 text-right text-emerald-300 border-r border-purple-800">
+                    {formatCompactIDR(rekapSatker.totalRealisasi)}
+                  </td>
+                  <td className="py-3 px-2.5 text-right text-amber-300 border-r border-purple-800">
+                    {formatCompactIDR(rekapSatker.totalSisa)}
+                  </td>
+                  <td className="py-3 px-2 text-center border-r border-purple-800">-</td>
+                  {NAMA_BULAN_SINGKAT.map((_, mIdx) => (
+                    <React.Fragment key={mIdx}>
+                      <td className="py-3 px-2 text-right border-r border-purple-900 text-purple-200">
+                        {formatCompactIDR(rekapSatker.rpdPerBulan[mIdx])}
+                      </td>
+                      <td className="py-3 px-2 text-right border-r border-purple-800 text-emerald-300">
+                        {formatCompactIDR(rekapSatker.realisasiPerBulan[mIdx])}
+                      </td>
+                    </React.Fragment>
+                  ))}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         )}
       </div>
 
