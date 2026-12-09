@@ -26,8 +26,9 @@ const INITIAL_NOTIFICATIONS = [
     message: 'Berkas No. 00068A (Survei HP Januari 2026) dikembalikan ke Meja PJ: "Form Permintaan & SK KPA belum terlampir lengkap".',
     type: 'warning',
     category: 'revisi',
-    targetRole: ['pegawai', 'superadmin'],
-    targetNip: ['198811202010122003'], // Nuri Hayana
+    targetRole: ['superadmin'],
+    targetNip: ['198406102011012028'], // Nuri Hayana
+    targetNames: ['Nuri Hayana, S.Si.'],
     transactionId: 'spj-003',
     no_spm: '00068A',
     link: '/pengajuan-spj/spj-003',
@@ -179,6 +180,31 @@ export function NotificationProvider({ children }) {
     setActiveToasts(prev => prev.filter(t => t.id !== toastId));
   }, []);
 
+  // Helper penentuan apakah notifikasi ditujukan ke pengguna tertentu
+  const isNotificationForUser = useCallback((n, user) => {
+    if (!user || !n) return false;
+    if (user.role === 'superadmin') return true;
+    if (n.targetRole?.includes('all')) return true;
+
+    const matchNip = Array.isArray(n.targetNip) && user.nip_baru && n.targetNip.includes(user.nip_baru);
+    if (matchNip) return true;
+
+    const userNameLower = String(user.nama || '').trim().toLowerCase();
+    const matchExactName = Array.isArray(n.targetNames) && userNameLower &&
+      n.targetNames.some(tn => String(tn || '').trim().toLowerCase() === userNameLower);
+    if (matchExactName) return true;
+
+    if (Array.isArray(n.targetRole) && n.targetRole.includes(user.role)) {
+      return true;
+    }
+
+    // Fallback untuk notifikasi revisi lama yang hanya menyimpan nama di pesan tanpa targetNip/targetNames
+    if (n.category === 'revisi' && n.message && user.nama && !n.targetNip?.length && !n.targetNames?.length) {
+      return n.message.toLowerCase().includes(user.nama.toLowerCase().split(' ')[0]);
+    }
+    return false;
+  }, []);
+
   // Fungsi menambah notifikasi baru ke sistem
   const addNotification = useCallback(({
     title,
@@ -187,6 +213,7 @@ export function NotificationProvider({ children }) {
     category = 'disposisi',
     targetRole = ['all'],
     targetNip = [],
+    targetNames = [],
     transactionId = null,
     no_spm = null,
     link = '/pengajuan-spj'
@@ -199,6 +226,7 @@ export function NotificationProvider({ children }) {
       category,
       targetRole,
       targetNip,
+      targetNames,
       transactionId,
       no_spm,
       link,
@@ -209,13 +237,7 @@ export function NotificationProvider({ children }) {
     setNotifications(prev => [newNotif, ...prev]);
 
     // Tampilkan toast pop-up HANYA jika relevan dengan user yang sedang aktif saat ini
-    const isSuperadmin = currentUser?.role === 'superadmin';
-    const isTarget = !currentUser || isSuperadmin ||
-      targetRole?.includes('all') ||
-      targetRole?.includes(currentUser.role) ||
-      (targetNip && targetNip.includes(currentUser.nip_baru));
-
-    if (isTarget) {
+    if (!currentUser || isNotificationForUser(newNotif, currentUser)) {
       triggerToast({
         title,
         message,
@@ -226,7 +248,7 @@ export function NotificationProvider({ children }) {
     }
 
     return newNotif;
-  }, [triggerToast, currentUser]);
+  }, [triggerToast, currentUser, isNotificationForUser]);
 
   // Tandai notifikasi spesifik sebagai sudah dibaca
   const markAsRead = useCallback((notifId) => {
@@ -238,20 +260,10 @@ export function NotificationProvider({ children }) {
   // Tandai semua notifikasi relevan user sebagai sudah dibaca
   const markAllAsRead = useCallback(() => {
     if (!currentUser) return;
-    const isSuperadmin = currentUser.role === 'superadmin';
-
-    setNotifications(prev => prev.map(n => {
-      const isTarget = isSuperadmin || 
-        n.targetRole?.includes('all') || 
-        n.targetRole?.includes(currentUser.role) ||
-        (n.targetNip && n.targetNip.includes(currentUser.nip_baru));
-
-      if (isTarget) {
-        return { ...n, isRead: true };
-      }
-      return n;
-    }));
-  }, [currentUser]);
+    setNotifications(prev => prev.map(n =>
+      isNotificationForUser(n, currentUser) ? { ...n, isRead: true } : n
+    ));
+  }, [currentUser, isNotificationForUser]);
 
   // Hapus notifikasi
   const deleteNotification = useCallback((notifId) => {
@@ -266,23 +278,8 @@ export function NotificationProvider({ children }) {
   // Filter notifikasi yang berhak dilihat oleh currentUser
   const userNotifications = useMemo(() => {
     if (!currentUser) return [];
-
-    const isSuperadmin = currentUser.role === 'superadmin';
-
-    return notifications.filter(n => {
-      if (isSuperadmin) return true; // Superadmin melihat semua notifikasi
-      if (n.targetRole?.includes('all')) return true;
-      if (n.targetRole?.includes(currentUser.role)) return true;
-      if (n.targetNip && n.targetNip.includes(currentUser.nip_baru)) return true;
-      
-      // Jika NIP tidak cocok tapi nama PJ cocok
-      if (n.message && currentUser.nama && n.message.toLowerCase().includes(currentUser.nama.toLowerCase().split(' ')[0])) {
-        return true;
-      }
-
-      return false;
-    });
-  }, [notifications, currentUser]);
+    return notifications.filter(n => isNotificationForUser(n, currentUser));
+  }, [notifications, currentUser, isNotificationForUser]);
 
   // Hitung jumlah notifikasi yang belum dibaca (unread count)
   const unreadCount = useMemo(() => {

@@ -1,13 +1,20 @@
 import React from 'react';
 import { Outlet, Navigate, useLocation, Link } from 'react-router-dom';
-import { ShieldAlert, ArrowLeft } from 'lucide-react';
+import { ShieldAlert, ArrowLeft, Clock, LogOut, RefreshCw } from 'lucide-react';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import ToastContainer from '../common/ToastContainer';
 import { useAuth } from '../../context/AuthContext';
 
 export default function MainLayout() {
-  const { currentUser, canAccess } = useAuth();
+  const {
+    currentUser,
+    canAccess,
+    showTimeoutWarning,
+    timeoutCountdownSec,
+    extendSession,
+    logout
+  } = useAuth();
   const location = useLocation();
 
   // Proteksi Akses: Jika belum login, arahkan ke halaman login
@@ -56,6 +63,47 @@ export default function MainLayout() {
 
       {/* In-App Floating Toast Notification Center */}
       <ToastContainer />
+
+      {/* Popup Peringatan Session Timeout (Hitung Mundur Sebelum Auto-Logout) */}
+      {showTimeoutWarning && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl shadow-2xl border border-amber-300 w-full max-w-md p-6 space-y-4 animate-in zoom-in-95 duration-150">
+            <div className="flex items-start gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                <Clock className="w-6 h-6 animate-pulse" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Peringatan Keamanan Sesi (Idle)
+                </h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Tidak ada aktivitas terdeteksi di akun <strong>{currentUser.nama}</strong>. Demi keamanan data keuangan negara, sistem akan mengeluarkan Anda secara otomatis dalam{' '}
+                  <strong className="text-rose-600 font-mono text-sm">{timeoutCountdownSec} detik</strong>.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => logout('manual')}
+                className="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-1.5"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Keluar Sekarang</span>
+              </button>
+              <button
+                type="button"
+                onClick={extendSession}
+                className="px-5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-xs shadow-md flex items-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Lanjutkan Sesi</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

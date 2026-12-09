@@ -99,12 +99,17 @@ export default function DetailSPJPage() {
       const nextVerifyMap = { ...docVerifyMap };
       delete nextVerifyMap[docName];
       setDocVerifyMap(nextVerifyMap);
+      setCheckedDocs(prev => {
+        const nextChecked = { ...prev };
+        delete nextChecked[docName];
+        return nextChecked;
+      });
       updateTransactionStatus(transaction.id, {
         uploaded_docs: nextDocs,
         doc_verify_status: nextVerifyMap,
         catatan: `Dokumen perbaikan diunggah ulang: ${docName} (${file.name})`
       });
-      setSuccessNotice(`Dokumen "${docName}" berhasil diperbarui (${file.name}).`);
+      setSuccessNotice(`Dokumen "${docName}" berhasil diperbarui (${file.name}) dan status verifikasinya direset untuk diperiksa ulang.`);
     } catch (err) {
       console.error('Gagal mengganti file di DetailSPJ:', err);
       showInAppNotice('Gagal Menyimpan File', 'Gagal menyimpan berkas perbaikan ke sistem.', 'error');
@@ -224,11 +229,12 @@ export default function DetailSPJPage() {
 
     addNotification({
       title: 'Perbaikan Berkas SPJ Diperlukan',
-      message: `PPK mengembalikan berkas No. ${noSpm} ke Meja PJ: "${reviewNote}".`,
+      message: `PPK mengembalikan berkas No. ${noSpm} ke Meja PJ (${transaction.pj_nama || '-'}): "${reviewNote}".`,
       type: 'warning',
       category: 'revisi',
-      targetRole: ['pegawai', 'pj_kegiatan', 'superadmin'],
-      targetNip: [transaction.pj_kegiatan_nip],
+      targetRole: ['superadmin'],
+      targetNip: [transaction.pj_kegiatan_nip, transaction.pengaju_nip].filter(Boolean),
+      targetNames: [transaction.pj_nama, transaction.pengaju_nama].filter(Boolean),
       no_spm: noSpm,
       transactionId: transaction.id,
       link: `/pengajuan-spj/${transaction.id}`
@@ -287,11 +293,12 @@ export default function DetailSPJPage() {
 
     addNotification({
       title: 'Perbaikan Kuitansi / Pajak di Meja PJ',
-      message: `Bendahara meminta perbaikan kuitansi/pajak berkas No. ${noSpm}: "${reviewNote}".`,
+      message: `Bendahara meminta perbaikan kuitansi/pajak berkas No. ${noSpm} (${transaction.pj_nama || '-'}): "${reviewNote}".`,
       type: 'warning',
       category: 'revisi',
-      targetRole: ['pegawai', 'pj_kegiatan', 'superadmin'],
-      targetNip: [transaction.pj_kegiatan_nip],
+      targetRole: ['superadmin'],
+      targetNip: [transaction.pj_kegiatan_nip, transaction.pengaju_nip].filter(Boolean),
+      targetNames: [transaction.pj_nama, transaction.pengaju_nama].filter(Boolean),
       no_spm: noSpm,
       transactionId: transaction.id,
       link: `/pengajuan-spj/${transaction.id}`

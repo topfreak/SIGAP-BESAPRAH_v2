@@ -16,7 +16,7 @@ import { useAuth } from '../context/AuthContext';
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, currentUser } = useAuth();
+  const { login, currentUser, sessionExpiredReason, clearSessionExpiredReason } = useAuth();
   
   // Real login: field starts completely empty
   const [username, setUsername] = useState('');
@@ -50,6 +50,7 @@ export default function LoginPage() {
       setIsSubmitting(false);
 
       if (res.success) {
+        clearSessionExpiredReason?.();
         const redirectPath = location.state?.from?.pathname || '/dashboard';
         navigate(redirectPath, { replace: true });
       } else {
@@ -79,6 +80,17 @@ export default function LoginPage() {
             “Bersaprah dalam Kerja, Sepakat dalam Akuntabilitas.”
           </p>
         </div>
+
+        {/* Session Expired Reason Banner */}
+        {sessionExpiredReason && !errorMsg && (
+          <div className="mb-4 p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-700 mt-0.5" />
+            <div className="flex-1">
+              <span className="font-bold block">Sesi Telah Berakhir</span>
+              <span className="text-[11px]">{sessionExpiredReason}</span>
+            </div>
+          </div>
+        )}
 
         {/* Real Error Message Banner */}
         {errorMsg && (

@@ -10,7 +10,8 @@ import {
   Plus,
   Trash2,
   RotateCcw,
-  HardDrive
+  HardDrive,
+  Clock
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getSupabaseConfig } from '../lib/supabaseClient';
@@ -31,11 +32,12 @@ const BACKUP_STORAGE_KEYS = [
   'sigap_mitra_master_v1',
   'sigap_mitra_contracts_v1',
   'sigap_ppk_schedule_v1',
-  'sigap_national_holidays_v1'
+  'sigap_national_holidays_v1',
+  'sigap_session_timeout_mins'
 ];
 
 export default function PengaturanPage() {
-  const { currentUser, isSupabaseConfigured } = useAuth();
+  const { currentUser, isSupabaseConfigured, sessionTimeoutMinutes, updateSessionTimeoutMinutes } = useAuth();
   const config = getSupabaseConfig();
 
   const [supabaseUrl, setSupabaseUrl] = useState(config.url || '');
@@ -158,6 +160,53 @@ export default function PengaturanPage() {
           <span>{savedNotice}</span>
         </div>
       )}
+
+      {/* 0. Pengaturan Keamanan Sesi & Auto-Logout (Session Timeout) */}
+      <div className="p-6 rounded-3xl bg-white border border-purple-100 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-purple-50 pb-3">
+          <div className="flex items-center gap-2.5">
+            <Clock className="w-5 h-5 text-purple-700" />
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Keamanan Sesi Login (Session Timeout)</h2>
+              <p className="text-[11px] text-slate-500">Keluar otomatis jika akun ditinggal tanpa aktivitas untuk melindungi data keuangan pejabat (plus batas sesi maksimal 12 jam)</p>
+            </div>
+          </div>
+          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold self-start sm:self-auto ${
+            sessionTimeoutMinutes > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
+          }`}>
+            {sessionTimeoutMinutes > 0 ? `Aktif (${sessionTimeoutMinutes} Menit)` : 'Idle Timeout Nonaktif'}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {[
+            { val: 15, label: '15 Menit (Ketat — ala SAKTI)' },
+            { val: 30, label: '30 Menit (Standar Rekomendasi)' },
+            { val: 60, label: '60 Menit (Longgar)' },
+            { val: 0, label: 'Nonaktifkan Idle Timeout' }
+          ].map(opt => (
+            <button
+              key={opt.val}
+              type="button"
+              onClick={() => {
+                updateSessionTimeoutMinutes(opt.val);
+                showToast(
+                  opt.val > 0
+                    ? `Session timeout diatur ke ${opt.val} menit tanpa aktivitas (peringatan popup muncul 60 detik sebelum keluar).`
+                    : 'Idle session timeout dinonaktifkan sementara (batas maksimal sesi 12 jam tetap aktif).'
+                );
+              }}
+              className={`px-3.5 py-2 rounded-xl font-bold border transition ${
+                sessionTimeoutMinutes === opt.val
+                  ? 'bg-purple-800 text-white border-purple-900 shadow-xs'
+                  : 'bg-purple-50/50 text-purple-900 border-purple-200 hover:bg-purple-100'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* 1. Backup & Restore Data Sistem JSON */}
       <div className="p-6 rounded-3xl bg-white border border-purple-100 shadow-sm space-y-4">

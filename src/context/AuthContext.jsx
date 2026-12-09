@@ -146,12 +146,43 @@ export function AuthProvider({ children }) {
   });
 
   // Current active logged-in user: STRICT REAL AUTH (tanpa password/hash di sigap_user)
+  const SESSION_META_KEY = 'sigap_session_meta';
+  const SESSION_TIMEOUT_KEY = 'sigap_session_timeout_mins';
+  const ABSOLUTE_SESSION_MAX_MS = 12 * 60 * 60 * 1000; // Maksimal 12 jam sejak login
+
+  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = useState(() => {
+    try {
+      const saved = localStorage.getItem(SESSION_TIMEOUT_KEY);
+      if (saved !== null && !isNaN(Number(saved))) return Number(saved);
+    } catch (e) { }
+    return 30; // Default 30 menit idle
+  });
+
+  const [sessionExpiredReason, setSessionExpiredReason] = useState('');
+  const [showTimeoutWarning, setShowTimeoutWarning] = useState(false);
+  const [timeoutCountdownSec, setTimeoutCountdownSec] = useState(60);
+
   const [currentUser, setCurrentUser] = useState(() => {
     const saved = localStorage.getItem('sigap_user');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.username && parsed.has_account !== false) {
+          // Periksa batas masa berlaku sesi saat membuka kembali browser
+          const metaRaw = localStorage.getItem(SESSION_META_KEY);
+          const timeoutMinsRaw = localStorage.getItem(SESSION_TIMEOUT_KEY);
+          const timeoutMins = timeoutMinsRaw !== null && !isNaN(Number(timeoutMinsRaw)) ? Number(timeoutMinsRaw) : 30;
+          if (metaRaw) {
+            const meta = JSON.parse(metaRaw);
+            const now = Date.now();
+            const isAbsoluteExpired = meta.loginAt && (now - meta.loginAt > ABSOLUTE_SESSION_MAX_MS);
+            const isIdleExpired = timeoutMins > 0 && meta.lastActivity && (now - meta.lastActivity > timeoutMins * 60 * 1000);
+            if (isAbsoluteExpired || isIdleExpired) {
+              localStorage.removeItem('sigap_user');
+              localStorage.removeItem(SESSION_META_KEY);
+              return null;
+            }
+          }
           return stripUserSecrets(sanitizeUser(parsed));
         }
       } catch (e) {
@@ -247,15 +278,135 @@ export function AuthProvider({ children }) {
     }
 
     const cleanUser = stripUserSecrets(sanitizeUser(found));
+    const now = Date.now();
+    try {
+      localStorage.setItem(SESSION_META_KEY, JSON.stringify({ loginAt: now, lastActivity: now }));
+    } catch (e) { }
+    setSessionExpiredReason('');
+    setShowTimeoutWarning(false);
     setCurrentUser(cleanUser);
     return { success: true, user: cleanUser };
   };
 
   // User Logout
-  const logout = () => {
+  const logout = (reason = 'manual') => {
     setCurrentUser(null);
+    setShowTimeoutWarning(false);
     localStorage.removeItem('sigap_user');
+    localStorage.removeItem(SESSION_META_KEY);
+    if (reason === 'idle') {
+      setSessionExpiredReason('Sesi Anda telah berakhir otomatis karena tidak ada aktivitas (Session Timeout). Silakan login kembali.');
+    } else if (reason === 'absolute') {
+      setSessionExpiredReason('Sesi login telah melampaui batas maksimal 12 jam. Demi keamanan data keuangan, silakan login kembali.');
+    } else {
+      setSessionExpiredReason('');
+    }
   };
+
+  const extendSession = () => {
+    const now = Date.now();
+    try {
+      const prevRaw = localStorage.getItem(SESSION_META_KEY);
+      const prev = prevRaw ? JSON.parse(prevRaw) : { loginAt: now };
+      localStorage.setItem(SESSION_META_KEY, JSON.stringify({ loginAt: prev.loginAt || now, lastActivity: now }));
+    } catch (e) { }
+    setShowTimeoutWarning(false);
+    setTimeoutCountdownSec(60);
+  };
+
+  const updateSessionTimeoutMinutes = (mins) => {
+    const num = Number(mins);
+    const valid = isNaN(num) || num < 0 ? 30 : num;
+    setSessionTimeoutMinutes(valid);
+    try {
+      localStorage.setItem(SESSION_TIMEOUT_KEY, String(valid));
+    } catch (e) { }
+    extendSession();
+  };
+
+  const clearSessionExpiredReason = () => setSessionExpiredReason('');
+
+  // Idle Session Tracker, Absolute Timeout (12 jam), & Multi-Tab Sync
+  useEffect(() => {
+    if (!currentUser) {
+      setShowTimeoutWarning(false);
+      return;
+    }
+
+    // Pastikan metadata sesi tersedia untuk user aktif
+    try {
+      if (!localStorage.getItem(SESSION_META_KEY)) {
+        const now = Date.now();
+        localStorage.setItem(SESSION_META_KEY, JSON.stringify({ loginAt: now, lastActivity: now }));
+      }
+    } catch (e) { }
+
+    let lastRecordedMove = 0;
+    const recordActivity = () => {
+      // Jangan mereset otomatis bila modal countdown sedang tampil — user harus klik Lanjutkan Sesi
+      if (showTimeoutWarning) return;
+      const now = Date.now();
+      if (now - lastRecordedMove < 3000) return;
+      lastRecordedMove = now;
+      try {
+        const raw = localStorage.getItem(SESSION_META_KEY);
+        const parsed = raw ? JSON.parse(raw) : { loginAt: now };
+        localStorage.setItem(SESSION_META_KEY, JSON.stringify({ loginAt: parsed.loginAt || now, lastActivity: now }));
+      } catch (e) { }
+    };
+
+    const events = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart'];
+    events.forEach(ev => window.addEventListener(ev, recordActivity, { passive: true }));
+
+    // Sinkronisasi multi-tab (logout atau timeout di 1 tab langsung berlaku ke tab lain)
+    const handleStorageSync = (e) => {
+      if (e.key === 'sigap_user' && !e.newValue) {
+        setCurrentUser(null);
+        setShowTimeoutWarning(false);
+      } else if (e.key === SESSION_TIMEOUT_KEY && e.newValue !== null) {
+        const val = Number(e.newValue);
+        if (!isNaN(val)) setSessionTimeoutMinutes(val);
+      }
+    };
+    window.addEventListener('storage', handleStorageSync);
+
+    // Pengecekan interval setiap 1 detik
+    const timer = setInterval(() => {
+      try {
+        const raw = localStorage.getItem(SESSION_META_KEY);
+        if (!raw) return;
+        const meta = JSON.parse(raw);
+        const now = Date.now();
+
+        if (meta.loginAt && now - meta.loginAt >= ABSOLUTE_SESSION_MAX_MS) {
+          logout('absolute');
+          return;
+        }
+
+        if (sessionTimeoutMinutes > 0 && meta.lastActivity) {
+          const timeoutMs = sessionTimeoutMinutes * 60 * 1000;
+          const warningWindowMs = Math.min(60 * 1000, Math.floor(timeoutMs / 2));
+          const elapsed = now - meta.lastActivity;
+          const remainingMs = timeoutMs - elapsed;
+
+          if (remainingMs <= 0) {
+            logout('idle');
+          } else if (remainingMs <= warningWindowMs) {
+            setShowTimeoutWarning(true);
+            setTimeoutCountdownSec(Math.ceil(remainingMs / 1000));
+          } else if (showTimeoutWarning) {
+            setShowTimeoutWarning(false);
+          }
+        }
+      } catch (e) { }
+    }, 1000);
+
+    return () => {
+      events.forEach(ev => window.removeEventListener(ev, recordActivity));
+      window.removeEventListener('storage', handleStorageSync);
+      clearInterval(timer);
+    };
+  }, [currentUser, sessionTimeoutMinutes, showTimeoutWarning]);
 
   // User self change password
   const changePassword = (oldPassword, newPassword) => {
@@ -511,7 +662,14 @@ export function AuthProvider({ children }) {
       canAccess,
       getDeskActionAuthority,
       canActOnTransaction,
-      isSupabaseConfigured
+      isSupabaseConfigured,
+      sessionTimeoutMinutes,
+      updateSessionTimeoutMinutes,
+      showTimeoutWarning,
+      timeoutCountdownSec,
+      extendSession,
+      sessionExpiredReason,
+      clearSessionExpiredReason
     }}>
       {children}
     </AuthContext.Provider>
