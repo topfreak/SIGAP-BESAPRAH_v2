@@ -35,7 +35,7 @@ export default function DashboardCharts({ transactions = [] }) {
   const totalBerkas = transactions.length;
 
   // --------------------------------------------------------------------------
-  // 1. DATA ALUR 5 MEJA BERKAS
+  // 1. DATA ALUR 6 MEJA BERKAS
   // --------------------------------------------------------------------------
   const mejaStages = useMemo(() => {
     const stages = [
@@ -48,7 +48,7 @@ export default function DashboardCharts({ transactions = [] }) {
         filterTab: 'Perlu Perbaikan',
         barGradient: 'from-amber-400 to-amber-500',
         badgeBg: 'bg-amber-100 text-amber-900 border-amber-300',
-        items: transactions.filter(t => t.meja_berkas?.includes('PJ') || t.status_dokumen === 'Perlu Perbaikan')
+        items: transactions.filter(t => t.status_dokumen === 'Perlu Perbaikan' || t.status_dokumen === 'Draft')
       },
       {
         id: 'ppk',
@@ -59,18 +59,18 @@ export default function DashboardCharts({ transactions = [] }) {
         filterTab: 'Di PPK',
         barGradient: 'from-purple-500 to-indigo-600',
         badgeBg: 'bg-purple-100 text-purple-900 border-purple-200',
-        items: transactions.filter(t => t.meja_berkas?.includes('PPK') || t.status_dokumen === 'Di PPK')
+        items: transactions.filter(t => t.status_dokumen === 'Di PPK')
       },
       {
         id: 'bendahara',
         tahap: '3',
         nama: 'Meja Bendahara',
-        deskripsi: 'Verifikasi Kuitansi, Pajak & Kas',
+        deskripsi: 'Pilih LS/GUP, Verifikasi Kuitansi & Pajak',
         icon: '💼',
         filterTab: 'Di Bendahara',
         barGradient: 'from-blue-500 to-cyan-600',
         badgeBg: 'bg-blue-100 text-blue-900 border-blue-200',
-        items: transactions.filter(t => t.meja_berkas?.includes('Bendahara') || t.status_dokumen === 'Di Bendahara')
+        items: transactions.filter(t => t.status_dokumen === 'Di Bendahara')
       },
       {
         id: 'ppspm',
@@ -81,18 +81,29 @@ export default function DashboardCharts({ transactions = [] }) {
         filterTab: 'Di PPSPM',
         barGradient: 'from-indigo-500 to-violet-600',
         badgeBg: 'bg-indigo-100 text-indigo-900 border-indigo-200',
-        items: transactions.filter(t => t.meja_berkas?.includes('PPSPM') || t.status_dokumen === 'Di PPSPM')
+        items: transactions.filter(t => t.status_dokumen === 'Di PPSPM')
+      },
+      {
+        id: 'pencairan',
+        tahap: '5',
+        nama: 'Jadwal / Siap Cair',
+        deskripsi: 'LS H+2 Hari Kerja / GUP Hari H',
+        icon: '💸',
+        filterTab: 'Menunggu Pencairan',
+        barGradient: 'from-cyan-500 to-teal-500',
+        badgeBg: 'bg-cyan-100 text-cyan-900 border-cyan-300',
+        items: transactions.filter(t => t.status_dokumen === 'Menunggu Pencairan')
       },
       {
         id: 'arsip',
-        tahap: '5',
+        tahap: '6',
         nama: 'Meja Arsip Keuangan',
         deskripsi: 'Lunas / SP2D Terbit (Selesai)',
         icon: '🏛️',
         filterTab: 'Selesai',
         barGradient: 'from-emerald-500 to-teal-600',
         badgeBg: 'bg-emerald-100 text-emerald-900 border-emerald-300',
-        items: transactions.filter(t => t.meja_berkas?.includes('Arsip') || t.status_dokumen === 'Selesai')
+        items: transactions.filter(t => t.status_dokumen === 'Selesai')
       }
     ];
 
