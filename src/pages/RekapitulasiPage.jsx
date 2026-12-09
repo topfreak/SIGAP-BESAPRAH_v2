@@ -21,16 +21,20 @@ export default function RekapitulasiPage() {
   const handleExport = () => {
     const data = filtered.map((d, i) => ({
       'No.': i + 1,
+      'Kode Akun': d.kode_akun || '',
       'Kategori Belanja': d.kategori_belanja,
       'Uraian Kegiatan': d.uraian_kegiatan,
+      'Tim Kerja': d.tim_kerja || '',
       'Tanggal Terima': d.tanggal_terima || '',
       'Tanggal Proses': d.tanggal_proses || '',
+      'Tanggal SPM': d.tanggal_spm || '',
+      'Jadwal Estimasi Cair': d.estimasi_cair_tanggal || '',
       'Jumlah Pengeluaran': d.jumlah_pengeluaran,
       'Jumlah Potongan': d.jumlah_potongan,
       'Jumlah Pembayaran': d.jumlah_pembayaran,
       'Status Dokumen': d.status_dokumen,
       'Kelengkapan Dokumen': d.kelengkapan_dokumen,
-      'LS/GUP': d.mekanisme_ls_gup,
+      'LS/GUP': d.mekanisme_ls_gup === 'BELUM_DITENTUKAN' ? 'Menunggu Bendahara' : d.mekanisme_ls_gup,
       'NO SPM/SPP': d.no_spm_spp || d.no_pengajuan,
       'Tanggal SP2D': d.tanggal_sp2d || '',
       'Catatan': d.catatan_kekurangan || ''
@@ -111,10 +115,11 @@ export default function RekapitulasiPage() {
         >
           <option value="Semua">Semua Status</option>
           <option value="Selesai">Selesai / Cair</option>
+          <option value="Menunggu Pencairan">Jadwal / Siap Cair (SPM Terbit)</option>
           <option value="Perlu Perbaikan">Perlu Perbaikan</option>
           <option value="Di PPK">Di PPK</option>
-          <option value="Di PPSPM">Di PPSPM</option>
           <option value="Di Bendahara">Di Bendahara</option>
+          <option value="Di PPSPM">Di PPSPM</option>
         </select>
       </div>
 
@@ -125,11 +130,13 @@ export default function RekapitulasiPage() {
               <tr>
                 <th className="py-3 px-3">No.</th>
                 <th className="py-3 px-3">No. SPM</th>
+                <th className="py-3 px-3">Kode Akun</th>
                 <th className="py-3 px-3">Uraian Kegiatan</th>
                 <th className="py-3 px-3 text-right">Bruto (Rp)</th>
                 <th className="py-3 px-3 text-right">Potongan (Rp)</th>
                 <th className="py-3 px-3 text-right">Netto (Rp)</th>
                 <th className="py-3 px-3 text-center">Jalur</th>
+                <th className="py-3 px-3 text-center">Jadwal Cair</th>
                 <th className="py-3 px-3 text-center">Status</th>
               </tr>
             </thead>
@@ -138,11 +145,17 @@ export default function RekapitulasiPage() {
                 <tr key={d.id} className="hover:bg-purple-50/40">
                   <td className="py-2.5 px-3 font-mono text-slate-400">{i + 1}</td>
                   <td className="py-2.5 px-3 font-mono font-bold text-purple-950">{d.no_spm_spp || d.no_pengajuan}</td>
+                  <td className="py-2.5 px-3 font-mono font-semibold text-purple-800">{d.kode_akun || '-'}</td>
                   <td className="py-2.5 px-3 font-medium text-slate-900">{d.uraian_kegiatan}</td>
                   <td className="py-2.5 px-3 text-right font-mono">{Number(d.jumlah_pengeluaran || 0).toLocaleString('id-ID')}</td>
                   <td className="py-2.5 px-3 text-right font-mono text-rose-600">{Number(d.jumlah_potongan || 0).toLocaleString('id-ID')}</td>
                   <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-700">{Number(d.jumlah_pembayaran || 0).toLocaleString('id-ID')}</td>
-                  <td className="py-2.5 px-3 text-center font-bold text-purple-900">{d.mekanisme_ls_gup}</td>
+                  <td className="py-2.5 px-3 text-center font-bold text-purple-900">
+                    {d.mekanisme_ls_gup === 'BELUM_DITENTUKAN' ? 'Menunggu Bendahara' : d.mekanisme_ls_gup}
+                  </td>
+                  <td className="py-2.5 px-3 text-center font-mono text-[11px] text-cyan-800">
+                    {d.tanggal_sp2d || d.estimasi_cair_tanggal || '-'}
+                  </td>
                   <td className="py-2.5 px-3 text-center font-semibold text-slate-700">{d.status_dokumen}</td>
                 </tr>
               ))}

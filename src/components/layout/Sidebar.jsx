@@ -45,10 +45,9 @@ export default function Sidebar() {
         { name: "Profil & Keamanan Akun", path: "/profile", icon: UserCircle },
         {
           name: isPPK ? "Jadwal Bulanan PPK & Kegiatan" : "Kalender & Jadwal Kegiatan",
-          path: "/kalender-perjadin",
+          path: "/jadwal-kegiatan",
           icon: Calendar
         },
-        { name: "Matriks & Rekap Perjadin", path: "/matriks-perjadin", icon: Users2 },
       ]
     },
     {

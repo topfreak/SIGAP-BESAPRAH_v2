@@ -181,7 +181,7 @@ export default function LandingPage() {
             </div>
             <h3 className="text-base font-bold text-slate-800 mb-2">Monitoring Pembayaran & SPJ</h3>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Pantau kelengkapan dokumen untuk semua jenis pencairan: Honor Petugas, Perjadin, Belanja Bahan, Pengadaan ATK, hingga Sewa secara transparan.
+              Pantau kelengkapan dokumen untuk semua jenis pencairan: Honor Petugas, Operasional Survei, Belanja Bahan, Pengadaan ATK, hingga Sewa secara transparan.
             </p>
           </div>
 

@@ -50,13 +50,47 @@ export const DESK_CONFIG = {
   }
 };
 
+const HOLIDAY_STORAGE_KEY = 'sigap_national_holidays_v1';
+
+export const DEFAULT_NATIONAL_HOLIDAYS = [
+  // Hari Libur Nasional & Cuti Bersama Umum 2026-2027 (dapat ditambah di Pengaturan)
+  '2026-01-01', '2026-01-16', '2026-02-17', '2026-03-19', '2026-03-20', '2026-03-21',
+  '2026-04-03', '2026-05-01', '2026-05-14', '2026-05-27', '2026-05-31', '2026-06-01',
+  '2026-06-16', '2026-08-17', '2026-08-25', '2026-12-25', '2026-12-31',
+  '2027-01-01', '2027-01-05', '2027-02-06', '2027-03-10', '2027-03-11', '2027-03-26',
+  '2027-05-01', '2027-05-06', '2027-05-17', '2027-06-01', '2027-08-17', '2027-12-25'
+];
+
+export function loadNationalHolidays() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem(HOLIDAY_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    }
+  } catch (e) { }
+  return DEFAULT_NATIONAL_HOLIDAYS;
+}
+
+export function saveNationalHolidays(list) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const clean = Array.from(new Set((list || []).filter(Boolean))).sort();
+      localStorage.setItem(HOLIDAY_STORAGE_KEY, JSON.stringify(clean));
+    }
+  } catch (e) { }
+}
+
 /**
- * Tambah N hari kerja (melewati Sabtu & Minggu) dari tanggal awal YYYY-MM-DD atau Date
+ * Tambah N hari kerja (melewati Sabtu, Minggu, dan Hari Libur Nasional) dari tanggal awal YYYY-MM-DD atau Date
  */
-export function addWorkingDays(startDateInput, workingDays = 2) {
+export function addWorkingDays(startDateInput, workingDays = 2, customHolidays = null) {
   const base = startDateInput ? new Date(startDateInput) : new Date();
   if (isNaN(base.getTime())) return new Date().toISOString().split('T')[0];
 
+  const holidaySet = new Set(Array.isArray(customHolidays) ? customHolidays : loadNationalHolidays());
   const cursor = new Date(base.getFullYear(), base.getMonth(), base.getDate());
   if (workingDays <= 0) {
     return formatDateISO(cursor);
@@ -66,7 +100,8 @@ export function addWorkingDays(startDateInput, workingDays = 2) {
   while (added < workingDays) {
     cursor.setDate(cursor.getDate() + 1);
     const day = cursor.getDay(); // 0 = Minggu, 6 = Sabtu
-    if (day !== 0 && day !== 6) {
+    const iso = formatDateISO(cursor);
+    if (day !== 0 && day !== 6 && !holidaySet.has(iso)) {
       added += 1;
     }
   }

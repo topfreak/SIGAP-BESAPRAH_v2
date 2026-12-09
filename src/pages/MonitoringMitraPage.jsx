@@ -16,8 +16,11 @@ import {
   MapPin,
   Briefcase,
   Coins,
-  ShieldCheck
+  ShieldCheck,
+  UploadCloud,
+  FileSpreadsheet
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { useAuth } from '../context/AuthContext';
 import { usePok } from '../context/PokContext';
 import { KECAMATAN_SAMBAS, TIM_KERJA_LIST } from '../lib/seedData';
@@ -322,6 +325,106 @@ export default function MonitoringMitraPage() {
     return { count: related.length, totalHonor };
   };
 
+  // Download Template Excel Mitra SOBAT
+  const handleDownloadMitraTemplate = () => {
+    const rows = [
+      {
+        'SOBAT ID': '610124000999',
+        'Nama Lengkap': 'Contoh Mitra Statistik',
+        'NIK': '6101010101950001',
+        'NPWP': '09.421.000.1-702.000',
+        'Kecamatan': 'Sambas',
+        'Desa': 'Lubuk Dagang',
+        'Alamat': 'Jl. Pembangunan RT 01, Kec. Sambas',
+        'No HP': '085200001111',
+        'Nama Bank': 'Bank Kalbar',
+        'No Rekening': '2011000999',
+        'Posisi Default': 'PPL',
+        'Pendidikan': 'S1',
+        'Status Aktif': 'Aktif'
+      }
+    ];
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Template_Mitra');
+    XLSX.writeFile(wb, 'Template_Import_Mitra_BPS_Sambas.xlsx');
+  };
+
+  // Import Excel Massal Daftar Mitra SOBAT
+  const handleImportMitraExcel = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const firstSheet = wb.Sheets[wb.SheetNames[0]];
+      const rawRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+
+      if (!Array.isArray(rawRows) || rawRows.length === 0) {
+        alert('File Excel kosong atau format kolom tidak terbaca.');
+        return;
+      }
+
+      const pickField = (row, keys) => {
+        const entry = Object.entries(row).find(([k]) =>
+          keys.some(alias => k.toLowerCase().replace(/[^a-z0-9]/g, '').includes(alias))
+        );
+        return entry ? String(entry[1] ?? '').trim() : '';
+      };
+
+      let addedCount = 0;
+      let updatedCount = 0;
+
+      setMitraList(prev => {
+        const nextList = [...prev];
+        rawRows.forEach((row, idx) => {
+          const nama = pickField(row, ['namalengkap', 'nama']);
+          if (!nama) return;
+
+          const sobatId = pickField(row, ['sobatid', 'idsobat', 'sobat']);
+          const nik = pickField(row, ['nik']);
+          const kecamatan = pickField(row, ['kecamatan', 'kec']) || 'Sambas';
+
+          const payload = {
+            sobat_id: sobatId || `610124${String(Date.now() + idx).slice(-6)}`,
+            nama,
+            nik,
+            npwp: pickField(row, ['npwp']),
+            kecamatan,
+            desa: pickField(row, ['desa', 'kelurahan']),
+            alamat: pickField(row, ['alamat']),
+            no_hp: pickField(row, ['nohp', 'hp', 'telp', 'wa']),
+            nama_bank: pickField(row, ['namabank', 'bank']) || 'Bank Kalbar',
+            no_rekening: pickField(row, ['norekening', 'rekening', 'norek']),
+            posisi_default: pickField(row, ['posisidefault', 'posisi', 'peran']) || 'PPL',
+            pendidikan: pickField(row, ['pendidikan']) || 'S1',
+            status_aktif: pickField(row, ['statusaktif', 'status']) || 'Aktif'
+          };
+
+          const existingIdx = nextList.findIndex(
+            m => (sobatId && m.sobat_id === sobatId) || (nik && m.nik === nik) || (m.nama.toLowerCase() === nama.toLowerCase() && m.kecamatan.toLowerCase() === kecamatan.toLowerCase())
+          );
+
+          if (existingIdx >= 0) {
+            nextList[existingIdx] = { ...nextList[existingIdx], ...payload };
+            updatedCount += 1;
+          } else {
+            nextList.unshift({ id: `mtr-${Date.now()}-${idx}`, ...payload });
+            addedCount += 1;
+          }
+        });
+        return nextList;
+      });
+
+      setActiveTab('database');
+      showToast(`Import Excel selesai: ${addedCount} mitra baru ditambahkan, ${updatedCount} profil diperbarui.`);
+    } catch (err) {
+      alert('Gagal membaca file Excel Mitra: ' + err.message);
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   return (
     <div className="space-y-6 max-w-6xl mx-auto font-sans">
       {/* Header */}
@@ -356,7 +459,26 @@ export default function MonitoringMitraPage() {
               className="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs border border-white/20 transition flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
-              <span>+ Tambah Mitra Baru</span>
+              <span>+ Tambah Mitra</span>
+            </button>
+            <label className="px-4 py-2.5 rounded-xl bg-emerald-500/90 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+              <UploadCloud className="w-4 h-4" />
+              <span>Import Excel Mitra</span>
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={handleImportMitraExcel}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={handleDownloadMitraTemplate}
+              className="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-purple-100 font-semibold text-xs border border-white/15 transition flex items-center gap-1.5"
+              title="Unduh template Excel format SOBAT Mitra BPS Sambas"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-300" />
+              <span>Template</span>
             </button>
           </div>
         )}

@@ -162,8 +162,17 @@ export default function DetailSPJPage() {
 
   const noSpm = transaction.no_spm_spp || transaction.no_pengajuan || 'SPJ';
 
+  const ensureNoRejectedDocs = (actionLabel = 'meneruskan berkas') => {
+    if (rejectedCount > 0) {
+      alert(`Tidak dapat ${actionLabel}: masih ada ${rejectedCount} dokumen syarat yang berstatus "Tidak Sesuai / Ditolak". Kembalikan ke Meja PJ untuk revisi atau sahkan dokumen tersebut terlebih dahulu.`);
+      return false;
+    }
+    return true;
+  };
+
   // Actions per Desk
   const handleApprovePPK = () => {
+    if (!ensureNoRejectedDocs('menyetujui di Meja PPK')) return;
     updateTransactionStatus(transaction.id, {
       status_dokumen: 'Di Bendahara',
       posisi_dokumen: 'Di Bendahara',
@@ -218,6 +227,7 @@ export default function DetailSPJPage() {
   };
 
   const handleApproveBendahara = () => {
+    if (!ensureNoRejectedDocs('melanjutkan ke Meja PPSPM')) return;
     if (!selectedMekanisme || !['LS', 'GUP'].includes(selectedMekanisme)) {
       alert('Bendahara wajib menentukan mekanisme pembayaran terlebih dahulu (LS atau GUP) sebelum meneruskan ke Meja PPSPM.');
       return;
@@ -281,6 +291,7 @@ export default function DetailSPJPage() {
 
   // PPSPM klik Setuju -> SPM Terbit -> Masuk fase Pencairan (LS: H+2 Hari Kerja | GUP: Hari H eksekusi Bendahara)
   const handleApprovePPSPM = () => {
+    if (!ensureNoRejectedDocs('menerbitkan SPM di Meja PPSPM')) return;
     const todayISO = new Date().toISOString().split('T')[0];
     const mech = transaction.mekanisme_ls_gup === 'GUP' ? 'GUP' : 'LS';
     const sched = computeDisbursementSchedule(mech, todayISO);
@@ -689,6 +700,16 @@ export default function DetailSPJPage() {
                   Tanggal SPM Diterbitkan PPSPM: <strong className="font-mono">{transaction.tanggal_spm || transaction.tanggal_proses}</strong>.
                   Klik tombol eksekusi di bawah ketika dana sudah dicairkan / SP2D terbit agar berkas masuk Arsip & realisasi RPD terhitung.
                 </p>
+              </div>
+            )}
+
+            {/* Peringatan otomatis jika ada dokumen syarat yang ditolak */}
+            {rejectedCount > 0 && ['Di PPK', 'Di Bendahara', 'Di PPSPM'].includes(transaction.status_dokumen) && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-center gap-2 font-semibold">
+                <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>
+                  Terdapat <strong>{rejectedCount} dokumen syarat</strong> berstatus <em>Tidak Sesuai / Ditolak</em>. Berkas tertahan untuk disetujui maju — silakan kembalikan ke Meja PJ (Minta Revisi) atau perbarui status pemeriksaannya.
+                </span>
               </div>
             )}
 

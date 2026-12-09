@@ -30,32 +30,32 @@ export default function PanduanAlurPage() {
     {
       step: 1,
       id: 'pj',
-      title: 'Penyusunan & Pengajuan Draft',
+      title: 'Pilih RPD & Susunan Personel',
       meja: 'Meja PJ Kegiatan',
       role: 'Penanggung Jawab (PJ) / Pengaju SPJ',
       status: 'Draft / Perlu Perbaikan',
       badgeColor: 'bg-amber-100 text-amber-900 border-amber-300',
       icon: '📝',
-      summary: 'Pembuatan dokumen pertanggungjawaban kegiatan, rincian kuitansi, dan kelengkapan bukti dukung awal.',
-      pelaksana: 'PJ Kegiatan yang bersangkutan atau Staf Administrasi yang membantu membuatkan draft.',
+      summary: 'Pemilihan item anggaran dari Daftar RPD (Kegiatan → KRO → RO → Detail), penentuan personel pelaksana (PJ, Pengawas, Mitra/Petugas), serta pengunggahan kelengkapan dokumen syarat.',
+      pelaksana: 'PJ Kegiatan yang bersangkutan atau staf tim kerja yang membantu menginput draft.',
       tindakanAplikasi: [
         {
-          aksi: 'Simpan Draft',
+          aksi: 'Simpan Draf (Meja PJ)',
           efek: 'Menyimpan rincian SPJ sementara di sistem tanpa mengubah posisi meja (tetap di Meja PJ).'
         },
         {
-          aksi: 'Ajukan ke PPK',
+          aksi: 'Ajukan ke Meja PPK',
           efek: 'Status berubah menjadi "Di PPK" dan berkas berpindah ke "Meja PPK (Peninjauan Komitmen & SPP)". Tombol di sisi PJ otomatis terkunci (read-only).'
         }
       ],
       checklistDokumen: [
-        'Surat Tugas & Daftar Hadir / Notula Kegiatan',
-        'Kuitansi Asli / Bukti Pembayaran Riil / Nota Toko',
-        'Laporan Hasil Pelaksanaan Kegiatan / Visum Perjadin',
-        'Daftar Nominatif Honor / BAST Pekerjaan (jika ada jasa/mitra)',
-        'Perhitungan Pajak awal (PPh 21/22/23/PPN) sesuai ketentuan'
+        'Item RPD & Kode Akun Belanja terpilih langsung dari RKK SAKTI',
+        'Susunan personel kegiatan terhubung (PJ, Pengawas, & Mitra/Pegawai)',
+        'SPK & BAST Mitra Statistik (digenerate otomatis dari Manajemen Mitra)',
+        'Kuitansi Asli / Nota / Daftar Nominatif Honor & Bukti Pendukung',
+        'Simulasi awal pajak (PPh 21/22/23/PPN) sesuai ketentuan'
       ],
-      aturanPenting: 'Dokumen yang telah diajukan ke PPK tidak dapat diedit kembali oleh PJ kecuali jika PPK atau Bendahara mengembalikannya dengan status "Perlu Perbaikan".'
+      aturanPenting: 'Mekanisme pembayaran (LS atau GUP) belum dipilih pada tahap pengajuan awal; penentuannya baru dilakukan saat berkas diperiksa oleh Bendahara.'
     },
     {
       step: 2,
@@ -66,110 +66,134 @@ export default function PanduanAlurPage() {
       status: 'Di PPK',
       badgeColor: 'bg-purple-100 text-purple-900 border-purple-300',
       icon: '🗄️',
-      summary: 'Peninjauan kesesuaian belanja dengan DIPA/POK, keabsahan komitmen pengeluaran, dan penerbitan SPP.',
+      summary: 'Peninjauan kesesuaian belanja dengan DIPA/POK & RPD, pemeriksaan checklist keabsahan syarat dokumen per butir, dan persetujuan komitmen SPP.',
       pelaksana: 'Pejabat Pembuat Komitmen (PPK) BPS Kabupaten Sambas atau Pejabat yang ditunjuk.',
       tindakanAplikasi: [
         {
-          aksi: 'Setujui & Teruskan ke Bendahara',
-          efek: 'Berkas disetujui secara komitmen, status berubah menjadi "Di Bendahara" dan berpindah ke "Meja Bendahara (Verifikasi Kuitansi, Pajak & Kas)".'
+          aksi: 'Setujui Sebagai PPK (Teruskan ke Bendahara)',
+          efek: 'Berkas disetujui secara komitmen, status berubah menjadi "Di Bendahara" dan berpindah ke Meja Bendahara.'
         },
         {
-          aksi: 'Minta Perbaikan ke PJ',
-          efek: 'Status berubah menjadi "Perlu Perbaikan" dengan catatan koreksi. Berkas kembali ke "Meja PJ Kegiatan" agar diperbaiki oleh pengaju.'
+          aksi: 'Kembalikan ke Meja PJ (Minta Revisi)',
+          efek: 'Status berubah menjadi "Perlu Perbaikan" dengan catatan koreksi dan/atau penandaan dokumen yang ditolak.'
         }
       ],
       checklistDokumen: [
-        'Kesesuaian dengan POK (Petunjuk Operasional Kegiatan) & Mata Anggaran',
-        'Kesesuaian nilai belanja dengan Surat Tugas & batasan standar biaya masukan (SBM)',
-        'Ketersediaan sisa pagu anggaran pada akun belanja terkait',
-        'Draft Surat Permintaan Pembayaran (SPP)'
+        'Kesesuaian rincian dengan RKK/POK & sisa pagu bebas akun belanja',
+        'Verifikasi kesesuaian per butir dokumen syarat (Sesuai / Ditolak)',
+        'Keabsahan kontrak SPK & BAST Mitra (untuk belanja honor/jasa)',
+        'Kesesuaian jadwal pelaksanaan kegiatan di Kalender PPK'
       ],
-      aturanPenting: 'PPK memastikan bahwa kegiatan benar-benar telah selesai dilaksanakan dan sah menjadi beban anggaran negara.'
+      aturanPenting: 'Jika masih ada dokumen syarat yang ditandai Tidak Sesuai / Ditolak, sistem menahan pengesahan maju agar revisi diselesaikan terlebih dahulu.'
     },
     {
       step: 3,
       id: 'bendahara',
-      title: 'Verifikasi Kuitansi, Pajak & Kas',
+      title: 'Pilih LS / GUP, Pajak & Kuitansi',
       meja: 'Meja Bendahara',
       role: 'Bendahara Pengeluaran',
       status: 'Di Bendahara',
       badgeColor: 'bg-blue-100 text-blue-900 border-blue-300',
       icon: '💼',
-      summary: 'Pengujian fisik bukti kuitansi, pemotongan dan penyetoran pajak, serta verifikasi ketersediaan dana kas.',
+      summary: 'Penetapan mekanisme pembayaran resmi (LS atau GUP), pengujian fisik bukti kuitansi, pemotongan pajak, dan verifikasi rekening penerima.',
       pelaksana: 'Bendahara Pengeluaran BPS Kabupaten Sambas.',
       tindakanAplikasi: [
         {
-          aksi: 'Verifikasi Pajak & Teruskan ke PPSPM',
-          efek: 'Pajak dan kuitansi dinyatakan valid, status berubah menjadi "Di PPSPM" dan berkas berpindah ke "Meja PPSPM (Pengujian Formal & Penerbitan SPM)".'
+          aksi: 'Tetapkan Mekanisme (LS / GUP) & Kirim ke PPSPM',
+          efek: 'Bendahara wajib memilih LS atau GUP lalu meneruskan berkas ke "Meja PPSPM (Pengujian Formal & Penerbitan SPM)".'
         },
         {
-          aksi: 'Minta Perbaikan ke PJ',
-          efek: 'Status dikembalikan menjadi "Perlu Perbaikan" dengan catatan koreksi rincian kuitansi/bukti dukung kepada PJ Kegiatan.'
+          aksi: 'Kembalikan ke Meja PJ (Revisi Kuitansi/Pajak)',
+          efek: 'Status dikembalikan menjadi "Perlu Perbaikan" apabila ditemukan selisih pajak atau kuitansi belum sah.'
         }
       ],
       checklistDokumen: [
-        'Kuitansi bertanda tangan lengkap dan bermeterai cukup (Rp 10.000 jika > Rp 5 juta)',
-        'Faktur Pajak / NPWP / NIK rekanan atau penerima honor',
-        'Perhitungan pemotongan PPh 21 (PNS tarif Golongan, Mitra tarif PTKP) & PPN 11%',
-        'Kesesuaian nomor rekening bank tujuan pencairan'
+        'Penentuan jalur pembayaran: LS (KPPN H+2 hari kerja) atau GUP (Hari H Bendahara)',
+        'Kuitansi bermeterai cukup (Rp 10.000 jika transaksi > Rp 5 juta)',
+        'Verifikasi potongan PPh 21 (PNS vs Mitra PTKP Rp 4,5 jt), PPh 22/23, & PPN',
+        'Kesesuaian nomor rekening bank tujuan transfer'
       ],
-      aturanPenting: 'Bendahara bertanggung jawab penuh atas kebenaran perhitungan pajak dan kelayakan bukti pengeluaran kas.'
+      aturanPenting: 'Pilihan LS vs GUP di Meja Bendahara otomatis menentukan jadwal estimasi pencairan saat SPM diterbitkan PPSPM.'
     },
     {
       step: 4,
       id: 'ppspm',
-      title: 'Pengujian Formal & Penerbitan SPM',
+      title: 'Pengujian Formal & Terbitkan SPM',
       meja: 'Meja PPSPM',
       role: 'Pejabat Penandatangan SPM (PPSPM)',
       status: 'Di PPSPM',
       badgeColor: 'bg-indigo-100 text-indigo-900 border-indigo-300',
       icon: '⚖️',
-      summary: 'Pengujian keabsahan dokumen secara menyeluruh dari sisi administrasi dan penerbitan Surat Perintah Membayar.',
+      summary: 'Pengujian keabsahan formal dokumen secara menyeluruh dan penerbitan Surat Perintah Membayar (SPM).',
       pelaksana: 'Pejabat Penandatangan Surat Perintah Membayar (PPSPM) BPS Kabupaten Sambas.',
       tindakanAplikasi: [
         {
-          aksi: 'Terbitkan SPM & Selesaikan (Kirim ke Arsip)',
-          efek: 'SPM resmi diterbitkan, status berubah menjadi "Selesai", berkas berpindah permanen ke "Meja Arsip Keuangan (Lunas / SP2D Terbit)".'
+          aksi: 'Setujui & Terbitkan SPM',
+          efek: 'SPM resmi terbit dan berkas masuk tahap "Menunggu Pencairan": mekanisme LS terjadwal H+2 hari kerja, sedangkan GUP langsung siap dicairkan pada Hari H.'
         },
         {
-          aksi: 'Tolak & Kembalikan ke Bendahara',
-          efek: 'Jika terdapat ketidaksesuaian administrasi pengujian SPM, berkas dikembalikan ke "Meja Bendahara" untuk ditinjau ulang.'
+          aksi: 'Tolak & Kembalikan ke Meja Bendahara',
+          efek: 'Jika syarat formal SPM belum terpenuhi, berkas dikembalikan ke Meja Bendahara.'
         }
       ],
       checklistDokumen: [
-        'Kelengkapan dokumen SPP beserta lampiran verifikasi dari PPK dan Bendahara',
-        'Kebenaran penulisan data rekening, nominal angka, dan terbilang pada draft SPM',
-        'Pengujian kesesuaian batas waktu penyampaian SPM ke KPPN / Bank mitra'
+        'Kelengkapan verifikasi berjenjang PPK dan Bendahara tanpa syarat ditolak',
+        'Kebenaran data mekanisme (LS/GUP), rekening, nominal, dan pajak pada draft SPM',
+        'Kepatuhan penyampaian SPM terhadap batas waktu pencairan'
       ],
-      aturanPenting: 'Penerbitan SPM merupakan langkah otorisasi pembayaran resmi sebelum SP2D diterbitkan oleh KPPN atau kas dicairkan.'
+      aturanPenting: 'Persetujuan PPSPM menerbitkan SPM dan langsung membentuk jadwal pencairan sesuai aturan LS (H+2 hari kerja) atau GUP (Hari H).'
     },
     {
       step: 5,
-      id: 'arsip',
-      title: 'Meja Arsip Keuangan (Lunas)',
-      meja: 'Meja Arsip Keuangan',
-      role: 'Arsiparis & Petugas Keuangan',
-      status: 'Selesai',
-      badgeColor: 'bg-emerald-100 text-emerald-900 border-emerald-300',
-      icon: '🏛️',
-      summary: 'Penyimpanan permanen berkas SPJ yang telah cair / terbit SP2D, pencetakan bukti pertanggungjawaban fisik.',
-      pelaksana: 'Semua pihak (Akses Read-Only untuk pemantauan, cetak bukti, dan pemeriksaan BPK/Inspektorat).',
+      id: 'pencairan',
+      title: 'Jadwal & Eksekusi Pencairan Dana',
+      meja: 'Meja Pencairan SPM',
+      role: 'Bendahara Pengeluaran',
+      status: 'Menunggu Pencairan',
+      badgeColor: 'bg-cyan-100 text-cyan-900 border-cyan-300',
+      icon: '💸',
+      summary: 'Pemantauan masa tunggu pencairan SP2D LS (H+2 hari kerja melewati akhir pekan & hari libur nasional) atau eksekusi pembayaran langsung GUP pada Hari H.',
+      pelaksana: 'Bendahara Pengeluaran memantau antrean pencairan dan mengonfirmasi dana cair.',
       tindakanAplikasi: [
         {
-          aksi: 'Cetak Bukti SPJ & Tanda Terima',
-          efek: 'Mencetak lembar tanda terima berkas fisik dan lembar verifikasi lengkap untuk penataan ordner arsip.'
-        },
-        {
-          aksi: 'Penguncian Permanen',
-          efek: 'Dokumen berstatus "Selesai" tidak dapat diubah oleh siapa pun untuk menjaga akuntabilitas audit.'
+          aksi: 'Eksekusi Pencairan / Konfirmasi SP2D → Arsip',
+          efek: 'Dana dinyatakan resmi cair (tanggal SP2D tercatat), berkas masuk ke "Meja Arsip Keuangan", dan realisasi RPD POK langsung bertambah otomatis.'
         }
       ],
       checklistDokumen: [
-        'Nomor SPM dan Nomor SP2D resmi tercatat',
-        'Berkas fisik lengkap tersusun rapi di ordner arsip tahun anggaran berjalan',
-        'Tanda bukti transfer / pembayaran tunai kepada penerima yang sah'
+        'LS: Menunggu H+2 hari kerja setelah SPM terbit sesuai kalender hari kerja',
+        'GUP: Langsung dapat dibayarkan pada Hari H setelah PPSPM klik setuju',
+        'Bukti transfer CMS / SP2D KPPN terbit'
       ],
-      aturanPenting: 'Dokumen di Meja Arsip bersifat final, transparan, dan siap dipertanggungjawabkan saat audit internal maupun eksternal.'
+      aturanPenting: 'Realisasi serapan pada Matriks POK & RPD hanya dihitung setelah Bendahara mengonfirmasi pencairan final pada tahap ini.'
+    },
+    {
+      step: 6,
+      id: 'arsip',
+      title: 'Meja Arsip Keuangan (Lunas)',
+      meja: 'Meja Arsip Keuangan',
+      role: 'Arsiparis & Seluruh Pihak',
+      status: 'Selesai',
+      badgeColor: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+      icon: '🏛️',
+      summary: 'Penyimpanan permanen berkas SPJ yang telah lunas dicairkan (SP2D/CMS terbit) serta pemantauan realisasi anggaran RPD.',
+      pelaksana: 'Semua pihak (Akses Read-Only untuk pelacakan, ekspor rekap, dan pemeriksaan audit).',
+      tindakanAplikasi: [
+        {
+          aksi: 'Cetak Lembar Kontrol & Riwayat Audit',
+          efek: 'Menampilkan riwayat lengkap perpindahan meja, pemeriksa dokumen, dan tanggal cair untuk arsip fisik.'
+        },
+        {
+          aksi: 'Penguncian Permanen',
+          efek: 'Dokumen berstatus "Selesai" terkunci permanen demi integritas audit.'
+        }
+      ],
+      checklistDokumen: [
+        'Nomor SPM, mekanisme LS/GUP, dan tanggal SP2D / cair resmi tercatat',
+        'Bukti transfer CMS kepada mitra/pegawai/rekanan tersimpan',
+        'Realisasi anggaran RPD POK terbarui otomatis'
+      ],
+      aturanPenting: 'Dokumen di Meja Arsip bersifat final, transparan, dan siap dipertanggungjawabkan untuk pemeriksaan BPK/Inspektorat.'
     }
   ];
 
@@ -215,15 +239,17 @@ export default function PanduanAlurPage() {
           </p>
 
           <div className="pt-2 flex flex-wrap items-center gap-2 text-xs font-bold text-amber-300">
-            <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/20">1. PJ Kegiatan</span>
+            <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/20">1. PJ (RPD & Personel)</span>
             <span>&rarr;</span>
             <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/20">2. PPK</span>
             <span>&rarr;</span>
-            <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/20">3. Bendahara</span>
+            <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/20">3. Bendahara (LS/GUP)</span>
             <span>&rarr;</span>
-            <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/20">4. PPSPM</span>
+            <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/20">4. PPSPM (SPM)</span>
             <span>&rarr;</span>
-            <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/20">5. Meja Arsip (Cair)</span>
+            <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/20">5. Pencairan (H+2 / Hari H)</span>
+            <span>&rarr;</span>
+            <span className="px-3 py-1 rounded-lg bg-white/10 border border-white/20">6. Arsip (Cair)</span>
           </div>
         </div>
 
@@ -238,11 +264,11 @@ export default function PanduanAlurPage() {
             <Sparkles className="w-4 h-4 text-purple-700" />
             <span>Tahapan Alur Pengajuan Berkas (Klik untuk Melihat Rincian)</span>
           </h2>
-          <span className="text-xs text-slate-400">5 Tahap Resmi</span>
+          <span className="text-xs text-slate-400">6 Tahap Resmi</span>
         </div>
 
         {/* Step Buttons */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {steps.map((s) => {
             const isActive = activeStep === s.step;
             return (
@@ -289,7 +315,7 @@ export default function PanduanAlurPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-900">
-                        Tahap {s.step} dari 5
+                        Tahap {s.step} dari 6
                       </span>
                       <span className="text-xs text-slate-400">•</span>
                       <span className="text-xs font-semibold text-slate-500">Status: <strong>{s.status}</strong></span>
@@ -310,6 +336,7 @@ export default function PanduanAlurPage() {
                       s.step === 2 ? '/pengajuan-spj?tab=Di%20PPK' :
                       s.step === 3 ? '/pengajuan-spj?tab=Di%20Bendahara' :
                       s.step === 4 ? '/pengajuan-spj?tab=Di%20PPSPM' :
+                      s.step === 5 ? '/pengajuan-spj?tab=Menunggu%20Pencairan' :
                       '/pengajuan-spj?tab=Selesai'
                     }
                     className="px-4 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-900 font-bold text-xs border border-purple-200 transition inline-flex items-center gap-1.5"

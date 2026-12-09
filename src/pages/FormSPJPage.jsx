@@ -1175,7 +1175,7 @@ export default function FormSPJPage() {
               </div>
             ) : (
               <p className="text-[11px] text-slate-500 italic">
-                Belum ada petugas lapangan ditambahkan (opsional bila pengajuan bukan honor/perjadin lapangan).
+                Belum ada petugas lapangan ditambahkan (opsional bila pengajuan bukan honor/kegiatan lapangan).
               </p>
             )}
           </div>

@@ -51,7 +51,7 @@ const CATEGORY_STYLES = {
   }
 };
 
-export default function KalenderPerjadinPage() {
+export default function JadwalKegiatanPage() {
   const { currentUser, transactions } = useAuth();
   const { pokAccounts, rpdReminderStatus } = usePok();
 

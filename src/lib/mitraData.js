@@ -2,6 +2,7 @@
  * SIGAP BESAPRAH - Basis Data Terpusat Manajemen Mitra Statistik & Kontrak SPK/BAST
  * BPS Kabupaten Sambas (428392)
  */
+import { calculateTaxes } from './taxEngine';
 
 const STORAGE_KEYS = {
   mitra: 'sigap_mitra_master_v1',
@@ -337,6 +338,7 @@ export function syncMitraAssignmentsFromSpj(spjTx) {
   if (!Array.isArray(petugas) || petugas.length === 0) return;
 
   const existing = loadMitraContracts();
+  const mitraMaster = loadMitraList();
   const newEntries = [];
 
   petugas.forEach((p, idx) => {
@@ -349,15 +351,23 @@ export function syncMitraAssignmentsFromSpj(spjTx) {
     const tahun = now.getFullYear();
     const seq = String(existing.length + newEntries.length + 1).padStart(3, '0');
     const honor = Number(p.nominal_honor || 0);
+    const matchedProfile = mitraMaster.find(m => m.id === p.mitra_id || m.nama === p.nama);
+    const taxCalc = calculateTaxes({
+      kodeAkun: spjTx.kode_akun || '521213',
+      kategori: 'Honor',
+      nominal: honor,
+      isMitraNonPns: true,
+      hasNPWP: Boolean(matchedProfile?.npwp)
+    });
 
     newEntries.push({
       id: `spk-${Date.now()}-${idx}`,
       nomor_spk: `B-${seq}/61010/SPK-MITRA/${blnRomawi}/${tahun}`,
       nomor_bast: `B-${seq}/61010/BAST-MITRA/${blnRomawi}/${tahun}`,
-      mitra_id: p.mitra_id || p.id || '',
+      mitra_id: p.mitra_id || p.id || matchedProfile?.id || '',
       mitra_nama: p.nama,
-      sobat_id: p.sobat_id || '-',
-      kecamatan: p.kecamatan || 'Kab. Sambas',
+      sobat_id: p.sobat_id || matchedProfile?.sobat_id || '-',
+      kecamatan: p.kecamatan || matchedProfile?.kecamatan || 'Kab. Sambas',
       pok_account_id: spjTx.pok_account_id || '',
       kegiatan_nama: spjTx.uraian_kegiatan,
       tim_kerja: spjTx.tim_kerja || '-',
@@ -366,13 +376,13 @@ export function syncMitraAssignmentsFromSpj(spjTx) {
       pengawas_nama: spjTx.personel_kegiatan?.pengawas?.nama || spjTx.pj_nama || '-',
       peran: p.peran_kegiatan || 'PPL',
       target_volume: p.target_volume || 'Sesuai Target Lapangan',
-      tanggal_mulai: spjTx.tanggal_terima || new Date().toISOString().split('T')[0],
+      tanggal_mulai: spjTx.tanggal_mulai_kegiatan || spjTx.tanggal_terima || new Date().toISOString().split('T')[0],
       tanggal_selesai: spjTx.tanggal_selesai_kegiatan || new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
       tanggal_spk: spjTx.tanggal_terima || new Date().toISOString().split('T')[0],
       tanggal_bast: spjTx.tanggal_selesai_kegiatan || new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
-      honor_bruto: honor,
-      pph_21: 0,
-      honor_netto: honor,
+      honor_bruto: taxCalc.bruto,
+      pph_21: taxCalc.pph21 || taxCalc.totalPotongan || 0,
+      honor_netto: taxCalc.netto,
       status_spk: 'Aktif Berjalan',
       status_bast: 'Menunggu Penyelesaian',
       status_bayar: 'Dalam Proses SPJ',

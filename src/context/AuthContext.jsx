@@ -19,8 +19,7 @@ const ROLE_PERMISSIONS = {
     '/panduan-alur',
     '/panduan-akun',
     '/kalkulator-pajak',
-    '/kalender-perjadin',
-    '/matriks-perjadin',
+    '/jadwal-kegiatan',
     '/monitoring-mitra',
     '/rekapitulasi',
     '/lacak',
@@ -36,8 +35,7 @@ const ROLE_PERMISSIONS = {
     '/panduan-alur',
     '/panduan-akun',
     '/kalkulator-pajak',
-    '/kalender-perjadin',
-    '/matriks-perjadin',
+    '/jadwal-kegiatan',
     '/monitoring-mitra',
     '/rekapitulasi',
     '/lacak',
@@ -51,7 +49,7 @@ const ROLE_PERMISSIONS = {
     '/panduan-alur',
     '/panduan-akun',
     '/kalkulator-pajak',
-    '/kalender-perjadin',
+    '/jadwal-kegiatan',
     '/monitoring-mitra',
     '/rekapitulasi',
     '/lacak'
@@ -64,7 +62,7 @@ const ROLE_PERMISSIONS = {
     '/panduan-alur',
     '/panduan-akun',
     '/kalkulator-pajak',
-    '/kalender-perjadin',
+    '/jadwal-kegiatan',
     '/monitoring-mitra',
     '/rekapitulasi',
     '/lacak'
@@ -89,7 +87,7 @@ const ROLE_PERMISSIONS = {
     '/panduan-alur',
     '/panduan-akun',
     '/kalkulator-pajak',
-    '/kalender-perjadin',
+    '/jadwal-kegiatan',
     '/monitoring-mitra',
     '/lacak'
   ],
@@ -102,7 +100,7 @@ const ROLE_PERMISSIONS = {
     '/panduan-alur',
     '/panduan-akun',
     '/kalkulator-pajak',
-    '/kalender-perjadin',
+    '/jadwal-kegiatan',
     '/monitoring-mitra',
     '/lacak'
   ]
