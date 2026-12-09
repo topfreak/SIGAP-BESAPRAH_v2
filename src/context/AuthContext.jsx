@@ -283,9 +283,12 @@ export function AuthProvider({ children }) {
       }
 
       // Hidrasi juga data Mitra, SPK/BAST bulanan, Jadwal PPK & Penomoran
-      await hydrateMitraDomainFromCloud();
-      setCloudSyncedAt(new Date().toISOString());
-      return true;
+      const mitraOk = await hydrateMitraDomainFromCloud();
+      if (cloudUsers !== null || cloudTxs !== null || mitraOk) {
+        setCloudSyncedAt(new Date().toISOString());
+        return true;
+      }
+      return false;
     } catch (e) {
       console.warn('[AuthContext] Cloud hydration fallback lokal:', e.message);
       return false;

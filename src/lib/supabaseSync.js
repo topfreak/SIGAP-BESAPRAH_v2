@@ -310,10 +310,14 @@ export async function checkSupabaseConnection() {
   const missingTables = [];
   for (const tbl of TABLE_NAMES) {
     try {
-      const { count, error } = await supabase.from(tbl).select('*', { count: 'exact', head: true });
-      if (error) {
+      // Gunakan GET limit(1) agar PostgREST mengembalikan JSON error (PGRST205) bila tabel belum ada
+      const { count, error, status } = await supabase
+        .from(tbl)
+        .select('*', { count: 'exact' })
+        .limit(1);
+      if (error || (status && status >= 400)) {
         missingTables.push(tbl);
-        results.push({ table: tbl, ok: false, error: error.message });
+        results.push({ table: tbl, ok: false, error: error?.message || `HTTP ${status}` });
       } else {
         results.push({ table: tbl, ok: true, count: count ?? 0 });
       }
@@ -324,9 +328,17 @@ export async function checkSupabaseConnection() {
   }
   let storageOk = false;
   try {
-    const { data, error } = await supabase.storage.from('spj-documents').list('', { limit: 1 });
-    storageOk = !error && Array.isArray(data);
-  } catch (e) { }
+    const { data, error } = await supabase.storage.getBucket('spj-documents');
+    if (!error && data) {
+      storageOk = true;
+    } else {
+      // Fallback: sebagian publishable key tidak bisa memanggil getBucket(), coba list object
+      const listRes = await supabase.storage.from('spj-documents').list('', { limit: 1 });
+      storageOk = !listRes.error && Array.isArray(listRes.data) && missingTables.length === 0;
+    }
+  } catch (e) {
+    storageOk = false;
+  }
 
   return {
     ok: missingTables.length === 0,
@@ -338,13 +350,21 @@ export async function checkSupabaseConnection() {
 }
 
 export async function upsertUsersCloud(userList) {
-  if (!isSupabaseConfigured || !supabase || !Array.isArray(userList) || userList.length === 0) return;
+  if (!isSupabaseConfigured || !supabase || !Array.isArray(userList) || userList.length === 0) {
+    return { ok: true, skipped: true };
+  }
   try {
     const rows = userList.map(userToRow);
-    const { error } = await supabase.from('pegawai').upsert(rows, { onConflict: 'id' });
-    if (error) console.warn('[Supabase] upsertUsers error:', error.message);
+    const { error, status } = await supabase.from('pegawai').upsert(rows, { onConflict: 'id' });
+    if (error || (status && status >= 400)) {
+      const msg = error?.message || `HTTP ${status}`;
+      console.warn('[Supabase] upsertUsers error:', msg);
+      return { ok: false, error: msg };
+    }
+    return { ok: true, count: rows.length };
   } catch (e) {
     console.warn('[Supabase] upsertUsers ex:', e.message);
+    return { ok: false, error: e.message };
   }
 }
 
@@ -368,26 +388,41 @@ export async function fetchUsersCloud() {
 }
 
 export async function upsertTransactionCloud(tx) {
-  if (!isSupabaseConfigured || !supabase || !tx) return;
+  if (!isSupabaseConfigured || !supabase || !tx) return { ok: false, error: 'Not configured' };
   try {
     const row = txToRow(tx);
-    if (!row) return;
-    const { error } = await supabase.from('pengajuan_spj').upsert(row, { onConflict: 'id' });
-    if (error) console.warn('[Supabase] upsertTransaction error:', error.message);
+    if (!row) return { ok: false, error: 'Invalid row' };
+    const { error, status } = await supabase.from('pengajuan_spj').upsert(row, { onConflict: 'id' });
+    if (error || (status && status >= 400)) {
+      const msg = error?.message || `HTTP ${status}`;
+      console.warn('[Supabase] upsertTransaction error:', msg);
+      return { ok: false, error: msg };
+    }
+    return { ok: true };
   } catch (e) {
     console.warn('[Supabase] upsertTransaction ex:', e.message);
+    return { ok: false, error: e.message };
   }
 }
 
 export async function upsertTransactionsBatchCloud(txList) {
-  if (!isSupabaseConfigured || !supabase || !Array.isArray(txList) || txList.length === 0) return;
+  if (!isSupabaseConfigured || !supabase || !Array.isArray(txList) || txList.length === 0) {
+    return { ok: true, skipped: true };
+  }
   try {
     const rows = txList.map(txToRow).filter(Boolean);
     for (let i = 0; i < rows.length; i += 50) {
-      const { error } = await supabase.from('pengajuan_spj').upsert(rows.slice(i, i + 50), { onConflict: 'id' });
-      if (error) console.warn('[Supabase] upsertTransactionsBatch error:', error.message);
+      const { error, status } = await supabase.from('pengajuan_spj').upsert(rows.slice(i, i + 50), { onConflict: 'id' });
+      if (error || (status && status >= 400)) {
+        const msg = error?.message || `HTTP ${status}`;
+        console.warn('[Supabase] upsertTransactionsBatch error:', msg);
+        return { ok: false, error: msg };
+      }
     }
-  } catch (e) { }
+    return { ok: true, count: rows.length };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
 }
 
 export async function fetchTransactionsCloud() {
@@ -402,31 +437,45 @@ export async function fetchTransactionsCloud() {
 }
 
 export async function upsertPokMetadataCloud(metadata, rpdConfirmed = {}, bosCutoffDate = '') {
-  if (!isSupabaseConfigured || !supabase) return;
+  if (!isSupabaseConfigured || !supabase) return { ok: false };
   try {
-    const { error } = await supabase.from('pok_metadata').upsert({
+    const { error, status } = await supabase.from('pok_metadata').upsert({
       id: 'active',
       metadata: metadata || {},
       rpd_confirmed: rpdConfirmed || {},
       bos_cutoff_date: bosCutoffDate || '',
       updated_at: new Date().toISOString()
     }, { onConflict: 'id' });
-    if (error) console.warn('[Supabase] upsertPokMetadata error:', error.message);
-  } catch (e) { }
+    if (error || (status && status >= 400)) {
+      const msg = error?.message || `HTTP ${status}`;
+      console.warn('[Supabase] upsertPokMetadata error:', msg);
+      return { ok: false, error: msg };
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
 }
 
 export async function upsertPokAccountsCloud(accounts, replaceAll = false) {
-  if (!isSupabaseConfigured || !supabase || !Array.isArray(accounts)) return;
+  if (!isSupabaseConfigured || !supabase || !Array.isArray(accounts)) return { ok: true, skipped: true };
   try {
     const rows = accounts.map(pokAccountToRow);
     if (replaceAll) {
       await supabase.from('pok_accounts').delete().neq('id', '__none__');
     }
     for (let i = 0; i < rows.length; i += 100) {
-      const { error } = await supabase.from('pok_accounts').upsert(rows.slice(i, i + 100), { onConflict: 'id' });
-      if (error) console.warn('[Supabase] upsertPokAccounts error:', error.message);
+      const { error, status } = await supabase.from('pok_accounts').upsert(rows.slice(i, i + 100), { onConflict: 'id' });
+      if (error || (status && status >= 400)) {
+        const msg = error?.message || `HTTP ${status}`;
+        console.warn('[Supabase] upsertPokAccounts error:', msg);
+        return { ok: false, error: msg };
+      }
     }
-  } catch (e) { }
+    return { ok: true, count: rows.length };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
 }
 
 export async function fetchPokCloud() {
@@ -447,21 +496,29 @@ export async function fetchPokCloud() {
 }
 
 export async function syncMitraListCloud(list) {
-  if (!isSupabaseConfigured || !supabase || !Array.isArray(list) || list.length === 0) return;
+  if (!isSupabaseConfigured || !supabase || !Array.isArray(list) || list.length === 0) return { ok: true, skipped: true };
   try {
     const rows = list.map(m => ({ ...m, updated_at: new Date().toISOString() }));
-    await supabase.from('mitra_statistik').upsert(rows, { onConflict: 'id' });
-  } catch (e) { }
+    const { error, status } = await supabase.from('mitra_statistik').upsert(rows, { onConflict: 'id' });
+    if (error || (status && status >= 400)) return { ok: false, error: error?.message || `HTTP ${status}` };
+    return { ok: true, count: rows.length };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
 }
 
 export async function syncContractsCloud(list) {
-  if (!isSupabaseConfigured || !supabase || !Array.isArray(list)) return;
+  if (!isSupabaseConfigured || !supabase || !Array.isArray(list)) return { ok: true, skipped: true };
   try {
     const rows = list.map(contractToRow);
     if (rows.length > 0) {
-      await supabase.from('kontrak_mitra').upsert(rows, { onConflict: 'id' });
+      const { error, status } = await supabase.from('kontrak_mitra').upsert(rows, { onConflict: 'id' });
+      if (error || (status && status >= 400)) return { ok: false, error: error?.message || `HTTP ${status}` };
     }
-  } catch (e) { }
+    return { ok: true, count: rows.length };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
 }
 
 export async function deleteContractCloud(id) {
@@ -472,13 +529,17 @@ export async function deleteContractCloud(id) {
 }
 
 export async function syncSchedulesCloud(list) {
-  if (!isSupabaseConfigured || !supabase || !Array.isArray(list)) return;
+  if (!isSupabaseConfigured || !supabase || !Array.isArray(list)) return { ok: true, skipped: true };
   try {
     const rows = list.map(s => ({ ...s, updated_at: new Date().toISOString() }));
     if (rows.length > 0) {
-      await supabase.from('jadwal_ppk').upsert(rows, { onConflict: 'id' });
+      const { error, status } = await supabase.from('jadwal_ppk').upsert(rows, { onConflict: 'id' });
+      if (error || (status && status >= 400)) return { ok: false, error: error?.message || `HTTP ${status}` };
     }
-  } catch (e) { }
+    return { ok: true, count: rows.length };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
 }
 
 export async function fetchMitraDomainCloud() {
@@ -526,7 +587,7 @@ export async function upsertNotificationCloud(notif) {
 }
 
 export async function upsertNotificationsBatchCloud(list) {
-  if (!isSupabaseConfigured || !supabase || !Array.isArray(list) || list.length === 0) return;
+  if (!isSupabaseConfigured || !supabase || !Array.isArray(list) || list.length === 0) return { ok: true, skipped: true };
   try {
     const rows = list.slice(0, 100).map(notif => ({
       id: notif.id,
@@ -544,8 +605,12 @@ export async function upsertNotificationsBatchCloud(list) {
       read_by: Array.isArray(notif.readBy) ? notif.readBy : [],
       timestamp: notif.timestamp || new Date().toISOString()
     }));
-    await supabase.from('notifikasi').upsert(rows, { onConflict: 'id' });
-  } catch (e) { }
+    const { error, status } = await supabase.from('notifikasi').upsert(rows, { onConflict: 'id' });
+    if (error || (status && status >= 400)) return { ok: false, error: error?.message || `HTTP ${status}` };
+    return { ok: true, count: rows.length };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
 }
 
 export async function fetchNotificationsCloud() {
@@ -579,14 +644,18 @@ export async function fetchNotificationsCloud() {
 }
 
 export async function upsertAppSettingCloud(key, value) {
-  if (!isSupabaseConfigured || !supabase || !key) return;
+  if (!isSupabaseConfigured || !supabase || !key) return { ok: false };
   try {
-    await supabase.from('app_settings').upsert({
+    const { error, status } = await supabase.from('app_settings').upsert({
       key,
       value: value ?? {},
       updated_at: new Date().toISOString()
     }, { onConflict: 'key' });
-  } catch (e) { }
+    if (error || (status && status >= 400)) return { ok: false, error: error?.message || `HTTP ${status}` };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
 }
 
 export async function fetchAppSettingCloud(key) {
@@ -601,7 +670,7 @@ export async function fetchAppSettingCloud(key) {
 }
 
 export async function upsertRekonCloud(rekonList) {
-  if (!isSupabaseConfigured || !supabase || !Array.isArray(rekonList) || rekonList.length === 0) return;
+  if (!isSupabaseConfigured || !supabase || !Array.isArray(rekonList) || rekonList.length === 0) return { ok: true, skipped: true };
   try {
     const rows = rekonList.map(r => ({
       id: String(r.id),
@@ -610,8 +679,12 @@ export async function upsertRekonCloud(rekonList) {
       status: r.status || 'Belum Lengkap',
       updated_at: new Date().toISOString()
     }));
-    await supabase.from('rekon_kekurangan').upsert(rows, { onConflict: 'id' });
-  } catch (e) { }
+    const { error, status } = await supabase.from('rekon_kekurangan').upsert(rows, { onConflict: 'id' });
+    if (error || (status && status >= 400)) return { ok: false, error: error?.message || `HTTP ${status}` };
+    return { ok: true, count: rows.length };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
 }
 
 export async function fetchRekonCloud() {
@@ -626,8 +699,7 @@ export async function fetchRekonCloud() {
 }
 
 /**
- * Mengunggah seluruh snapshot data lokal (atau seed awal) ke Supabase sekaligus.
- * Berguna untuk inisialisasi awal Supabase kosong agar seluruh akun, 231 akun RKK/RPD, Mitra, SPK/BAST, dan SPJ siap di Cloud.
+ * Mengunggah seluruh snapshot data lokal ke Supabase dan melaporkan hasil riil per tabel.
  */
 export async function pushFullSnapshotToSupabase({
   users = [],
@@ -646,23 +718,69 @@ export async function pushFullSnapshotToSupabase({
   notifications = []
 }) {
   if (!isSupabaseConfigured || !supabase) {
-    return { ok: false, message: 'Konfigurasi Supabase belum aktif (.env).' };
+    return { ok: false, message: 'Konfigurasi .env Supabase belum terbaca (restart server dev setelah membuat file .env).' };
   }
+  const steps = [];
   try {
-    if (users.length > 0) await upsertUsersCloud(users.map(stripUserSecrets).map((u, idx) => ({ ...u, passwordHash: users[idx]?.passwordHash || '' })));
-    if (transactions.length > 0) await upsertTransactionsBatchCloud(transactions);
-    if (rekonList.length > 0) await upsertRekonCloud(rekonList);
-    if (pokMetadata) await upsertPokMetadataCloud(pokMetadata, rpdConfirmed, bosCutoffDate);
-    if (pokAccounts.length > 0) await upsertPokAccountsCloud(pokAccounts, false);
-    if (mitraList.length > 0) await syncMitraListCloud(mitraList);
-    if (contracts.length > 0) await syncContractsCloud(contracts);
-    if (schedules.length > 0) await syncSchedulesCloud(schedules);
-    if (spkConfig) await upsertAppSettingCloud('spk_numbering_config', spkConfig);
-    if (holidays) await upsertAppSettingCloud('national_holidays', holidays);
+    if (users.length > 0) {
+      const r = await upsertUsersCloud(users.map(stripUserSecrets).map((u, idx) => ({ ...u, passwordHash: users[idx]?.passwordHash || '' })));
+      steps.push({ table: 'pegawai', ...r });
+    }
+    if (transactions.length > 0) {
+      const r = await upsertTransactionsBatchCloud(transactions);
+      steps.push({ table: 'pengajuan_spj', ...r });
+    }
+    if (rekonList.length > 0) {
+      const r = await upsertRekonCloud(rekonList);
+      steps.push({ table: 'rekon_kekurangan', ...r });
+    }
+    if (pokMetadata) {
+      const r = await upsertPokMetadataCloud(pokMetadata, rpdConfirmed, bosCutoffDate);
+      steps.push({ table: 'pok_metadata', ...r });
+    }
+    if (pokAccounts.length > 0) {
+      const r = await upsertPokAccountsCloud(pokAccounts, false);
+      steps.push({ table: 'pok_accounts', ...r });
+    }
+    if (mitraList.length > 0) {
+      const r = await syncMitraListCloud(mitraList);
+      steps.push({ table: 'mitra_statistik', ...r });
+    }
+    if (contracts.length > 0) {
+      const r = await syncContractsCloud(contracts);
+      steps.push({ table: 'kontrak_mitra', ...r });
+    }
+    if (schedules.length > 0) {
+      const r = await syncSchedulesCloud(schedules);
+      steps.push({ table: 'jadwal_ppk', ...r });
+    }
+    if (spkConfig) {
+      const r = await upsertAppSettingCloud('spk_numbering_config', spkConfig);
+      steps.push({ table: 'app_settings', ...r });
+    }
+    if (holidays) {
+      await upsertAppSettingCloud('national_holidays', holidays);
+    }
     await upsertAppSettingCloud('session_timeout_minutes', sessionTimeoutMinutes);
-    if (notifications.length > 0) await upsertNotificationsBatchCloud(notifications);
+    if (notifications.length > 0) {
+      const r = await upsertNotificationsBatchCloud(notifications);
+      steps.push({ table: 'notifikasi', ...r });
+    }
 
-    return { ok: true, message: 'Seluruh data SIGAP BESAPRAH berhasil disinkronkan ke database Supabase.' };
+    const failed = steps.filter(s => !s.ok);
+    if (failed.length > 0) {
+      const isMissingSchema = failed.some(f => String(f.error || '').includes('Could not find the table') || String(f.error || '').includes('404'));
+      return {
+        ok: false,
+        failedTables: failed,
+        missingSchema: isMissingSchema,
+        message: isMissingSchema
+          ? `Gagal upload: ${failed.length} tabel belum dibuat di database Supabase (${failed[0].error}). Jalankan isi file supabase_schema.sql di SQL Editor Supabase terlebih dahulu!`
+          : `Sebagian tabel gagal diunggah: ${failed.map(f => `${f.table} (${f.error})`).join(', ')}`
+      };
+    }
+
+    return { ok: true, steps, message: 'Seluruh data SIGAP BESAPRAH berhasil diunggah dan tersimpan di database Supabase!' };
   } catch (e) {
     return { ok: false, message: 'Gagal sinkronisasi ke Supabase: ' + e.message };
   }

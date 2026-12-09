@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Settings,
   Database,
   CheckCircle2,
-  Save,
   CalendarOff,
   Download,
   UploadCloud,
@@ -14,8 +13,11 @@ import {
   Clock,
   RefreshCw,
   Loader2,
-  XCircle
+  XCircle,
+  Copy,
+  AlertTriangle
 } from 'lucide-react';
+import supabaseSchemaSql from '../../supabase_schema.sql?raw';
 import { useAuth } from '../context/AuthContext';
 import { usePok } from '../context/PokContext';
 import { useNotification } from '../context/NotificationContext';
@@ -78,6 +80,7 @@ export default function PengaturanPage() {
   const [supabaseUrl, setSupabaseUrl] = useState(config.url || '');
   const [savedNotice, setSavedNotice] = useState('');
   const [diagResult, setDiagResult] = useState(null);
+  const [cloudFeedback, setCloudFeedback] = useState(null); // { tone: 'success'|'error'|'warning', text }
   const [isCheckingCloud, setIsCheckingCloud] = useState(false);
   const [isPushingCloud, setIsPushingCloud] = useState(false);
   const [isPullingCloud, setIsPullingCloud] = useState(false);
@@ -102,14 +105,39 @@ export default function PengaturanPage() {
       const res = await checkSupabaseConnection();
       setDiagResult(res);
       if (res.ok) {
-        showToast('Koneksi Supabase berhasil dan seluruh 10 tabel skema v2 siap digunakan!');
+        setCloudFeedback({ tone: 'success', text: 'Koneksi Supabase berhasil dan seluruh 10 tabel skema v2 siap digunakan!' });
       } else if (!res.configured) {
-        showToast('Variabel .env Supabase belum diisi.');
+        setCloudFeedback({ tone: 'error', text: 'Variabel .env Supabase belum terbaca. Jika baru membuat .env, restart terminal Vite (npm run dev).' });
       } else {
-        showToast(`Terhubung ke Supabase, namun ${res.missingTables.length} tabel belum dibuat (jalankan supabase_schema.sql).`);
+        setCloudFeedback({
+          tone: 'error',
+          text: `Terhubung ke Supabase, namun ${res.missingTables.length} tabel belum dibuat. Jalankan skrip supabase_schema.sql di menu SQL Editor Dashboard Supabase Anda.`
+        });
       }
+      return res;
     } finally {
       setIsCheckingCloud(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isSupabaseConfigured) {
+      handleTestSupabase();
+    }
+  }, [isSupabaseConfigured]);
+
+  const handleCopySqlSchema = async () => {
+    try {
+      await navigator.clipboard.writeText(supabaseSchemaSql);
+      setCloudFeedback({
+        tone: 'success',
+        text: 'Skrip lengkap supabase_schema.sql berhasil disalin ke clipboard! Buka Dashboard Supabase → SQL Editor → Paste → klik Run.'
+      });
+    } catch (err) {
+      setCloudFeedback({
+        tone: 'warning',
+        text: 'Gagal menyalin otomatis dari browser. Silakan buka file d:\\bps\\v2\\supabase_schema.sql lalu salin seluruh isinya.'
+      });
     }
   };
 
@@ -132,8 +160,10 @@ export default function PengaturanPage() {
         sessionTimeoutMinutes,
         notifications: rawNotifications
       });
+      setCloudFeedback({ tone: res.ok ? 'success' : 'error', text: res.message });
       showToast(res.message);
-      await handleTestSupabase();
+      const checkRes = await checkSupabaseConnection();
+      setDiagResult(checkRes);
     } finally {
       setIsPushingCloud(false);
     }
@@ -147,10 +177,12 @@ export default function PengaturanPage() {
         refreshPokFromCloud?.()
       ]);
       if (aOk || pOk) {
-        showToast('Data terbaru dari database Supabase berhasil ditarik ke perangkat ini!');
+        setCloudFeedback({ tone: 'success', text: 'Data terbaru dari database Supabase berhasil ditarik ke perangkat ini!' });
       } else {
-        showToast('Gagal menarik data Supabase (pastikan supabase_schema.sql sudah dijalankan di Dashboard).');
+        setCloudFeedback({ tone: 'error', text: 'Gagal menarik data Supabase. Pastikan skema SQL sudah dijalankan di Dashboard Supabase.' });
       }
+      const checkRes = await checkSupabaseConnection();
+      setDiagResult(checkRes);
     } finally {
       setIsPullingCloud(false);
     }
@@ -459,7 +491,33 @@ export default function PengaturanPage() {
               {isPullingCloud ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
               <span>Tarik Data dari Supabase</span>
             </button>
+
+            <button
+              type="button"
+              onClick={handleCopySqlSchema}
+              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-purple-950 font-extrabold text-xs flex items-center gap-1.5 transition"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>Salin Skrip SQL (supabase_schema.sql)</span>
+            </button>
           </div>
+
+          {cloudFeedback && (
+            <div className={`p-3 rounded-xl border text-xs font-bold flex items-start gap-2 ${
+              cloudFeedback.tone === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : cloudFeedback.tone === 'warning'
+                ? 'bg-amber-50 border-amber-200 text-amber-950'
+                : 'bg-rose-50 border-rose-200 text-rose-900'
+            }`}>
+              {cloudFeedback.tone === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              )}
+              <span>{cloudFeedback.text}</span>
+            </div>
+          )}
 
           {diagResult && (
             <div className="space-y-2 pt-2 border-t border-purple-200/70">
@@ -467,7 +525,7 @@ export default function PengaturanPage() {
                 <span className="font-extrabold text-slate-900">
                   Hasil Pemeriksaan Tabel &amp; Storage Supabase:
                 </span>
-                <span className={`font-bold ${diagResult.storageOk ? 'text-emerald-700' : 'text-amber-700'}`}>
+                <span className={`font-bold ${diagResult.storageOk ? 'text-emerald-700' : 'text-rose-700'}`}>
                   Bucket Storage (spj-documents): {diagResult.storageOk ? '✓ Aktif' : '✕ Belum tersedia'}
                 </span>
               </div>
@@ -492,9 +550,14 @@ export default function PengaturanPage() {
                 ))}
               </div>
               {diagResult.missingTables?.length > 0 && (
-                <p className="text-[11px] text-rose-800 font-semibold">
-                  Salin isi file <code>supabase_schema.sql</code> dan jalankan di menu <strong>SQL Editor</strong> Dashboard Supabase Anda, lalu klik ulang <em>Uji Koneksi</em>.
-                </p>
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-900 space-y-1">
+                  <p className="font-extrabold">Langkah Wajib (Hanya 1 Kali): Buat Tabel di Supabase</p>
+                  <p>
+                    1. Klik tombol kuning <strong>&ldquo;Salin Skrip SQL (supabase_schema.sql)&rdquo;</strong> di atas.<br />
+                    2. Buka Dashboard Supabase proyek Anda → menu <strong>SQL Editor</strong> → klik <strong>New query</strong> → Paste (Ctrl+V) → klik <strong>Run</strong>.<br />
+                    3. Kembali ke halaman ini, klik <strong>&ldquo;Uji Koneksi &amp; Cek Tabel SQL&rdquo;</strong> lalu <strong>&ldquo;Upload Data Lokal ke Supabase&rdquo;</strong>.
+                  </p>
+                </div>
               )}
             </div>
           )}
