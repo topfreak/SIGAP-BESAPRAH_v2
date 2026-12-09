@@ -176,9 +176,39 @@ export function PokProvider({ children }) {
   const rekapSatker = useMemo(() => {
     const totalPagu = pokAccounts.reduce((sum, a) => sum + (a.pagu || 0), 0);
     const totalRealisasi = pokAccounts.reduce((sum, a) => sum + (a.totalRealisasi || 0), 0);
+    const totalRealisasiBaseline = pokAccounts.reduce(
+      (sum, a) => sum + (a.realisasiAwal || []).reduce((s, v) => s + (Number(v) || 0), 0),
+      0
+    );
+    const totalRealisasiSpjSigap = pokAccounts.reduce(
+      (sum, a) => sum + (a.realisasiSpjBaru || []).reduce((s, v) => s + (Number(v) || 0), 0),
+      0
+    );
     const totalOnProgress = pokAccounts.reduce((sum, a) => sum + (a.komitmenOnProgress || 0), 0);
     const totalSisa = totalPagu - totalRealisasi;
     const persenSerapan = totalPagu > 0 ? Math.round((totalRealisasi / totalPagu) * 1000) / 10 : 0;
+
+    // Rincian Kelompok Belanja DIPA (51: Pegawai, 52: Barang/Operasional/Honor, 53: Modal)
+    const kelompokMap = {
+      '51': { kode: '51', nama: 'Belanja Pegawai (Gaji & Tunjangan)', akunCount: 0, pagu: 0, realisasi: 0, onProgress: 0 },
+      '52': { kode: '52', nama: 'Belanja Barang (Operasional, Honor Mitra & Survei)', akunCount: 0, pagu: 0, realisasi: 0, onProgress: 0 },
+      '53': { kode: '53', nama: 'Belanja Modal (Peralatan & Mesin)', akunCount: 0, pagu: 0, realisasi: 0, onProgress: 0 }
+    };
+    pokAccounts.forEach(acc => {
+      const prefix = String(acc.kodeAkun || '').slice(0, 2);
+      const bucket = kelompokMap[prefix];
+      if (bucket) {
+        bucket.akunCount += 1;
+        bucket.pagu += acc.pagu || 0;
+        bucket.realisasi += acc.totalRealisasi || 0;
+        bucket.onProgress += acc.komitmenOnProgress || 0;
+      }
+    });
+    const kelompokBelanja = Object.values(kelompokMap).map(b => ({
+      ...b,
+      sisa: b.pagu - b.realisasi,
+      persen: b.pagu > 0 ? Math.round((b.realisasi / b.pagu) * 1000) / 10 : 0
+    }));
 
     // 12 Bulan Agregat
     const rpdPerBulan = new Array(12).fill(0);
@@ -227,9 +257,12 @@ export function PokProvider({ children }) {
     return {
       totalPagu,
       totalRealisasi,
+      totalRealisasiBaseline,
+      totalRealisasiSpjSigap,
       totalOnProgress,
       totalSisa,
       persenSerapan,
+      kelompokBelanja,
       rpdPerBulan,
       realisasiPerBulan,
       deviasiPerBulan,
