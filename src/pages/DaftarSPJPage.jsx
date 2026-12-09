@@ -395,10 +395,10 @@ export default function DaftarSPJPage() {
         </div>
       </div>
 
-      {/* VIEW 1: TABLE VIEW (FIT TO SCREEN - NO HORIZONTAL SCROLL) */}
+      {/* VIEW 1: TABLE VIEW */}
       {viewMode === 'table' ? (
-        <div className="bg-white rounded-3xl border border-purple-100 shadow-sm overflow-hidden w-full">
-          <table className="w-full text-left text-xs table-fixed border-collapse">
+        <div className="bg-white rounded-3xl border border-purple-100 shadow-sm overflow-x-auto w-full">
+          <table className="w-full text-left text-xs table-fixed border-collapse min-w-[820px]">
             <thead className="bg-[#250b52] text-purple-100 font-extrabold uppercase text-[10px] tracking-wider select-none">
               <tr>
                 {isPimpinanOrKeuangan && (
@@ -413,13 +413,13 @@ export default function DaftarSPJPage() {
                     />
                   </th>
                 )}
-                <th className="py-3 px-3 w-[14%]">No. SPM & Jalur</th>
-                <th className="py-3 px-3 w-[25%]">Uraian Kegiatan & Tim</th>
+                <th className="py-3 px-3 w-[13%]">No. SPM & Jalur</th>
+                <th className="py-3 px-3 w-[22%]">Uraian Kegiatan & Tim</th>
                 <th className="py-3 px-3 w-[15%]">📍 Posisi Meja Berkas</th>
-                <th className="py-3 px-3 w-[13%]">📋 Kelengkapan Berkas</th>
-                <th className="py-3 px-3 w-[13%]">PJ & Pengaju</th>
-                <th className="py-3 px-3 w-[13%] text-right">Pembayaran (Netto)</th>
-                <th className="py-3 px-2 w-[7%] text-center">Aksi</th>
+                <th className="py-3 px-3 w-[12%]">📋 Kelengkapan Berkas</th>
+                <th className="py-3 px-3 w-[12%]">PJ & Pengaju</th>
+                <th className="py-3 px-3 w-[12%] text-right">Pembayaran (Netto)</th>
+                <th className="py-3 px-1.5 w-[11%] text-center">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-purple-50">
@@ -523,11 +523,11 @@ export default function DaftarSPJPage() {
                       </td>
 
                       {/* Col 6: Aksi */}
-                      <td className="py-2.5 px-2 text-center">
-                        <div className="inline-flex items-center gap-1">
+                      <td className="py-2.5 px-1.5 text-center">
+                        <div className="inline-flex items-center justify-center gap-1 whitespace-nowrap">
                           <Link
                             to={`/pengajuan-spj/${item.id}`}
-                            className="px-2.5 py-1 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold text-[10px] inline-flex items-center gap-1 transition"
+                            className="px-2 py-1 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold text-[10px] inline-flex items-center gap-1 transition"
                           >
                             <Eye className="w-3 h-3 text-purple-700" />
                             <span>Buka</span>
@@ -538,7 +538,7 @@ export default function DaftarSPJPage() {
                             <Link
                               to={`/pengajuan-spj/baru?edit=${item.id}`}
                               title="Edit Orang, Volume atau Nilai SPJ"
-                              className="p-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 transition"
+                              className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 inline-flex items-center justify-center transition shrink-0"
                             >
                               <Pencil className="w-3 h-3" />
                             </Link>
