@@ -528,6 +528,15 @@ export async function deleteContractCloud(id) {
   } catch (e) { }
 }
 
+export async function deleteContractsBatchCloud(ids = []) {
+  if (!isSupabaseConfigured || !supabase || !Array.isArray(ids) || ids.length === 0) return;
+  try {
+    const cleanIds = ids.filter(Boolean);
+    if (cleanIds.length === 0) return;
+    await supabase.from('kontrak_mitra').delete().in('id', cleanIds);
+  } catch (e) { }
+}
+
 export async function syncSchedulesCloud(list) {
   if (!isSupabaseConfigured || !supabase || !Array.isArray(list)) return { ok: true, skipped: true };
   try {

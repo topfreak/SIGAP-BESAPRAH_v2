@@ -93,12 +93,8 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-/**
- * Membangun HTML SPK Resmi (5 Halaman: Pasal 1-13 + Halaman 5 LAMPIRAN Daftar Uraian Tugas)
- * Mengacu pada contoh SPK BPS Kabupaten Sambas Nomor 0112/SPK.6101/KP.200/02/2026
- */
-export function buildSpkDocumentHTML({ contract, mitra = {}, ppkConfig = {}, ppkUser = {} }) {
-  const tahun = (contract?.periode_bulan || contract?.tanggal_spk || '2026-02').slice(0, 4) || '2026';
+function prepareContractDocContext({ contract, mitra = {}, ppkConfig = {}, ppkUser = {} }) {
+  const tahun = (contract?.periode_bulan || contract?.tanggal_spk || contract?.tanggal_bast || '2026-02').slice(0, 4) || '2026';
   const ppkNama = ppkConfig?.ppk_nama || ppkUser?.nama || 'Firmansyah';
   const ppkAlamat = ppkConfig?.ppk_alamat || 'Jalan Pembangunan, Sambas';
 
@@ -109,19 +105,31 @@ export function buildSpkDocumentHTML({ contract, mitra = {}, ppkConfig = {}, ppk
 
   const tglSpk = parseDatePartsIndo(contract?.tanggal_spk || contract?.tanggal_mulai);
   const tglAkhir = parseDatePartsIndo(contract?.tanggal_bast || contract?.tanggal_selesai);
+  const tglBast = parseDatePartsIndo(contract?.tanggal_bast || contract?.tanggal_selesai);
+
   const tugasList = Array.isArray(contract?.daftar_tugas) && contract.daftar_tugas.length > 0
     ? contract.daftar_tugas
     : [{
-        uraian_tugas: contract?.kegiatan_nama || 'Pendataan Survei/Sensus Tahun ' + tahun,
+        uraian_tugas: contract?.kegiatan_nama || `Pendataan Survei/Sensus Tahun ${tahun}`,
         jangka_waktu: contract?.tanggal_mulai ? `${contract.tanggal_mulai} - ${contract.tanggal_selesai || ''}` : '-',
         volume: contract?.volume || 1,
         satuan: contract?.satuan || 'Dokumen',
         harga_satuan: contract?.harga_satuan || contract?.honor_bruto || 0,
         nilai_perjanjian: contract?.honor_bruto || 0,
-        beban_anggaran: `054.01.GG.2903.BMA.009.005.A.${contract?.kode_akun || '521213'}`
+        beban_anggaran: `054.01.GG.2903.BMA.009.005.A.${contract?.kode_akun || '521213'}`,
+        keterangan: ''
       }];
 
-  const totalNilai = tugasList.reduce((sum, t) => sum + Number(t.nilai_perjanjian || (Number(t.volume || 0) * Number(t.harga_satuan || 0))), 0);
+  const totalNilai = tugasList.reduce(
+    (sum, t) => sum + Number(t.nilai_perjanjian || (Number(t.volume || 0) * Number(t.harga_satuan || 0))),
+    0
+  );
+
+  return { tahun, ppkNama, ppkAlamat, mitraNama, mitraPekerjaan, mitraAlamat, tglSpk, tglAkhir, tglBast, tugasList, totalNilai };
+}
+
+function buildSpkBodyMarkup(ctx, contract) {
+  const { tahun, ppkNama, ppkAlamat, mitraNama, mitraPekerjaan, mitraAlamat, tglSpk, tglAkhir, tugasList, totalNilai } = ctx;
 
   const lampiranRowsHTML = tugasList.map((t, idx) => {
     const nilai = Number(t.nilai_perjanjian || (Number(t.volume || 0) * Number(t.harga_satuan || 0)));
@@ -139,38 +147,7 @@ export function buildSpkDocumentHTML({ contract, mitra = {}, ppkConfig = {}, ppk
     `;
   }).join('');
 
-  return `<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8" />
-  <title>SPK - ${escapeHtml(contract?.nomor_spk || '')} - ${escapeHtml(mitraNama)}</title>
-  <style>
-    @page { size: A4 portrait; margin: 22mm 22mm 20mm 22mm; }
-    @page lampiran { size: A4 landscape; margin: 16mm 18mm 16mm 18mm; }
-    body { font-family: "Bookman Old Style", "Times New Roman", Times, serif; font-size: 11pt; line-height: 1.48; color: #111; margin: 0; padding: 24px 32px; background: #fff; }
-    .spk-header { text-align: center; font-weight: bold; font-size: 11.5pt; line-height: 1.35; margin-bottom: 18px; }
-    .justify { text-align: justify; }
-    table.parties { width: 100%; border-collapse: collapse; margin: 10px 0 12px 0; }
-    table.parties td { vertical-align: top; padding: 3px 4px; text-align: justify; }
-    .pasal-title { text-align: center; font-weight: bold; margin: 16px 0 6px 0; }
-    ol.ayat { margin: 0; padding-left: 22px; }
-    ol.ayat li { margin-bottom: 5px; text-align: justify; padding-left: 4px; }
-    table.ttd { width: 100%; margin-top: 30px; page-break-inside: avoid; }
-    table.ttd td { width: 50%; vertical-align: top; text-align: center; }
-    .meterai-box { display: inline-block; border: 1px solid #333; padding: 3px 12px; font-size: 7.5pt; letter-spacing: 0.5px; margin: 10px 0 16px 0; }
-    .lampiran-page { page: lampiran; page-break-before: always; padding-top: 8px; }
-    .lampiran-head { font-size: 10.5pt; line-height: 1.35; margin-bottom: 12px; }
-    .lampiran-title { text-align: center; font-weight: bold; font-size: 10.5pt; margin: 10px 0 12px 0; }
-    table.lampiran-grid { width: 100%; border-collapse: collapse; font-size: 9.5pt; line-height: 1.35; }
-    table.lampiran-grid th, table.lampiran-grid td { border: 1px solid #111; padding: 6px 7px; }
-    table.lampiran-grid th { text-align: center; font-weight: normal; background: #fafafa; }
-    .col-num th { font-size: 9pt; padding: 3px 6px; }
-    @media print {
-      body { padding: 0; }
-    }
-  </style>
-</head>
-<body>
+  return `
   <div class="spk-header">
     PERJANJIAN KERJA<br/>
     PETUGAS PENDATAAN LAPANGAN KEGIATAN SURVEI/SENSUS<br/>
@@ -332,35 +309,11 @@ export function buildSpkDocumentHTML({ contract, mitra = {}, ppkConfig = {}, ppk
         </tr>
       </tbody>
     </table>
-  </div>
-</body>
-</html>`;
+  </div>`;
 }
 
-/**
- * Membangun HTML BAST Resmi sesuai format BPS Kabupaten Sambas
- * Ref: 0112/BAST.6101/KP.200/02/2026
- */
-export function buildBastDocumentHTML({ contract, mitra = {}, ppkConfig = {}, ppkUser = {} }) {
-  const tahun = (contract?.periode_bulan || contract?.tanggal_bast || '2026-02').slice(0, 4) || '2026';
-  const ppkNama = ppkConfig?.ppk_nama || ppkUser?.nama || 'Firmansyah';
-  const ppkAlamat = ppkConfig?.ppk_alamat || 'Jalan Pembangunan, Sambas';
-
-  const mitraNama = contract?.mitra_nama || mitra?.nama || 'Mitra Statistik';
-  const mitraAlamat = mitra?.alamat
-    || `Desa ${mitra?.desa || '-'}, Kecamatan ${contract?.kecamatan || mitra?.kecamatan || 'Sambas'}`;
-
-  const tglBast = parseDatePartsIndo(contract?.tanggal_bast || contract?.tanggal_selesai);
-  const tglSpk = parseDatePartsIndo(contract?.tanggal_spk || contract?.tanggal_mulai);
-
-  const tugasList = Array.isArray(contract?.daftar_tugas) && contract.daftar_tugas.length > 0
-    ? contract.daftar_tugas
-    : [{
-        uraian_tugas: contract?.kegiatan_nama || 'Pendataan Survei/Sensus Tahun ' + tahun,
-        volume: contract?.volume || 1,
-        satuan: contract?.satuan || 'Dokumen',
-        keterangan: ''
-      }];
+function buildBastBodyMarkup(ctx, contract) {
+  const { tahun, ppkNama, ppkAlamat, mitraNama, mitraAlamat, tglSpk, tglBast, tugasList } = ctx;
 
   const rowsHTML = tugasList.map((t, idx) => `
     <tr>
@@ -372,27 +325,7 @@ export function buildBastDocumentHTML({ contract, mitra = {}, ppkConfig = {}, pp
     </tr>
   `).join('');
 
-  return `<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8" />
-  <title>BAST - ${escapeHtml(contract?.nomor_bast || '')} - ${escapeHtml(mitraNama)}</title>
-  <style>
-    @page { size: A4 portrait; margin: 22mm 22mm 20mm 22mm; }
-    body { font-family: "Bookman Old Style", "Times New Roman", Times, serif; font-size: 11pt; line-height: 1.5; color: #111; margin: 0; padding: 24px 32px; background: #fff; }
-    .bast-header { text-align: center; font-size: 11.5pt; line-height: 1.35; margin-bottom: 18px; border-bottom: 1px solid #111; padding-bottom: 8px; }
-    .justify { text-align: justify; }
-    table.parties { width: 100%; border-collapse: collapse; margin: 8px 0 14px 0; }
-    table.parties td { vertical-align: top; padding: 2px 4px; }
-    table.grid { width: 100%; border-collapse: collapse; margin: 10px 0 18px 0; font-size: 10.5pt; }
-    table.grid th, table.grid td { border: 1px solid #111; padding: 6px 8px; }
-    table.grid th { text-align: center; font-weight: normal; background: #fafafa; }
-    table.ttd { width: 100%; margin-top: 28px; page-break-inside: avoid; }
-    table.ttd td { width: 50%; vertical-align: top; text-align: center; }
-    @media print { body { padding: 0; } }
-  </style>
-</head>
-<body>
+  return `
   <div class="bast-header">
     <strong>BERITA ACARA SERAH TERIMA PEKERJAAN</strong><br/>
     HASIL PENDATAAN KEGIATAN SURVEI/SENSUS TAHUN ${escapeHtml(tahun)}<br/>
@@ -402,7 +335,7 @@ export function buildBastDocumentHTML({ contract, mitra = {}, ppkConfig = {}, pp
 
   <p class="justify">Pada hari ini ${escapeHtml(tglBast.hari)}, tanggal ${escapeHtml(tglBast.tanggalKata)}, bulan ${escapeHtml(tglBast.bulan)}, tahun ${escapeHtml(tglBast.tahunKata)} bertempat di Kantor BPS Kabupaten Sambas, dengan alamat ${escapeHtml(ppkAlamat)}, yang bertanda tangan di bawah ini:</p>
 
-  <table class="parties">
+  <table class="parties-bast">
     <tr>
       <td style="width: 22px;">1.</td>
       <td style="width: 90px;">Nama</td>
@@ -476,7 +409,100 @@ export function buildBastDocumentHTML({ contract, mitra = {}, ppkConfig = {}, pp
         <strong><u>${escapeHtml(ppkNama)}</u></strong>
       </td>
     </tr>
-  </table>
+  </table>`;
+}
+
+const SHARED_DOCUMENT_STYLES = `
+  @page { size: A4 portrait; margin: 22mm 22mm 20mm 22mm; }
+  @page lampiran { size: A4 landscape; margin: 16mm 18mm 16mm 18mm; }
+  @page bast { size: A4 portrait; margin: 22mm 22mm 20mm 22mm; }
+  body { font-family: "Bookman Old Style", "Times New Roman", Times, serif; font-size: 11pt; line-height: 1.48; color: #111; margin: 0; padding: 24px 32px; background: #fff; }
+  .spk-header { text-align: center; font-weight: bold; font-size: 11.5pt; line-height: 1.35; margin-bottom: 18px; }
+  .bast-header { text-align: center; font-size: 11.5pt; line-height: 1.35; margin-bottom: 18px; border-bottom: 1px solid #111; padding-bottom: 8px; }
+  .justify { text-align: justify; }
+  table.parties { width: 100%; border-collapse: collapse; margin: 10px 0 12px 0; }
+  table.parties td { vertical-align: top; padding: 3px 4px; text-align: justify; }
+  table.parties-bast { width: 100%; border-collapse: collapse; margin: 8px 0 14px 0; }
+  table.parties-bast td { vertical-align: top; padding: 2px 4px; }
+  .pasal-title { text-align: center; font-weight: bold; margin: 16px 0 6px 0; }
+  ol.ayat { margin: 0; padding-left: 22px; }
+  ol.ayat li { margin-bottom: 5px; text-align: justify; padding-left: 4px; }
+  table.ttd { width: 100%; margin-top: 28px; page-break-inside: avoid; }
+  table.ttd td { width: 50%; vertical-align: top; text-align: center; }
+  .meterai-box { display: inline-block; border: 1px solid #333; padding: 3px 12px; font-size: 7.5pt; letter-spacing: 0.5px; margin: 10px 0 16px 0; }
+  .lampiran-page { page: lampiran; page-break-before: always; padding-top: 8px; }
+  .lampiran-head { font-size: 10.5pt; line-height: 1.35; margin-bottom: 12px; }
+  .lampiran-title { text-align: center; font-weight: bold; font-size: 10.5pt; margin: 10px 0 12px 0; }
+  table.lampiran-grid { width: 100%; border-collapse: collapse; font-size: 9.5pt; line-height: 1.35; }
+  table.lampiran-grid th, table.lampiran-grid td { border: 1px solid #111; padding: 6px 7px; }
+  table.lampiran-grid th { text-align: center; font-weight: normal; background: #fafafa; }
+  .col-num th { font-size: 9pt; padding: 3px 6px; }
+  table.grid { width: 100%; border-collapse: collapse; margin: 10px 0 18px 0; font-size: 10.5pt; }
+  table.grid th, table.grid td { border: 1px solid #111; padding: 6px 8px; }
+  table.grid th { text-align: center; font-weight: normal; background: #fafafa; }
+  .bast-page { page: bast; page-break-before: always; padding-top: 8px; }
+  .screen-divider { display: block; margin: 36px 0 24px 0; border-top: 2px dashed #9333ea; padding-top: 8px; font-family: system-ui, sans-serif; font-size: 10px; font-weight: 700; color: #6b21a8; text-transform: uppercase; letter-spacing: 0.06em; }
+  @media print {
+    body { padding: 0; }
+    .screen-divider { display: none; }
+  }
+`;
+
+/**
+ * Membangun HTML SPK Resmi (5 Halaman: Pasal 1-13 + Halaman 5 LAMPIRAN Daftar Uraian Tugas)
+ */
+export function buildSpkDocumentHTML({ contract, mitra = {}, ppkConfig = {}, ppkUser = {} }) {
+  const ctx = prepareContractDocContext({ contract, mitra, ppkConfig, ppkUser });
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>SPK - ${escapeHtml(contract?.nomor_spk || '')} - ${escapeHtml(ctx.mitraNama)}</title>
+  <style>${SHARED_DOCUMENT_STYLES}</style>
+</head>
+<body>
+  ${buildSpkBodyMarkup(ctx, contract)}
+</body>
+</html>`;
+}
+
+/**
+ * Membangun HTML BAST Resmi sesuai format BPS Kabupaten Sambas
+ */
+export function buildBastDocumentHTML({ contract, mitra = {}, ppkConfig = {}, ppkUser = {} }) {
+  const ctx = prepareContractDocContext({ contract, mitra, ppkConfig, ppkUser });
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>BAST - ${escapeHtml(contract?.nomor_bast || '')} - ${escapeHtml(ctx.mitraNama)}</title>
+  <style>${SHARED_DOCUMENT_STYLES}</style>
+</head>
+<body>
+  ${buildBastBodyMarkup(ctx, contract)}
+</body>
+</html>`;
+}
+
+/**
+ * Membangun HTML Gabungan 1 Berkas Utuh: SPK (Pasal 1-13) + Lampiran Semua Kegiatan + BAST
+ * Untuk 1 Mitra dalam 1 Bulan yang menghimpun seluruh kegiatan menjadi satu kesatuan.
+ */
+export function buildSpkBastCombinedHTML({ contract, mitra = {}, ppkConfig = {}, ppkUser = {} }) {
+  const ctx = prepareContractDocContext({ contract, mitra, ppkConfig, ppkUser });
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>SPK & BAST - ${escapeHtml(ctx.mitraNama)} - ${escapeHtml(contract?.periode_bulan || '')}</title>
+  <style>${SHARED_DOCUMENT_STYLES}</style>
+</head>
+<body>
+  ${buildSpkBodyMarkup(ctx, contract)}
+  <div class="bast-page">
+    <div class="screen-divider">Bagian BAST — Berita Acara Serah Terima Pekerjaan (${ctx.tugasList.length} Kegiatan)</div>
+    ${buildBastBodyMarkup(ctx, contract)}
+  </div>
 </body>
 </html>`;
 }

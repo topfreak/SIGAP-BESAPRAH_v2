@@ -45,9 +45,12 @@ import {
   formatSpkNumber,
   formatBastNumber,
   normalizeContract,
+  resolveMitraIdentity,
+  consolidateContractsByPersonMonth,
   SATUAN_PEKERJAAN_OPTIONS
 } from '../lib/mitraData';
 import {
+  buildSpkBastCombinedHTML,
   buildSpkDocumentHTML,
   buildBastDocumentHTML,
   openPrintDocumentWindow,
@@ -132,10 +135,11 @@ export default function MonitoringMitraPage() {
   const [editingContract, setEditingContract] = useState(null);
   const [splitTargetMonth, setSplitTargetMonth] = useState('');
 
-  const [previewModal, setPreviewModal] = useState(null); // { kind: 'SPK'|'BAST', contract, mitra, html }
+  const [previewModal, setPreviewModal] = useState(null); // { kind: 'GABUNGAN'|'SPK'|'BAST', contract, mitra, html }
 
   const isFirstMitraMount = useRef(true);
   const isFirstContractsMount = useRef(true);
+  const pendingRemovedIdsRef = useRef([]);
 
   useEffect(() => {
     if (isFirstMitraMount.current) {
@@ -150,7 +154,9 @@ export default function MonitoringMitraPage() {
       isFirstContractsMount.current = false;
       return;
     }
-    saveMitraContracts(contracts, true);
+    const removedToSync = pendingRemovedIdsRef.current;
+    pendingRemovedIdsRef.current = [];
+    saveMitraContracts(contracts, true, removedToSync);
   }, [contracts]);
 
   useEffect(() => {
@@ -352,19 +358,27 @@ export default function MonitoringMitraPage() {
       keterangan: ''
     };
 
-    const existingIdx = contracts.findIndex(c => c.periode_bulan === periode && c.mitra_id === mitra.id);
+    const targetIdentity = resolveMitraIdentity(
+      { mitra_id: mitra.id, sobat_id: mitra.sobat_id, mitra_nama: mitra.nama },
+      mitraList
+    );
+    const existingIdx = contracts.findIndex(
+      c => c.periode_bulan === periode && resolveMitraIdentity(c, mitraList).personKey === targetIdentity.personKey
+    );
 
     if (existingIdx >= 0) {
-      const updated = contracts.map((c, i) => {
+      const updatedRaw = contracts.map((c, i) => {
         if (i !== existingIdx) return c;
         return normalizeContract(
           { ...c, daftar_tugas: [...(c.daftar_tugas || []), newTask] },
           mitraList
         );
       });
-      setContracts(updated);
+      const { consolidated, removedIds } = consolidateContractsByPersonMonth(updatedRaw, mitraList);
+      pendingRemovedIdsRef.current = [...pendingRemovedIdsRef.current, ...removedIds];
+      setContracts(consolidated);
       setShowContractModal(false);
-      showToast(`Uraian tugas baru digabungkan ke SPK/BAST ${mitra.nama} (${formatPeriodeBulanLabel(periode)}).`);
+      showToast(`Uraian tugas baru digabungkan ke SPK & BAST ${mitra.nama} (${formatPeriodeBulanLabel(periode)}).`);
       return;
     }
 
@@ -401,7 +415,9 @@ export default function MonitoringMitraPage() {
       mitraList
     );
 
-    setContracts(prev => [newContract, ...prev]);
+    const { consolidated, removedIds } = consolidateContractsByPersonMonth([newContract, ...contracts], mitraList);
+    pendingRemovedIdsRef.current = [...pendingRemovedIdsRef.current, ...removedIds];
+    setContracts(consolidated);
     setShowContractModal(false);
     showToast(`SPK & BAST (${newContract.nomor_spk}) untuk ${mitra.nama} (${formatPeriodeBulanLabel(periode)}) berhasil dibuat.`);
   };
@@ -463,9 +479,19 @@ export default function MonitoringMitraPage() {
       mitraList
     );
 
-    setContracts(prev => prev.map(c => (c.id === updatedContract.id ? updatedContract : c)));
+    const nextRaw = contracts.map(c => (c.id === updatedContract.id ? updatedContract : c));
+    const { consolidated, removedIds } = consolidateContractsByPersonMonth(nextRaw, mitraList);
+    pendingRemovedIdsRef.current = [...pendingRemovedIdsRef.current, ...removedIds];
+    setContracts(consolidated);
     setEditingContract(null);
-    showToast(`Kontrak SPK (${updatedContract.nomor_spk}) untuk ${updatedContract.mitra_nama} berhasil diperbarui oleh PPK.`);
+
+    if (removedIds.length > 0) {
+      showToast(
+        `Kontrak & seluruh detail kegiatannya digabungkan menjadi 1 SPK & BAST milik ${updatedContract.mitra_nama} (${formatPeriodeBulanLabel(updatedContract.periode_bulan)}).`
+      );
+    } else {
+      showToast(`Kontrak SPK & BAST (${updatedContract.nomor_spk}) untuk ${updatedContract.mitra_nama} berhasil diperbarui.`);
+    }
   };
 
   const handleSplitContractToNextMonth = () => {
@@ -505,19 +531,38 @@ export default function MonitoringMitraPage() {
       mitraList
     );
 
-    setContracts(prev => [duplicated, ...prev]);
+    const { consolidated, removedIds } = consolidateContractsByPersonMonth([duplicated, ...contracts], mitraList);
+    pendingRemovedIdsRef.current = [...pendingRemovedIdsRef.current, ...removedIds];
+    setContracts(consolidated);
     setEditingContract(null);
     setFilterBulan(splitTargetMonth);
-    showToast(`SPK & BAST terpisah untuk bulan ${bulanLabel} (${duplicated.nomor_spk}) berhasil dibuat.`);
+    showToast(
+      removedIds.length > 0
+        ? `Uraian tugas digabungkan ke SPK & BAST ${duplicated.mitra_nama} pada bulan ${bulanLabel}.`
+        : `SPK & BAST untuk bulan ${bulanLabel} (${duplicated.nomor_spk}) berhasil dibuat.`
+    );
   };
 
-  const handlePreviewDoc = (kind, contract) => {
+  const renderContractDocHtml = (kind, contract, mitra) => {
+    if (kind === 'SPK') {
+      return buildSpkDocumentHTML({ contract, mitra, ppkConfig: spkConfig, ppkUser });
+    }
+    if (kind === 'BAST') {
+      return buildBastDocumentHTML({ contract, mitra, ppkConfig: spkConfig, ppkUser });
+    }
+    return buildSpkBastCombinedHTML({ contract, mitra, ppkConfig: spkConfig, ppkUser });
+  };
+
+  const handlePreviewDoc = (kind = 'GABUNGAN', contract) => {
     const mitra = mitraList.find(m => m.id === contract.mitra_id || m.nama === contract.mitra_nama) || {};
-    const html =
-      kind === 'SPK'
-        ? buildSpkDocumentHTML({ contract, mitra, ppkConfig: spkConfig, ppkUser })
-        : buildBastDocumentHTML({ contract, mitra, ppkConfig: spkConfig, ppkUser });
+    const html = renderContractDocHtml(kind, contract, mitra);
     setPreviewModal({ kind, contract, mitra, html });
+  };
+
+  const handleSwitchPreviewKind = (nextKind) => {
+    if (!previewModal?.contract) return;
+    const html = renderContractDocHtml(nextKind, previewModal.contract, previewModal.mitra);
+    setPreviewModal(prev => (prev ? { ...prev, kind: nextKind, html } : null));
   };
 
   const handleToggleBastStatus = (contractId) => {
@@ -867,49 +912,109 @@ export default function MonitoringMitraPage() {
       {/* TAB 1: KONTRAK SPK & BAST TERKONSOLIDASI PER BULAN */}
       {activeTab === 'kontrak' && (
         <div className="bg-white rounded-3xl border border-purple-100 shadow-sm overflow-hidden">
+          <div className="px-4 py-2.5 bg-purple-50/80 border-b border-purple-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span className="font-bold text-purple-950 flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-purple-700" />
+              <span>
+                Konsolidasi Otomatis: <strong>1 Orang pada Bulan yang Sama = 1 SPK &amp; 1 BAST Terpadu</strong> (seluruh daftar kegiatan digabung dan langsung tampil di bawah).
+              </span>
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full bg-purple-900 text-amber-300 font-extrabold text-[10px]">
+              {filteredContracts.length} Dokumen SPK &amp; BAST
+            </span>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-[#2E1065] text-purple-100 font-bold uppercase text-[10px]">
                 <tr>
-                  <th className="py-3.5 px-4">Bulan &amp; Mitra</th>
-                  <th className="py-3.5 px-4">Daftar Uraian Tugas (Lampiran SPK)</th>
-                  <th className="py-3.5 px-4">No. SPK / BAST</th>
-                  <th className="py-3.5 px-4 text-right">Nilai Perjanjian</th>
-                  <th className="py-3.5 px-4 text-center">Status &amp; PPK</th>
-                  <th className="py-3.5 px-4 text-center">Generate &amp; Edit</th>
+                  <th className="py-3.5 px-4 w-48">Bulan &amp; Pemilik Kontrak</th>
+                  <th className="py-3.5 px-4">Detail Daftar Kegiatan (Lampiran SPK &amp; BAST)</th>
+                  <th className="py-3.5 px-4 w-52">No. SPK &amp; BAST</th>
+                  <th className="py-3.5 px-4 text-right w-36">Nilai Total</th>
+                  <th className="py-3.5 px-4 text-center w-40">Status &amp; PPK</th>
+                  <th className="py-3.5 px-4 text-center w-36">SPK &amp; BAST Terpadu</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-purple-50">
+              <tbody className="divide-y divide-purple-100">
                 {filteredContracts.map((c) => {
-                  const isExpanded = Boolean(expandedContracts[c.id]);
+                  const isCollapsed = expandedContracts[c.id] === false;
                   const taskList = c.daftar_tugas || [];
                   return (
                     <React.Fragment key={c.id}>
-                      <tr className="hover:bg-purple-50/40 transition">
+                      <tr className="hover:bg-purple-50/25 transition">
                         <td className="py-3.5 px-4 align-top">
                           <span className="inline-block px-2 py-0.5 rounded-md bg-purple-900 text-amber-300 font-extrabold text-[10px] mb-1">
                             {formatPeriodeBulanLabel(c.periode_bulan)}
                           </span>
-                          <div className="font-extrabold text-slate-900">{c.mitra_nama}</div>
+                          <div className="font-extrabold text-slate-900 text-[13px]">{c.mitra_nama}</div>
                           <div className="text-[10px] font-mono text-purple-700">SOBAT: {c.sobat_id || '-'}</div>
                           <div className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
                             <MapPin className="w-3 h-3 text-purple-500" />
                             <span>Kec. {c.kecamatan} • <strong>{c.peran}</strong></span>
                           </div>
-                        </td>
-                        <td className="py-3.5 px-4 align-top max-w-sm">
-                          <div className="font-bold text-purple-950 leading-snug">{c.kegiatan_nama}</div>
-                          <div className="text-[10px] text-slate-500 mt-1">
-                            Jangka Waktu: <span className="font-mono">{c.tanggal_mulai}</span> s.d. <span className="font-mono">{c.tanggal_selesai}</span>
+                          <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-900 font-bold text-[10px]">
+                            <span>{taskList.length} Kegiatan Tergabung</span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setExpandedContracts(p => ({ ...p, [c.id]: !p[c.id] }))}
-                            className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-extrabold text-[10px] transition"
-                          >
-                            {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                            <span>Lihat {taskList.length} Uraian Tugas (Halaman 5)</span>
-                          </button>
+                        </td>
+                        <td className="py-3.5 px-4 align-top min-w-[360px]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <div className="text-[10px] text-slate-500 font-semibold">
+                              Rentang Kontrak: <span className="font-mono text-slate-700">{c.tanggal_mulai}</span> s.d. <span className="font-mono text-slate-700">{c.tanggal_selesai}</span>
+                            </div>
+                            {taskList.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setExpandedContracts(p => ({ ...p, [c.id]: isCollapsed ? true : false }))}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] transition"
+                              >
+                                {isCollapsed ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
+                                <span>{isCollapsed ? `Tampilkan ${taskList.length} Kegiatan` : 'Ringkas'}</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {!isCollapsed ? (
+                            <div className="space-y-1.5">
+                              {taskList.map((t, tIdx) => (
+                                <div
+                                  key={t.id || tIdx}
+                                  className="p-2.5 rounded-xl bg-slate-50 border border-purple-100/80 hover:border-purple-300 transition text-[11px]"
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="font-bold text-slate-900 leading-snug">
+                                      <span className="font-mono text-purple-800 mr-1">{tIdx + 1}.</span>
+                                      {t.uraian_tugas}
+                                      <span className="ml-1.5 px-1.5 py-0.2 rounded bg-purple-100 text-purple-900 text-[9px] font-extrabold">
+                                        {t.peran || c.peran}
+                                      </span>
+                                    </div>
+                                    <div className="font-mono font-extrabold text-purple-950 whitespace-nowrap">
+                                      Rp {Number(t.nilai_perjanjian || 0).toLocaleString('id-ID')}
+                                    </div>
+                                  </div>
+                                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-slate-600">
+                                    <span>Waktu: <strong>{t.jangka_waktu || '-'}</strong></span>
+                                    <span className="font-mono">
+                                      Target: <strong>{t.volume} {t.satuan}</strong> × Rp {Number(t.harga_satuan || 0).toLocaleString('id-ID')}
+                                    </span>
+                                    <span className="font-mono text-slate-500">{t.beban_anggaran}</span>
+                                    {t.source_spj_id && (
+                                      <Link
+                                        to={`/pengajuan-spj/${t.source_spj_id}`}
+                                        className="text-purple-700 font-bold hover:underline"
+                                      >
+                                        ↗ Lihat SPJ/Draft
+                                      </Link>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-bold text-purple-950">
+                              {c.kegiatan_nama} ({taskList.length} kegiatan tergabung)
+                            </div>
+                          )}
                         </td>
                         <td className="py-3.5 px-4 align-top font-mono text-[10px] space-y-1">
                           <div className="px-2 py-0.5 rounded bg-purple-50 border border-purple-100 text-purple-900 font-bold">
@@ -969,22 +1074,14 @@ export default function MonitoringMitraPage() {
                           </div>
                         </td>
                         <td className="py-3.5 px-4 align-top">
-                          <div className="flex flex-col gap-1.5 items-center min-w-[125px]">
+                          <div className="flex flex-col gap-1.5 items-center min-w-[138px]">
                             <button
                               type="button"
-                              onClick={() => handlePreviewDoc('SPK', c)}
-                              className="w-full px-2.5 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-bold text-[10px] flex items-center justify-center gap-1 transition"
+                              onClick={() => handlePreviewDoc('GABUNGAN', c)}
+                              className="w-full px-2.5 py-2 rounded-xl bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white font-extrabold text-[10px] flex items-center justify-center gap-1.5 shadow-xs transition"
                             >
-                              <Eye className="w-3 h-3" />
-                              <span>SPK (5 Hal)</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handlePreviewDoc('BAST', c)}
-                              className="w-full px-2.5 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-[10px] flex items-center justify-center gap-1 transition"
-                            >
-                              <FileCheck2 className="w-3 h-3" />
-                              <span>Cetak BAST</span>
+                              <FileCheck2 className="w-3.5 h-3.5" />
+                              <span>SPK &amp; BAST ({taskList.length} Keg)</span>
                             </button>
                             {canApproveSpkBast && (
                               <button
@@ -999,71 +1096,6 @@ export default function MonitoringMitraPage() {
                           </div>
                         </td>
                       </tr>
-
-                      {/* EXPANDABLE DAFTAR URAIAN TUGAS */}
-                      {isExpanded && (
-                        <tr className="bg-slate-50/90">
-                          <td colSpan={6} className="p-4">
-                            <div className="rounded-2xl border border-indigo-200 bg-white overflow-x-auto">
-                              <div className="px-4 py-2 bg-indigo-50 border-b border-indigo-100 flex items-center justify-between text-[11px]">
-                                <span className="font-extrabold text-indigo-950">
-                                  Daftar Uraian Tugas pada SPK {c.nomor_spk} ({c.mitra_nama})
-                                </span>
-                                <span className="font-mono font-bold text-indigo-800">
-                                  {taskList.length} Item Pekerjaan
-                                </span>
-                              </div>
-                              <table className="w-full text-left text-[11px] border-collapse">
-                                <thead className="bg-slate-100 text-slate-700 font-bold text-[10px] uppercase">
-                                  <tr>
-                                    <th className="py-2 px-3 text-center w-10">No</th>
-                                    <th className="py-2 px-3">Uraian Tugas</th>
-                                    <th className="py-2 px-3">Jangka Waktu</th>
-                                    <th className="py-2 px-3 text-center">Target (Vol &amp; Satuan)</th>
-                                    <th className="py-2 px-3 text-right">Harga Satuan</th>
-                                    <th className="py-2 px-3 text-right">Nilai Perjanjian</th>
-                                    <th className="py-2 px-3">Beban Anggaran / Sumber</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100">
-                                  {taskList.map((t, tIdx) => (
-                                    <tr key={t.id || tIdx}>
-                                      <td className="py-2 px-3 text-center font-mono">{tIdx + 1}.</td>
-                                      <td className="py-2 px-3 font-semibold text-slate-900">
-                                        {t.uraian_tugas}
-                                        <span className="ml-1.5 px-1.5 py-0.2 rounded bg-purple-100 text-purple-900 text-[9px] font-bold">
-                                          {t.peran}
-                                        </span>
-                                      </td>
-                                      <td className="py-2 px-3 text-slate-600">{t.jangka_waktu}</td>
-                                      <td className="py-2 px-3 text-center font-mono font-bold">
-                                        {t.volume} {t.satuan}
-                                      </td>
-                                      <td className="py-2 px-3 text-right font-mono">
-                                        Rp {Number(t.harga_satuan || 0).toLocaleString('id-ID')}
-                                      </td>
-                                      <td className="py-2 px-3 text-right font-mono font-extrabold text-purple-950">
-                                        Rp {Number(t.nilai_perjanjian || 0).toLocaleString('id-ID')}
-                                      </td>
-                                      <td className="py-2 px-3 font-mono text-[10px] text-slate-600">
-                                        <div>{t.beban_anggaran}</div>
-                                        {t.source_spj_id && (
-                                          <Link
-                                            to={`/pengajuan-spj/${t.source_spj_id}`}
-                                            className="text-purple-700 font-sans font-bold hover:underline"
-                                          >
-                                            ↗ Lihat Draft/SPJ Sumber
-                                          </Link>
-                                        )}
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
                     </React.Fragment>
                   );
                 })}
@@ -1975,13 +2007,40 @@ export default function MonitoringMitraPage() {
             <div className="px-5 py-3.5 bg-gradient-to-r from-[#250b52] to-[#4c1d95] text-white flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-extrabold">
-                  Pratinjau Dokumen Resmi: {previewModal.kind} ({previewModal.contract?.mitra_nama} • {formatPeriodeBulanLabel(previewModal.contract?.periode_bulan)})
+                  {previewModal.kind === 'GABUNGAN'
+                    ? `Dokumen Terpadu SPK & BAST (${previewModal.contract?.daftar_tugas?.length || 1} Kegiatan)`
+                    : `Pratinjau Dokumen Resmi: ${previewModal.kind}`}{' '}
+                  — {previewModal.contract?.mitra_nama} ({formatPeriodeBulanLabel(previewModal.contract?.periode_bulan)})
                 </h3>
                 <p className="text-[11px] text-purple-200 font-mono">
-                  {previewModal.kind === 'SPK' ? previewModal.contract?.nomor_spk : previewModal.contract?.nomor_bast}
+                  {previewModal.kind === 'GABUNGAN'
+                    ? `SPK: ${previewModal.contract?.nomor_spk} | BAST: ${previewModal.contract?.nomor_bast}`
+                    : previewModal.kind === 'SPK'
+                    ? previewModal.contract?.nomor_spk
+                    : previewModal.contract?.nomor_bast}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center p-1 rounded-xl bg-white/10 border border-white/15">
+                  {[
+                    { id: 'GABUNGAN', label: 'Gabungan SPK + BAST' },
+                    { id: 'SPK', label: 'SPK Saja' },
+                    { id: 'BAST', label: 'BAST Saja' }
+                  ].map(tab => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => handleSwitchPreviewKind(tab.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                        previewModal.kind === tab.id
+                          ? 'bg-amber-400 text-purple-950 shadow-xs'
+                          : 'text-purple-100 hover:bg-white/10'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
                 <button
                   type="button"
                   onClick={() => openPrintDocumentWindow(previewModal.html)}
@@ -1995,7 +2054,7 @@ export default function MonitoringMitraPage() {
                   onClick={() =>
                     downloadWordDocument(
                       previewModal.html,
-                      `${previewModal.kind}_${previewModal.contract?.periode_bulan || ''}_${previewModal.contract?.mitra_nama || 'Mitra'}.doc`
+                      `${previewModal.kind === 'GABUNGAN' ? 'SPK_BAST' : previewModal.kind}_${previewModal.contract?.periode_bulan || ''}_${previewModal.contract?.mitra_nama || 'Mitra'}.doc`
                     )
                   }
                   className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs flex items-center gap-1.5"

@@ -793,7 +793,7 @@ export function AuthProvider({ children }) {
     setTransactions(prev => prev.map(t => (t.id === id ? updatedTxRef : t)));
     upsertTransactionCloud(updatedTxRef);
 
-    if (updates.status_dokumen === 'Di PPK' || updates.status_dokumen === 'Selesai') {
+    if (updates.status_dokumen === 'Di PPK' || updates.status_dokumen === 'Selesai' || updates.status_dokumen === 'Dibatalkan') {
       try {
         resyncMitraAssignmentsFromSpj(updatedTxRef);
       } catch (e) { }

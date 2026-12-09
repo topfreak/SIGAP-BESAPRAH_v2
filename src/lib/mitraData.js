@@ -11,6 +11,7 @@ import {
   fetchMitraDomainCloud,
   syncMitraListCloud,
   syncContractsCloud,
+  deleteContractsBatchCloud,
   syncSchedulesCloud,
   upsertAppSettingCloud
 } from './supabaseSync';
@@ -689,10 +690,11 @@ export function normalizeContract(c, mitraMaster = []) {
 
   return {
     ...c,
+    mitra_id: matchedMitra?.id || c.mitra_id,
     periode_bulan: periode,
-    mitra_nama: c.mitra_nama || matchedMitra?.nama || 'Mitra Statistik',
-    sobat_id: c.sobat_id || matchedMitra?.sobat_id || '-',
-    kecamatan: c.kecamatan || matchedMitra?.kecamatan || 'Sambas',
+    mitra_nama: matchedMitra?.nama || c.mitra_nama || 'Mitra Statistik',
+    sobat_id: matchedMitra?.sobat_id || c.sobat_id || '-',
+    kecamatan: matchedMitra?.kecamatan || c.kecamatan || 'Sambas',
     daftar_tugas: daftarTugas,
     kegiatan_nama: c.kegiatan_nama_custom || ringkasKegiatan,
     peran: uniqueRoles.join(' / ') || c.peran || 'PPL',
@@ -701,10 +703,130 @@ export function normalizeContract(c, mitraMaster = []) {
     tanggal_selesai: maxEnd,
     spj_id: uniqueSpjs[0] || c.spj_id || '',
     spj_ids: uniqueSpjs,
+    status_spk: c.status_spk || 'Menunggu TTD PPK',
+    status_bast: c.status_bast || 'Belum Serah Terima',
+    status_bayar: c.status_bayar || 'Dalam Proses SPJ',
     honor_bruto: totalBruto,
     pph_21: taxCalc.pph21 || taxCalc.totalPotongan || 0,
     honor_netto: taxCalc.netto
   };
+}
+
+/**
+ * Menentukan identitas unik pemilik kontrak (Mitra) secara konsisten dari id, sobat_id, atau nama ternormalisasi.
+ */
+export function resolveMitraIdentity(entity = {}, mitraMaster = []) {
+  const normNama = String(entity.mitra_nama || entity.nama || '').trim().toLowerCase();
+  const cleanSobat = String(entity.sobat_id || '').trim();
+  const matchedMitra = mitraMaster.find(m =>
+    (entity.mitra_id && m.id === entity.mitra_id) ||
+    (cleanSobat && cleanSobat !== '-' && m.sobat_id === cleanSobat) ||
+    (normNama && String(m.nama || '').trim().toLowerCase() === normNama)
+  );
+
+  if (matchedMitra) {
+    return { matchedMitra, personKey: `id:${matchedMitra.id}` };
+  }
+  if (cleanSobat && cleanSobat !== '-') {
+    return { matchedMitra: null, personKey: `sobat:${cleanSobat}` };
+  }
+  if (normNama) {
+    return { matchedMitra: null, personKey: `nama:${normNama}` };
+  }
+  return { matchedMitra: null, personKey: `raw:${entity.mitra_id || entity.id || 'unknown'}` };
+}
+
+/**
+ * Menggabungkan seluruh kontrak milik orang yang sama pada bulan yang sama menjadi 1 SPK & 1 BAST terpadu
+ * beserta seluruh rincian `daftar_tugas`. Mengembalikan `{ consolidated, removedIds }`.
+ */
+export function consolidateContractsByPersonMonth(list = [], mitraMaster = null) {
+  const master = Array.isArray(mitraMaster) ? mitraMaster : loadMitraList();
+  const normalizedList = (Array.isArray(list) ? list : [])
+    .filter(Boolean)
+    .map(c => normalizeContract(c, master));
+
+  const groups = new Map();
+  normalizedList.forEach((c) => {
+    const { personKey } = resolveMitraIdentity(c, master);
+    const periode = c.periode_bulan || (c.tanggal_mulai || c.tanggal_spk || '2026-12').slice(0, 7);
+    const groupKey = `${periode}::${personKey}`;
+    if (!groups.has(groupKey)) groups.set(groupKey, []);
+    groups.get(groupKey).push(c);
+  });
+
+  const spkRank = (status) => {
+    const s = String(status || '').toLowerCase();
+    if (s.includes('ditandatangani')) return 3;
+    if (s.includes('aktif')) return 2;
+    return 1;
+  };
+  const bastRank = (status) => {
+    const s = String(status || '').toLowerCase();
+    if (s.includes('selesai')) return 3;
+    if (s.includes('menunggu pemeriksaan')) return 2;
+    return 1;
+  };
+  const payRank = (status) => (String(status || '').includes('Sudah') ? 2 : 1);
+
+  const consolidated = [];
+  const removedIds = [];
+
+  groups.forEach((group) => {
+    if (group.length === 1) {
+      consolidated.push(group[0]);
+      return;
+    }
+
+    // Pilih kontrak utama (prioritas sudah TTD PPK / nomor urut terkecil yang valid)
+    const sorted = [...group].sort((a, b) => {
+      const rankDiff = spkRank(b.status_spk) - spkRank(a.status_spk);
+      if (rankDiff !== 0) return rankDiff;
+      const seqA = Number(a.nomor_urut || 999999);
+      const seqB = Number(b.nomor_urut || 999999);
+      if (seqA !== seqB) return seqA - seqB;
+      return String(a.id || '').localeCompare(String(b.id || ''));
+    });
+
+    const primary = sorted[0];
+    const mergedTasks = [];
+    const seenTaskKeys = new Set();
+
+    group.forEach((item) => {
+      if (item.id !== primary.id) removedIds.push(item.id);
+      (item.daftar_tugas || []).forEach((t) => {
+        const spjKey = String(t.source_spj_id || '').trim();
+        const dedupKey = spjKey
+          ? `spj:${spjKey}::${String(t.peran || '').trim()}::${String(t.uraian_tugas || '').trim().toLowerCase()}`
+          : `manual:${String(t.uraian_tugas || '').trim().toLowerCase()}::${String(t.peran || '').trim()}::${String(t.jangka_waktu || '').trim()}::${Number(t.volume || 0)}::${Number(t.nilai_perjanjian || 0)}`;
+        if (seenTaskKeys.has(dedupKey)) return;
+        seenTaskKeys.add(dedupKey);
+        mergedTasks.push(t);
+      });
+    });
+
+    const bestSpk = [...group].sort((a, b) => spkRank(b.status_spk) - spkRank(a.status_spk))[0];
+    const bestBast = [...group].sort((a, b) => bastRank(b.status_bast) - bastRank(a.status_bast))[0];
+    const bestPay = [...group].sort((a, b) => payRank(b.status_bayar) - payRank(a.status_bayar))[0];
+    const allSpjIds = [...new Set(group.flatMap(g => [g.spj_id, ...(g.spj_ids || [])]).filter(Boolean))];
+
+    consolidated.push(
+      normalizeContract(
+        {
+          ...primary,
+          daftar_tugas: mergedTasks,
+          spj_id: allSpjIds[0] || primary.spj_id || '',
+          spj_ids: allSpjIds,
+          status_spk: bestSpk?.status_spk || primary.status_spk,
+          status_bast: bestBast?.status_bast || primary.status_bast,
+          status_bayar: bestPay?.status_bayar || primary.status_bayar
+        },
+        master
+      )
+    );
+  });
+
+  return { consolidated, removedIds };
 }
 
 export function loadMitraList() {
@@ -733,29 +855,39 @@ export function loadMitraContracts() {
     const saved = localStorage.getItem(STORAGE_KEYS.contracts);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) return parsed.map(c => normalizeContract(c, mitraMaster));
+      if (Array.isArray(parsed)) {
+        const { consolidated, removedIds } = consolidateContractsByPersonMonth(parsed, mitraMaster);
+        if (removedIds.length > 0) {
+          try {
+            localStorage.setItem(STORAGE_KEYS.contracts, JSON.stringify(consolidated));
+          } catch (e) { }
+        }
+        return consolidated;
+      }
     }
     const legacy = localStorage.getItem(STORAGE_KEYS.legacyContracts);
     if (legacy) {
       const parsedLegacy = JSON.parse(legacy);
       if (Array.isArray(parsedLegacy) && parsedLegacy.length > 0) {
-        return parsedLegacy.map(c => normalizeContract(c, mitraMaster));
+        return consolidateContractsByPersonMonth(parsedLegacy, mitraMaster).consolidated;
       }
     }
   } catch (e) { }
-  return INITIAL_MITRA_CONTRACTS.map(c => normalizeContract(c, mitraMaster));
+  return consolidateContractsByPersonMonth(INITIAL_MITRA_CONTRACTS, mitraMaster).consolidated;
 }
 
-export function saveMitraContracts(list, pushCloud = true) {
+export function saveMitraContracts(list, pushCloud = true, explicitRemovedIds = []) {
   const mitraMaster = loadMitraList();
-  const normalized = (list || []).map(c => normalizeContract(c, mitraMaster));
+  const { consolidated, removedIds } = consolidateContractsByPersonMonth(list || [], mitraMaster);
+  const allRemoved = [...new Set([...removedIds, ...(explicitRemovedIds || [])].filter(Boolean))];
   try {
-    localStorage.setItem(STORAGE_KEYS.contracts, JSON.stringify(normalized));
+    localStorage.setItem(STORAGE_KEYS.contracts, JSON.stringify(consolidated));
   } catch (e) { }
-  if (pushCloud && normalized.length > 0) {
-    syncContractsCloud(normalized);
+  if (pushCloud) {
+    if (consolidated.length > 0) syncContractsCloud(consolidated);
+    if (allRemoved.length > 0) deleteContractsBatchCloud(allRemoved);
   }
-  return normalized;
+  return consolidated;
 }
 
 export function loadPpkSchedules() {
@@ -795,7 +927,8 @@ export async function hydrateMitraDomainFromCloud() {
     }
 
     if (cloud.contracts.length > 0) {
-      saveMitraContracts(cloud.contracts, false);
+      const { consolidated, removedIds } = consolidateContractsByPersonMonth(cloud.contracts, loadMitraList());
+      saveMitraContracts(consolidated, removedIds.length > 0, removedIds);
     } else {
       const localC = loadMitraContracts();
       if (localC.length > 0) await syncContractsCloud(localC);
@@ -883,6 +1016,7 @@ export function syncMitraAssignmentsFromSpj(spjTx) {
   const mitraMaster = loadMitraList();
   const cfg = loadSpkNumberingConfig();
 
+  const removedIds = [];
   // 1. Bersihkan entri tugas lama yang berasal dari spjTx.id agar mendukung mode Edit SPJ secara bersih
   let cleaned = existing
     .map(contract => {
@@ -890,20 +1024,23 @@ export function syncMitraAssignmentsFromSpj(spjTx) {
       if (remainingTasks.length === 0) {
         // Jika kontrak memang murni dibuat otomatis dari SPJ ini, hapus kontrak kosongnya
         const hadOnlyThisSpj = (contract.daftar_tugas || []).length > 0 && (contract.daftar_tugas || []).every(t => t.source_spj_id === spjTx.id);
-        if (hadOnlyThisSpj || contract.spj_id === spjTx.id) return null;
+        if (hadOnlyThisSpj || contract.spj_id === spjTx.id) {
+          removedIds.push(contract.id);
+          return null;
+        }
       }
       return { ...contract, daftar_tugas: remainingTasks };
     })
     .filter(Boolean);
 
   if (spjTx.status_dokumen === 'Dibatalkan') {
-    return saveMitraContracts(cleaned);
+    return saveMitraContracts(cleaned, true, removedIds);
   }
 
   const petugasList = spjTx?.personel_kegiatan?.petugas_lapangan || [];
   const mitraPetugas = petugasList.filter(p => p.isMitra || p.tipe_petugas === 'Mitra' || Boolean(p.mitra_id));
   if (mitraPetugas.length === 0) {
-    return saveMitraContracts(cleaned);
+    return saveMitraContracts(cleaned, true, removedIds);
   }
 
   const startDate = spjTx.tanggal_mulai_kegiatan || spjTx.tanggal_terima || new Date().toISOString().split('T')[0];
@@ -929,8 +1066,8 @@ export function syncMitraAssignmentsFromSpj(spjTx) {
   );
 
   mitraPetugas.forEach((p, idx) => {
-    const matchedProfile = mitraMaster.find(m => m.id === p.mitra_id || m.nama === p.nama);
-    const mitraId = p.mitra_id || matchedProfile?.id || `mtr-${p.nama}`;
+    const { matchedMitra: matchedProfile, personKey: targetPersonKey } = resolveMitraIdentity(p, mitraMaster);
+    const mitraId = matchedProfile?.id || p.mitra_id || `mtr-${p.nama}`;
     const peranItem = p.peran_kegiatan || roleDefault || 'PPL';
     const prefixVerba = peranItem === 'PML' ? 'Pemeriksaan Lapangan' : 'Pencacahan';
     const baseJudul = spjTx.uraian_kegiatan || 'Kegiatan Statistik BPS Kabupaten Sambas';
@@ -962,14 +1099,17 @@ export function syncMitraAssignmentsFromSpj(spjTx) {
       keterangan: spjTx.status_dokumen === 'Draft' ? 'Sumber: Draft SPJ' : ''
     };
 
-    const existingContractIdx = cleaned.findIndex(
-      c => c.periode_bulan === periodeBulan && (c.mitra_id === mitraId || c.mitra_nama === p.nama)
-    );
+    const existingContractIdx = cleaned.findIndex(c => {
+      if (c.periode_bulan !== periodeBulan) return false;
+      const { personKey } = resolveMitraIdentity(c, mitraMaster);
+      return personKey === targetPersonKey;
+    });
 
     if (existingContractIdx >= 0) {
       const target = cleaned[existingContractIdx];
       cleaned[existingContractIdx] = {
         ...target,
+        mitra_id: mitraId,
         daftar_tugas: [...(target.daftar_tugas || []), newTask]
       };
     } else {
@@ -987,9 +1127,9 @@ export function syncMitraAssignmentsFromSpj(spjTx) {
         nomor_spk: formatSpkNumber(seqNum, periodeBulan, cfg),
         nomor_bast: formatBastNumber(seqNum, periodeBulan, cfg),
         mitra_id: mitraId,
-        mitra_nama: p.nama || matchedProfile?.nama || 'Mitra Statistik',
-        sobat_id: p.sobat_id || matchedProfile?.sobat_id || '-',
-        kecamatan: p.kecamatan || matchedProfile?.kecamatan || 'Sambas',
+        mitra_nama: matchedProfile?.nama || p.nama || 'Mitra Statistik',
+        sobat_id: matchedProfile?.sobat_id || p.sobat_id || '-',
+        kecamatan: matchedProfile?.kecamatan || p.kecamatan || 'Sambas',
         pok_account_id: spjTx.pok_account_id || '',
         tim_kerja: spjTx.tim_kerja || '-',
         kode_akun: spjTx.kode_akun || '521213',
@@ -1016,7 +1156,7 @@ export function syncMitraAssignmentsFromSpj(spjTx) {
     }
   });
 
-  return saveMitraContracts(cleaned);
+  return saveMitraContracts(cleaned, true, removedIds);
 }
 
 export const resyncMitraAssignmentsFromSpj = syncMitraAssignmentsFromSpj;
