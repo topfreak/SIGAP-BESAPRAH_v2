@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import {
   FilePlus2,
   ArrowLeft,
@@ -10,12 +10,15 @@ import {
   Save,
   Eye,
   Trash2,
-  Layers,
   Filter,
   Users2,
   UserPlus,
   X,
-  Search
+  Search,
+  Calendar,
+  Calculator,
+  ClipboardCheck,
+  Briefcase
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
@@ -23,14 +26,14 @@ import { usePok } from '../context/PokContext';
 import { KODE_AKUN_LIST, TIM_KERJA_LIST, getSyaratDokumenByAkun } from '../lib/seedData';
 import { calculateTaxes } from '../lib/taxEngine';
 import { documentVault, formatFileSize } from '../lib/documentVault';
-import { loadMitraList } from '../lib/mitraData';
+import {
+  loadMitraList,
+  formatBebanAnggaranFromPok,
+  SATUAN_PEKERJAAN_OPTIONS
+} from '../lib/mitraData';
 import { NAMA_BULAN_SINGKAT } from '../lib/pokRpdData';
 import DocumentViewerModal from '../components/common/DocumentViewerModal';
 
-/**
- * Ekstrak segmen Kode Kegiatan, KRO, RO dari data akun POK RKK SAKTI
- * Contoh outputKode: "2898.BMA.007" -> { kegiatan: "2898", kro: "BMA", ro: "007" }
- */
 function parseOutputSegments(acc) {
   const parts = String(acc?.outputKode || '').split('.');
   const kegiatan = acc?.kegiatanKode || parts[0] || '';
@@ -41,11 +44,24 @@ function parseOutputSegments(acc) {
 
 export default function FormSPJPage() {
   const navigate = useNavigate();
-  const { currentUser, addTransaction, pegawaiList } = useAuth();
+  const [searchParams] = useSearchParams();
+  const editTxId = searchParams.get('edit') || '';
+
+  const { currentUser, transactions, addTransaction, updateTransaction, pegawaiList } = useAuth();
   const { addNotification } = useNotification();
   const { pokAccounts, getAccountById } = usePok();
 
+  const existingEditTx = useMemo(() => {
+    if (!editTxId) return null;
+    return transactions.find(t => t.id === editTxId) || null;
+  }, [editTxId, transactions]);
+
+  const isEditMode = Boolean(existingEditTx);
+
   const [step, setStep] = useState(1);
+  const [formBanner, setFormBanner] = useState(null); // { type: 'error'|'warning'|'success', text }
+  const [confirmOverBudgetModal, setConfirmOverBudgetModal] = useState(null); // targetStatus when waiting confirm
+  const [editNote, setEditNote] = useState('Perubahan data personil, volume, atau rincian biaya SPJ');
 
   const mitraMasterList = useMemo(() => loadMitraList(), []);
 
@@ -58,34 +74,45 @@ export default function FormSPJPage() {
   const [filterAkunBelanja, setFilterAkunBelanja] = useState('');
   const [searchDetailQuery, setSearchDetailQuery] = useState('');
 
-  // Form state (Tanpa Surat Tugas & Tanpa Mekanisme LS/GUP di awal; ditentukan oleh Bendahara)
+  const todayIso = new Date().toISOString().split('T')[0];
+  const defaultEndIso = new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0];
+
   const [formData, setFormData] = useState({
     uraian_kegiatan: '',
     tim_kerja: currentUser?.tim_kerja && currentUser.tim_kerja !== '-' ? currentUser.tim_kerja : 'Sosial',
     pok_account_id: '',
     pok_item_deskripsi: '',
     pok_item_volume: '',
+    beban_anggaran: '',
     kode_akun: '521213',
     sub_jenis: 'Honor Petugas Lapangan / Mitra',
-    nominal_bruto: 1500000,
+    nominal_bruto: 0,
     rekanan_type: 'toko',
     penerima_pns_gol: '',
     is_mitra_non_pns: true,
     has_npwp: true,
     is_pkp: true,
     tarif_ppn: '11',
-    tanggal_mulai_kegiatan: new Date().toISOString().split('T')[0],
-    tanggal_selesai_kegiatan: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
+    tanggal_mulai_kegiatan: todayIso,
+    tanggal_selesai_kegiatan: defaultEndIso,
+    periode_bulan: todayIso.slice(0, 7),
     catatan: '',
-    // Personel Terintegrasi dalam 1 Kegiatan SPJ
     pj_kegiatan_nip:
       currentUser?.role === 'pj_kegiatan'
         ? currentUser?.nip_baru
         : pegawaiList.find(p => p.role === 'pj_kegiatan')?.nip_baru || pegawaiList[0]?.nip_baru || '',
-    pengawas_id: currentUser?.nip_baru || pegawaiList[0]?.nip_baru || '',
-    pengawas_nama: currentUser?.nama || pegawaiList[0]?.nama || '',
-    petugas_lapangan: [] // [{ uid, isMitra, mitra_id, sobat_id, nip, nama, kecamatan, peran_kegiatan, target_volume, nominal_honor }]
+    jenis_peran_petugas: 'PPL', // 'PPL' | 'PML' | 'NON_PETUGAS' (PML & PPL dipisah per SPJ)
+    petugas_lapangan: [],
+    // Untuk akun Non-Petugas: tetap bisa hitung via Volume x Harga Satuan
+    non_petugas_volume: 1,
+    non_petugas_satuan: 'Paket',
+    non_petugas_harga_satuan: 0
   });
+
+  // Nilai default massal untuk pengisian cepat petugas
+  const [bulkVolume, setBulkVolume] = useState(5);
+  const [bulkSatuan, setBulkSatuan] = useState('Dokumen');
+  const [bulkHargaSatuan, setBulkHargaSatuan] = useState(48000);
 
   // Selector tambah petugas lapangan cepat
   const [selectedMitraAddId, setSelectedMitraAddId] = useState('');
@@ -95,6 +122,56 @@ export default function FormSPJPage() {
   const [uploadedDocs, setUploadedDocs] = useState({});
   const [previewDoc, setPreviewDoc] = useState(null);
 
+  // Pre-fill saat masuk Mode Edit (?edit=<id>)
+  useEffect(() => {
+    if (!existingEditTx) return;
+    const savedPetugas = (existingEditTx.personel_kegiatan?.petugas_lapangan || []).map((p, idx) => {
+      const vol = Number(p.volume || 1);
+      const hrg = Number(p.harga_satuan || (vol > 0 ? Number(p.nominal_honor || 0) / vol : 0));
+      return {
+        ...p,
+        uid: p.uid || (p.isMitra ? `mitra-${p.mitra_id || idx}` : `peg-${p.nip || idx}`),
+        volume: vol,
+        satuan: p.satuan || 'Dokumen',
+        harga_satuan: hrg,
+        nominal_honor: Number(p.nominal_honor != null ? p.nominal_honor : vol * hrg),
+        uraian_tugas: p.uraian_tugas || existingEditTx.uraian_kegiatan || ''
+      };
+    });
+
+    const detectedMode =
+      existingEditTx.personel_kegiatan?.jenis_peran_petugas ||
+      (savedPetugas.length > 0
+        ? (savedPetugas[0].peran_kegiatan === 'PML' ? 'PML' : 'PPL')
+        : (existingEditTx.kategori_belanja === 'Honor' ? 'PPL' : 'NON_PETUGAS'));
+
+    const startIso = existingEditTx.tanggal_mulai_kegiatan || existingEditTx.tanggal_terima || todayIso;
+
+    setFormData(prev => ({
+      ...prev,
+      uraian_kegiatan: existingEditTx.uraian_kegiatan || '',
+      tim_kerja: existingEditTx.tim_kerja || prev.tim_kerja,
+      pok_account_id: existingEditTx.pok_account_id || '',
+      pok_item_deskripsi: existingEditTx.pok_item_deskripsi || existingEditTx.uraian_kegiatan || '',
+      beban_anggaran: existingEditTx.beban_anggaran || '',
+      kode_akun: existingEditTx.kode_akun || '521213',
+      sub_jenis: existingEditTx.sub_jenis || '',
+      nominal_bruto: Number(existingEditTx.jumlah_pengeluaran || 0),
+      tanggal_mulai_kegiatan: startIso,
+      tanggal_selesai_kegiatan: existingEditTx.tanggal_selesai_kegiatan || startIso,
+      periode_bulan: existingEditTx.periode_bulan || startIso.slice(0, 7),
+      catatan: existingEditTx.catatan_kekurangan || '',
+      pj_kegiatan_nip: existingEditTx.pj_kegiatan_nip || prev.pj_kegiatan_nip,
+      jenis_peran_petugas: detectedMode,
+      petugas_lapangan: savedPetugas,
+      non_petugas_volume: Number(existingEditTx.non_petugas_volume || 1),
+      non_petugas_satuan: existingEditTx.non_petugas_satuan || 'Paket',
+      non_petugas_harga_satuan: Number(existingEditTx.non_petugas_harga_satuan || existingEditTx.jumlah_pengeluaran || 0)
+    }));
+
+    setUploadedDocs(existingEditTx.uploaded_docs || {});
+  }, [existingEditTx]);
+
   // Memperkaya list akun POK dengan segmen terparsed
   const enrichedPokAccounts = useMemo(() => {
     return pokAccounts.map(acc => {
@@ -103,7 +180,6 @@ export default function FormSPJPage() {
     });
   }, [pokAccounts]);
 
-  // Opsi filter mandiri tiap tingkat (menyaring sesuai pilihan tingkat di atasnya bila dipilih, tetap bisa dipilih mandiri)
   const kegiatanOptions = useMemo(() => {
     const map = new Map();
     enrichedPokAccounts.forEach(a => {
@@ -178,7 +254,6 @@ export default function FormSPJPage() {
     return Array.from(map.entries()).map(([kode, nama]) => ({ kode, nama })).sort((a, b) => a.kode.localeCompare(b.kode));
   }, [enrichedPokAccounts, filterKegiatan, filterKro, filterRo, filterKomponen, filterSubKomponen]);
 
-  // Daftar RPD terfilter hingga rincian detail terkecil
   const filteredPokAccounts = useMemo(() => {
     return enrichedPokAccounts.filter(a => {
       if (filterKegiatan && a._seg.kegiatan !== filterKegiatan) return false;
@@ -212,12 +287,10 @@ export default function FormSPJPage() {
     searchDetailQuery
   ]);
 
-  // Current selected POK Budget Account
   const selectedPok = useMemo(() => {
     return getAccountById(formData.pok_account_id) || null;
   }, [formData.pok_account_id, getAccountById]);
 
-  // Aturan MAK & Daftar Syarat Dokumen berdasarkan Akun + SubJenis
   const currentAccount = useMemo(() => {
     return KODE_AKUN_LIST.find(a => a.kode === formData.kode_akun) || {
       kode: formData.kode_akun,
@@ -232,12 +305,34 @@ export default function FormSPJPage() {
     return getSyaratDokumenByAkun(formData.kode_akun, formData.sub_jenis);
   }, [formData.kode_akun, formData.sub_jenis]);
 
-  const isOverBudget = selectedPok ? Number(formData.nominal_bruto) > selectedPok.sisaSetelahKomitmen : false;
+  // Total otomatis berbasis Volume x Harga Satuan petugas (atau volume non-petugas)
+  const totalEstimasiPetugas = useMemo(() => {
+    if (formData.jenis_peran_petugas === 'NON_PETUGAS') {
+      return Number(formData.non_petugas_volume || 0) * Number(formData.non_petugas_harga_satuan || 0);
+    }
+    return formData.petugas_lapangan.reduce(
+      (sum, p) => sum + (Number(p.volume || 0) * Number(p.harga_satuan || 0)),
+      0
+    );
+  }, [formData.jenis_peran_petugas, formData.petugas_lapangan, formData.non_petugas_volume, formData.non_petugas_harga_satuan]);
+
+  // Nominal bruto efektif selalu mengikuti kalkulasi volume bila ada baris petugas / mode non-petugas > 0
+  const effectiveBruto = useMemo(() => {
+    if (formData.jenis_peran_petugas !== 'NON_PETUGAS' && formData.petugas_lapangan.length > 0) {
+      return totalEstimasiPetugas;
+    }
+    if (formData.jenis_peran_petugas === 'NON_PETUGAS' && totalEstimasiPetugas > 0) {
+      return totalEstimasiPetugas;
+    }
+    return Number(formData.nominal_bruto || 0);
+  }, [formData.jenis_peran_petugas, formData.petugas_lapangan.length, totalEstimasiPetugas, formData.nominal_bruto]);
+
+  const isOverBudget = selectedPok ? effectiveBruto > selectedPok.sisaSetelahKomitmen : false;
 
   const taxResult = calculateTaxes({
     kodeAkun: formData.kode_akun,
     kategori: currentAccount.kategori,
-    nominal: formData.nominal_bruto,
+    nominal: effectiveBruto,
     isPKP: formData.is_pkp,
     rekananType: formData.rekanan_type,
     penerimaPnsGol: formData.penerima_pns_gol || null,
@@ -248,41 +343,89 @@ export default function FormSPJPage() {
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
+    setFormData(prev => {
+      const updated = {
+        ...prev,
+        [name]: type === 'checkbox' ? checked : value
+      };
+      if (name === 'tanggal_mulai_kegiatan' && value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        updated.periode_bulan = value.slice(0, 7);
+      }
+      return updated;
+    });
+  };
+
+  // Ubah pemisahan PML / PPL -> semua petugas yang sudah ditambahkan mengikuti peran SPJ tersebut
+  const handleSelectRoleMode = (roleMode) => {
     setFormData(prev => ({
       ...prev,
-      [name]: type === 'checkbox' ? checked : value
+      jenis_peran_petugas: roleMode,
+      petugas_lapangan: roleMode === 'NON_PETUGAS'
+        ? []
+        : prev.petugas_lapangan.map(p => ({ ...p, peran_kegiatan: roleMode }))
     }));
   };
 
-  // Memilih item detail terkecil dari Daftar RPD (otomatis mengisi kode akun, rincian, dan nominal)
+  // Memilih item detail terkecil dari Daftar RPD
   const handleSelectRpdItem = (acc, itemDetail = null) => {
     const matchingMak = KODE_AKUN_LIST.find(k => k.kode === acc.kodeAkun);
     const defaultSubJenis = matchingMak?.subJenis?.[0] || '';
     const detailDesk = itemDetail?.deskripsi || acc.items?.[0]?.deskripsi || acc.namaAkun;
-    const defaultNominal = itemDetail?.jumlah
-      ? Math.min(Number(itemDetail.jumlah), Math.max(Number(acc.sisaSetelahKomitmen || itemDetail.jumlah), 0)) || Number(itemDetail.jumlah)
+    const bebanStr = formatBebanAnggaranFromPok(acc);
+    const volDefault = Number(itemDetail?.volume || 1);
+    const hrgDefault = itemDetail?.hargaSatuan
+      ? Number(itemDetail.hargaSatuan)
+      : volDefault > 0 && itemDetail?.jumlah
+      ? Math.round(Number(itemDetail.jumlah) / volDefault)
       : Number(acc.sisaSetelahKomitmen || acc.pagu || 0);
+
+    const autoRoleMode =
+      acc.kodeAkun === '521213' || acc.kodeAkun === '521219' || /honor|petugas|pencacah|pengawas/i.test(detailDesk)
+        ? (/pengawas|pml|pemeriksa/i.test(detailDesk) ? 'PML' : 'PPL')
+        : formData.jenis_peran_petugas;
+
+    if (itemDetail?.hargaSatuan) {
+      setBulkHargaSatuan(Number(itemDetail.hargaSatuan));
+    }
+    if (itemDetail?.satuan) {
+      setBulkSatuan(itemDetail.satuan);
+    }
 
     setFormData(prev => ({
       ...prev,
       pok_account_id: acc.id,
       pok_item_deskripsi: detailDesk,
       pok_item_volume: itemDetail ? `${itemDetail.volume} ${itemDetail.satuan}` : '',
+      beban_anggaran: bebanStr,
       kode_akun: acc.kodeAkun,
       sub_jenis: defaultSubJenis,
       tim_kerja: acc.timKerja || prev.tim_kerja,
       uraian_kegiatan: `${acc.outputNama} — ${detailDesk}`,
-      nominal_bruto: defaultNominal > 0 ? defaultNominal : prev.nominal_bruto
+      jenis_peran_petugas: autoRoleMode,
+      non_petugas_volume: volDefault,
+      non_petugas_satuan: itemDetail?.satuan || 'Paket',
+      non_petugas_harga_satuan: hrgDefault,
+      nominal_bruto: itemDetail?.jumlah ? Number(itemDetail.jumlah) : prev.nominal_bruto
     }));
+    setFormBanner(null);
   };
 
-  // Tambah Personel Lapangan (Mitra atau Pegawai)
+  // Tambah Petugas Lapangan dari Database Mitra Statistik
   const handleAddMitraPetugas = () => {
     if (!selectedMitraAddId) return;
     const m = mitraMasterList.find(x => x.id === selectedMitraAddId);
     if (!m) return;
     const uid = `mitra-${m.id}`;
-    if (formData.petugas_lapangan.some(p => p.uid === uid)) return;
+    if (formData.petugas_lapangan.some(p => p.uid === uid)) {
+      setFormBanner({ type: 'warning', text: `Mitra "${m.nama}" sudah ada di dalam daftar petugas SPJ ini.` });
+      return;
+    }
+
+    const peranAktif = formData.jenis_peran_petugas === 'PML' ? 'PML' : 'PPL';
+    const vol = Number(bulkVolume || 1);
+    const hrg = Number(bulkHargaSatuan || 48000);
+    const prefix = peranAktif === 'PML' ? 'Pemeriksaan Lapangan' : 'Pencacahan';
+    const baseUraian = formData.uraian_kegiatan || formData.pok_item_deskripsi || 'Kegiatan Statistik BPS Sambas';
 
     setFormData(prev => ({
       ...prev,
@@ -291,25 +434,40 @@ export default function FormSPJPage() {
         {
           uid,
           isMitra: true,
+          tipe_petugas: 'Mitra',
           mitra_id: m.id,
           sobat_id: m.sobat_id,
           nama: m.nama,
           kecamatan: m.kecamatan,
-          peran_kegiatan: m.posisi_default || 'PPL',
-          target_volume: '10 Dokumen / Ruta',
-          nominal_honor: 1750000
+          peran_kegiatan: peranAktif,
+          uraian_tugas: /^(Pencacahan|Pemeriksaan)/i.test(baseUraian) ? baseUraian : `${prefix} ${baseUraian}`,
+          volume: vol,
+          satuan: bulkSatuan || 'Dokumen',
+          harga_satuan: hrg,
+          nominal_honor: vol * hrg,
+          target_volume: `${vol} ${bulkSatuan || 'Dokumen'}`
         }
       ]
     }));
     setSelectedMitraAddId('');
+    setFormBanner(null);
   };
 
+  // Tambah Petugas Lapangan dari Pegawai Organik BPS
   const handleAddPegawaiPetugas = () => {
     if (!selectedPegawaiAddNip) return;
     const p = pegawaiList.find(x => x.nip_baru === selectedPegawaiAddNip);
     if (!p) return;
     const uid = `peg-${p.nip_baru}`;
-    if (formData.petugas_lapangan.some(x => x.uid === uid)) return;
+    if (formData.petugas_lapangan.some(x => x.uid === uid)) {
+      setFormBanner({ type: 'warning', text: `Pegawai "${p.nama}" sudah ada di dalam daftar petugas SPJ ini.` });
+      return;
+    }
+
+    const peranAktif = formData.jenis_peran_petugas === 'PML' ? 'PML' : 'PPL';
+    const vol = Number(bulkVolume || 1);
+    const hrg = Number(bulkHargaSatuan || 0);
+    const baseUraian = formData.uraian_kegiatan || formData.pok_item_deskripsi || 'Kegiatan Statistik BPS Sambas';
 
     setFormData(prev => ({
       ...prev,
@@ -318,16 +476,22 @@ export default function FormSPJPage() {
         {
           uid,
           isMitra: false,
+          tipe_petugas: 'Organik BPS',
           nip: p.nip_baru,
           nama: p.nama,
-          kecamatan: 'Kab. Sambas',
-          peran_kegiatan: 'Petugas / Tim Pelaksana',
-          target_volume: 'Sesuai Surat Tugas / SK',
-          nominal_honor: 0
+          kecamatan: 'BPS Kab. Sambas',
+          peran_kegiatan: peranAktif,
+          uraian_tugas: baseUraian,
+          volume: vol,
+          satuan: bulkSatuan || 'Dokumen',
+          harga_satuan: hrg,
+          nominal_honor: vol * hrg,
+          target_volume: `${vol} ${bulkSatuan || 'Dokumen'}`
         }
       ]
     }));
     setSelectedPegawaiAddNip('');
+    setFormBanner(null);
   };
 
   const handleRemovePetugas = (uid) => {
@@ -340,8 +504,36 @@ export default function FormSPJPage() {
   const handleUpdatePetugasField = (uid, field, value) => {
     setFormData(prev => ({
       ...prev,
-      petugas_lapangan: prev.petugas_lapangan.map(p => (p.uid === uid ? { ...p, [field]: value } : p))
+      petugas_lapangan: prev.petugas_lapangan.map(p => {
+        if (p.uid !== uid) return p;
+        const updated = { ...p, [field]: value };
+        const vol = Number(updated.volume || 0);
+        const hrg = Number(updated.harga_satuan || 0);
+        if (field === 'volume' || field === 'harga_satuan' || field === 'satuan') {
+          updated.nominal_honor = vol * hrg;
+          updated.target_volume = `${vol} ${updated.satuan || 'Dokumen'}`;
+        }
+        return updated;
+      })
     }));
+  };
+
+  const handleApplyBulkToAllPetugas = () => {
+    const vol = Number(bulkVolume || 0);
+    const hrg = Number(bulkHargaSatuan || 0);
+    const sat = bulkSatuan || 'Dokumen';
+    setFormData(prev => ({
+      ...prev,
+      petugas_lapangan: prev.petugas_lapangan.map(p => ({
+        ...p,
+        volume: vol,
+        satuan: sat,
+        harga_satuan: hrg,
+        nominal_honor: vol * hrg,
+        target_volume: `${vol} ${sat}`
+      }))
+    }));
+    setFormBanner({ type: 'success', text: `Berhasil menerapkan ${vol} ${sat} × Rp ${hrg.toLocaleString('id-ID')} ke seluruh ${formData.petugas_lapangan.length} petugas.` });
   };
 
   // Unggah file asli ke IndexedDB Document Vault
@@ -350,7 +542,7 @@ export default function FormSPJPage() {
     if (!file) return;
 
     if (file.size > 25 * 1024 * 1024) {
-      alert('Ukuran file maksimal 25 MB per dokumen.');
+      setFormBanner({ type: 'error', text: 'Ukuran file maksimal 25 MB per dokumen.' });
       return;
     }
 
@@ -369,7 +561,7 @@ export default function FormSPJPage() {
         }
       }));
     } catch (err) {
-      alert('Gagal menyimpan berkas dokumen: ' + err.message);
+      setFormBanner({ type: 'error', text: 'Gagal menyimpan berkas dokumen: ' + err.message });
     }
   };
 
@@ -385,32 +577,45 @@ export default function FormSPJPage() {
     });
   };
 
-  const handleSubmit = (targetStatus = 'Di PPK') => {
-    if (!formData.pok_account_id) {
-      alert('Silakan pilih item RPD / Mata Anggaran POK pada Langkah 1 terlebih dahulu.');
-      setStep(1);
-      return;
+  const validateStep1 = () => {
+    if (!formData.pok_account_id && !(isEditMode && formData.kode_akun && formData.uraian_kegiatan)) {
+      setFormBanner({ type: 'error', text: 'Silakan klik "Pilih Item RPD" pada daftar RPD hierarkis terlebih dahulu.' });
+      return false;
     }
-
-    if (targetStatus !== 'Draft' && isOverBudget) {
-      const confirmOver = window.confirm(
-        `PERINGATAN PAGU: Nilai pengajuan (Rp ${Number(formData.nominal_bruto).toLocaleString('id-ID')}) melebihi sisa pagu RKK SAKTI akun ${selectedPok?.kodeAkun} (Rp ${selectedPok?.sisaSetelahKomitmen?.toLocaleString('id-ID')}). Tetap lanjutkan?`
-      );
-      if (!confirmOver) return;
+    if (!formData.pj_kegiatan_nip) {
+      setFormBanner({ type: 'error', text: 'Silakan pilih Penanggung Jawab (PJ) Kegiatan terlebih dahulu.' });
+      return false;
     }
+    if (formData.jenis_peran_petugas !== 'NON_PETUGAS' && formData.petugas_lapangan.length === 0) {
+      setFormBanner({
+        type: 'warning',
+        text: `Tambahkan minimal 1 petugas (${formData.jenis_peran_petugas}) dari Mitra Statistik atau Pegawai Organik BPS agar masuk Kalender & SPK/BAST, atau pilih mode Non-Petugas bila belanja barang/operasional.`
+      });
+      return false;
+    }
+    setFormBanner(null);
+    return true;
+  };
 
+  const executeSaveOrSubmit = (targetStatus = 'Di PPK') => {
     const pj = pegawaiList.find(p => p.nip_baru === formData.pj_kegiatan_nip) || currentUser;
     const isDirectDraft = targetStatus === 'Draft';
     const uploadedCount = Object.keys(uploadedDocs).length;
     const totalSyarat = activeSyaratList.length;
+    const peranLabel = formData.jenis_peran_petugas;
 
-    const newTx = {
-      id: `spj-${Date.now()}`,
-      no_pengajuan: `SPJ-${Date.now().toString().slice(-5)}`,
-      no_spm_spp: `00${Math.floor(100 + Math.random() * 900)}A`,
+    const firstPml = peranLabel === 'PML' && formData.petugas_lapangan.length > 0
+      ? formData.petugas_lapangan.map(p => p.nama).join(', ')
+      : pj?.nama || currentUser?.nama;
+
+    const txPayload = {
+      // Nomor SPM SAKTI TIDAK di-generate acak; hanya diisi oleh PPSPM saat menyetujui SPM
+      no_pengajuan: existingEditTx?.no_pengajuan || `SPJ-${Date.now().toString().slice(-5)}`,
+      no_spm_spp: existingEditTx?.no_spm_spp || '',
       pok_account_id: formData.pok_account_id || null,
-      pok_output_nama: selectedPok?.outputNama || '',
+      pok_output_nama: selectedPok?.outputNama || existingEditTx?.pok_output_nama || '',
       pok_item_deskripsi: formData.pok_item_deskripsi || '',
+      beban_anggaran: formData.beban_anggaran || formatBebanAnggaranFromPok(selectedPok),
       pok_hierarchy: selectedPok
         ? {
             kegiatanKode: selectedPok.kegiatanKode,
@@ -420,66 +625,109 @@ export default function FormSPJPage() {
             subKomponenKode: selectedPok.subKomponenKode,
             kodeAkun: selectedPok.kodeAkun
           }
-        : null,
+        : existingEditTx?.pok_hierarchy || null,
       kategori_belanja: currentAccount.kategori,
       kode_akun: formData.kode_akun,
       sub_jenis: formData.sub_jenis || '',
       uraian_kegiatan: formData.uraian_kegiatan.trim() || (selectedPok ? `${selectedPok.outputNama} (${selectedPok.namaAkun})` : 'Pengajuan SPJ Baru'),
       tim_kerja: formData.tim_kerja,
 
-      // Delegated Drafting & Personel Terintegrasi dalam 1 Kegiatan SPJ
       pj_kegiatan_nip: formData.pj_kegiatan_nip,
       pj_nama: pj?.nama || currentUser?.nama,
-      pengaju_nip: currentUser?.nip_baru,
-      pengaju_nama: currentUser?.nama,
+      pengaju_nip: existingEditTx?.pengaju_nip || currentUser?.nip_baru,
+      pengaju_nama: existingEditTx?.pengaju_nama || currentUser?.nama,
       personel_kegiatan: {
         pj: { nip: formData.pj_kegiatan_nip, nama: pj?.nama || currentUser?.nama },
-        pengawas: { id: formData.pengawas_id, nama: formData.pengawas_nama },
+        pengawas: { id: formData.pj_kegiatan_nip, nama: firstPml },
+        jenis_peran_petugas: peranLabel,
         petugas_lapangan: formData.petugas_lapangan
       },
+      non_petugas_volume: Number(formData.non_petugas_volume || 1),
+      non_petugas_satuan: formData.non_petugas_satuan || 'Paket',
+      non_petugas_harga_satuan: Number(formData.non_petugas_harga_satuan || 0),
 
-      // Mekanisme pembayaran belum dipilih di tahap pengajuan; baru ditentukan di Meja Bendahara
-      mekanisme_ls_gup: 'BELUM_DITENTUKAN',
+      mekanisme_ls_gup: existingEditTx?.mekanisme_ls_gup || 'BELUM_DITENTUKAN',
       jumlah_pengeluaran: taxResult.bruto,
       jumlah_potongan: taxResult.totalPotongan,
       jumlah_pembayaran: taxResult.netto,
 
-      // Status & Meja
-      status_dokumen: isDirectDraft ? 'Draft' : 'Di PPK',
-      posisi_dokumen: isDirectDraft ? 'Draf Baru' : 'Di PPK',
+      status_dokumen: targetStatus,
+      posisi_dokumen: isDirectDraft ? 'Draf Pra-Kegiatan' : targetStatus,
       meja_berkas: isDirectDraft
-        ? 'Meja PJ Kegiatan (Draf Pengajuan)'
-        : 'Meja PPK (Peninjauan Komitmen & SPP)',
+        ? 'Draft Pra-Kegiatan (Meja PJ)'
+        : targetStatus === 'Di PPK'
+        ? 'Meja PPK (Peninjauan Komitmen & SPP)'
+        : existingEditTx?.meja_berkas || 'Meja PPK (Peninjauan Komitmen & SPP)',
 
       kelengkapan_dokumen: uploadedCount >= Math.min(3, totalSyarat) ? 'LENGKAP' : 'BELUM LENGKAP',
       uploaded_docs: uploadedDocs,
-      tanggal_terima: new Date().toISOString().split('T')[0],
+      tanggal_terima: existingEditTx?.tanggal_terima || todayIso,
       tanggal_mulai_kegiatan: formData.tanggal_mulai_kegiatan,
       tanggal_selesai_kegiatan: formData.tanggal_selesai_kegiatan,
-      tanggal_proses: isDirectDraft ? '' : new Date().toISOString().split('T')[0],
-      tanggal_sp2d: '',
-      catatan_kekurangan: formData.catatan || (uploadedCount === 0 ? 'Berkas digital belum diunggah' : ''),
-      review_ppk: isDirectDraft ? 'Draf tersimpan' : 'Menunggu peninjauan komitmen & verifikasi dokumen digital oleh PPK',
-      review_ppspm: 'Menunggu',
-      review_bdh: 'Menunggu (LS/GUP ditentukan Bendahara)'
+      periode_bulan: formData.periode_bulan || (formData.tanggal_mulai_kegiatan || todayIso).slice(0, 7),
+      tanggal_proses: isDirectDraft ? '' : (existingEditTx?.tanggal_proses || todayIso),
+      tanggal_sp2d: existingEditTx?.tanggal_sp2d || '',
+      catatan_kekurangan: formData.catatan || (uploadedCount === 0 ? 'Draf pra-kegiatan (berkas menyusul)' : ''),
+      review_ppk: isDirectDraft ? 'Draf Pra-Kegiatan tersimpan & masuk Kalender/SPK' : (existingEditTx?.review_ppk || 'Menunggu peninjauan komitmen & verifikasi dokumen digital oleh PPK'),
+      review_ppspm: existingEditTx?.review_ppspm || 'Menunggu',
+      review_bdh: existingEditTx?.review_bdh || 'Menunggu (LS/GUP ditentukan Bendahara)'
     };
 
-    addTransaction(newTx);
+    if (isEditMode && existingEditTx) {
+      updateTransaction(existingEditTx.id, txPayload, editNote || 'Edit SPJ (Orang / Volume / Nilai)');
+      addNotification({
+        title: `SPJ ${txPayload.no_pengajuan} Diperbarui`,
+        message: `Data personil/volume SPJ "${txPayload.uraian_kegiatan}" telah diedit dan disinkronkan ke Kalender & SPK/BAST.`,
+        type: 'info',
+        category: 'sistem',
+        targetRole: ['ppk', 'superadmin'],
+        transactionId: existingEditTx.id,
+        link: `/pengajuan-spj/${existingEditTx.id}`
+      });
+      navigate(`/pengajuan-spj/${existingEditTx.id}`);
+      return;
+    }
+
+    const createdTx = addTransaction({ ...txPayload, id: `spj-${Date.now()}` });
 
     if (!isDirectDraft) {
       addNotification({
         title: 'Pengajuan SPJ Baru di Meja PPK',
-        message: `Pengajuan SPJ baru No. ${newTx.no_pengajuan} ("${newTx.uraian_kegiatan}") dengan ${uploadedCount} lampiran siap dicek PPK.`,
+        message: `Pengajuan SPJ No. ${txPayload.no_pengajuan} ("${txPayload.uraian_kegiatan}") • Peran ${peranLabel} • ${formData.petugas_lapangan.length} petugas siap dicek PPK.`,
         type: 'info',
         category: 'disposisi',
         targetRole: ['ppk', 'superadmin'],
-        no_spm: newTx.no_pengajuan,
-        transactionId: newTx.id,
-        link: `/pengajuan-spj/${newTx.id}`
+        no_spm: txPayload.no_pengajuan,
+        transactionId: createdTx.id,
+        link: `/pengajuan-spj/${createdTx.id}`
+      });
+    } else {
+      addNotification({
+        title: 'Draft SPJ Pra-Kegiatan Tersimpan',
+        message: `Draft "${txPayload.uraian_kegiatan}" (${formData.petugas_lapangan.length} petugas) otomatis tercatat di Kalender & Daftar Uraian Tugas SPK/BAST.`,
+        type: 'success',
+        category: 'sistem',
+        targetRole: ['ppk', 'pj_kegiatan', 'pegawai', 'superadmin'],
+        transactionId: createdTx.id,
+        link: `/jadwal-kegiatan`
       });
     }
 
-    navigate(isDirectDraft ? '/pengajuan-spj' : '/pengajuan-spj?tab=Di%20PPK');
+    navigate(isDirectDraft ? '/pengajuan-spj?tab=Draft' : '/pengajuan-spj?tab=Di%20PPK');
+  };
+
+  const handleSubmit = (targetStatus = 'Di PPK') => {
+    if (!validateStep1()) {
+      setStep(1);
+      return;
+    }
+
+    if (targetStatus !== 'Draft' && isOverBudget) {
+      setConfirmOverBudgetModal(targetStatus);
+      return;
+    }
+
+    executeSaveOrSubmit(targetStatus);
   };
 
   const handleResetFilters = () => {
@@ -493,39 +741,49 @@ export default function FormSPJPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 font-sans">
+    <div className="max-w-6xl mx-auto space-y-6 font-sans">
       {/* Top Breadcrumb */}
       <div className="flex items-center justify-between">
         <Link
-          to="/pengajuan-spj"
+          to={isEditMode ? `/pengajuan-spj/${existingEditTx.id}` : '/pengajuan-spj'}
           className="inline-flex items-center gap-1.5 text-xs text-purple-700 hover:text-purple-900 font-bold"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Kembali ke Daftar Monitoring SPJ</span>
+          <span>{isEditMode ? 'Kembali ke Detail SPJ' : 'Kembali ke Daftar Monitoring SPJ'}</span>
         </Link>
-        <span className="text-xs text-slate-400">Alur Terpadu Berbasis RPD & Personel Kegiatan</span>
+        <span className="text-xs text-slate-500">
+          {isEditMode ? `Mode Edit SPJ: ${existingEditTx.no_pengajuan}` : 'Draft SPJ → Kalender & SPK/BAST Bulan Berjalan'}
+        </span>
       </div>
 
       {/* Header & Stepper */}
       <div className="p-6 rounded-3xl bg-gradient-to-r from-[#250b52] to-[#4c1d95] text-white shadow-xl">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-400 text-purple-950 flex items-center justify-center font-bold">
-            <FilePlus2 className="w-6 h-6" />
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-400 text-purple-950 flex items-center justify-center font-bold">
+              <FilePlus2 className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-xl font-extrabold">
+                {isEditMode ? `Edit SPJ: ${existingEditTx.no_pengajuan}` : 'Buat Pengajuan / Draft SPJ Baru'}
+              </h1>
+              <p className="text-xs text-purple-200 mt-0.5">
+                Step 1 memilih RPD, Penanggung Jawab, peran terpisah (PML / PPL), daftar petugas (Mitra & Organik) serta Volume × Harga Satuan. Nomor SPM SAKTI diinput eksklusif oleh PPSPM.
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-extrabold">Buat Pengajuan SPJ Baru</h1>
-            <p className="text-xs text-purple-200 mt-0.5">
-              Pilih item RPD secara hierarkis (Kegiatan → KRO → RO → Detail), tentukan personel pelaksana, hitung pajak, lalu unggah berkas syarat.
-            </p>
-          </div>
+          {isEditMode && (
+            <span className="px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-extrabold shrink-0">
+              Mode Edit Aktif
+            </span>
+          )}
         </div>
 
-        <div className="mt-6 pt-5 border-t border-purple-800/40 grid grid-cols-4 gap-2 text-center text-xs font-semibold">
+        <div className="mt-6 pt-5 border-t border-purple-800/40 grid grid-cols-3 gap-3 text-center text-xs font-semibold">
           {[
-            { s: 1, label: 'Pilih RPD Hierarkis' },
-            { s: 2, label: 'Personel Kegiatan' },
-            { s: 3, label: 'Nominal & Pajak' },
-            { s: 4, label: 'Checklist Berkas' }
+            { s: 1, label: 'RPD, PJ, PML/PPL, Petugas & Volume' },
+            { s: 2, label: 'Nominal & Simulasi Pajak' },
+            { s: 3, label: 'Berkas & Simpan Draft / Ajukan' }
           ].map((item) => (
             <div
               key={item.s}
@@ -544,18 +802,39 @@ export default function FormSPJPage() {
         </div>
       </div>
 
+      {/* Banner Validasi In-App */}
+      {formBanner && (
+        <div
+          className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-xs ${
+            formBanner.type === 'error'
+              ? 'bg-rose-50 border-rose-200 text-rose-900'
+              : formBanner.type === 'warning'
+              ? 'bg-amber-50 border-amber-200 text-amber-950'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+          }`}
+        >
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{formBanner.text}</span>
+          </div>
+          <button type="button" onClick={() => setFormBanner(null)} className="p-1 rounded hover:bg-black/5">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* ===================================================================== */}
-      {/* STEP 1: PILIH DAFTAR RPD DENGAN FILTER HIERARKIS 4 TINGKAT */}
+      {/* STEP 1: RPD HIERARKIS + PJ + PEMISAHAN PML/PPL + PETUGAS + VOLUME */}
       {/* ===================================================================== */}
       {step === 1 && (
-        <div className="p-6 rounded-3xl bg-white border border-purple-100 shadow-sm space-y-5 animate-in fade-in">
+        <div className="p-6 rounded-3xl bg-white border border-purple-100 shadow-sm space-y-6 animate-in fade-in">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-purple-50 pb-3">
             <div>
               <h2 className="text-base font-extrabold text-slate-900">
-                Langkah 1: Pemilihan Daftar RPD (Penyaringan Hierarkis hingga Detail Terkecil)
+                Langkah 1: RPD, Penanggung Jawab, Pemisahan PML/PPL, Daftar Petugas & Estimasi Volume
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Pilih anggaran dari Daftar Penarikan Dana (RPD) terlebih dahulu untuk mengisi otomatis Kode Akun Belanja & rincian kegiatan. Mekanisme LS/GUP akan ditentukan nanti di Meja Bendahara.
+                Simpan sebagai <strong>Draft SPJ</strong> sejak pra-kegiatan agar daftar petugas & jangka waktu langsung masuk ke <strong>Kalender</strong> serta daftar <strong>Uraian Tugas SPK & BAST</strong> bulan berjalan.
               </p>
             </div>
             <button
@@ -567,12 +846,12 @@ export default function FormSPJPage() {
             </button>
           </div>
 
-          {/* 4-Level Independent Cascading Filter Grid */}
+          {/* BLOK A: 4-Level Independent Cascading Filter RPD */}
           <div className="p-4 rounded-2xl bg-gradient-to-br from-purple-50/80 to-indigo-50/50 border border-purple-200 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-extrabold text-purple-950 flex items-center gap-1.5">
                 <Filter className="w-4 h-4 text-purple-700" />
-                <span>Filter Mandiri Struktur Anggaran RKK / RPD</span>
+                <span>1A. Pilih Item Anggaran RPD (Filter Mandiri 4 Tingkat hingga Detail Terkecil)</span>
               </span>
               <span className="text-[11px] font-bold text-purple-700">
                 Ditemukan {filteredPokAccounts.length} akun anggaran
@@ -580,11 +859,8 @@ export default function FormSPJPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-              {/* 1. Kode Kegiatan */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  1. Kode Kegiatan
-                </label>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">1. Kode Kegiatan</label>
                 <select
                   value={filterKegiatan}
                   onChange={(e) => {
@@ -599,18 +875,13 @@ export default function FormSPJPage() {
                 >
                   <option value="">Semua Kegiatan ({kegiatanOptions.length})</option>
                   {kegiatanOptions.map(k => (
-                    <option key={k.kode} value={k.kode}>
-                      {k.kode} — {k.nama}
-                    </option>
+                    <option key={k.kode} value={k.kode}>{k.kode} — {k.nama}</option>
                   ))}
                 </select>
               </div>
 
-              {/* 2. KRO */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  2. Klasifikasi Rincian Output (KRO)
-                </label>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">2. Klasifikasi Rincian Output (KRO)</label>
                 <select
                   value={filterKro}
                   onChange={(e) => {
@@ -629,11 +900,8 @@ export default function FormSPJPage() {
                 </select>
               </div>
 
-              {/* 3. RO */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  3. Rincian Output (RO)
-                </label>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">3. Rincian Output (RO)</label>
                 <select
                   value={filterRo}
                   onChange={(e) => {
@@ -646,20 +914,15 @@ export default function FormSPJPage() {
                 >
                   <option value="">Semua RO ({roOptions.length})</option>
                   {roOptions.map(ro => (
-                    <option key={ro.kode} value={ro.kode}>
-                      {ro.kode} — {ro.nama}
-                    </option>
+                    <option key={ro.kode} value={ro.kode}>{ro.kode} — {ro.nama}</option>
                   ))}
                 </select>
               </div>
             </div>
 
-            {/* Tingkat 4: Komponen, Subkomponen, Kode Akun & Pencarian Detail */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs pt-1 border-t border-purple-200/60">
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  4a. Komponen
-                </label>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">4a. Komponen</label>
                 <select
                   value={filterKomponen}
                   onChange={(e) => {
@@ -671,17 +934,13 @@ export default function FormSPJPage() {
                 >
                   <option value="">Semua Komponen</option>
                   {komponenOptions.map(c => (
-                    <option key={c.kode} value={c.kode}>
-                      {c.kode} — {c.nama}
-                    </option>
+                    <option key={c.kode} value={c.kode}>{c.kode} — {c.nama}</option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  4b. Subkomponen
-                </label>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">4b. Subkomponen</label>
                 <select
                   value={filterSubKomponen}
                   onChange={(e) => {
@@ -698,9 +957,7 @@ export default function FormSPJPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  4c. Kode Akun Belanja
-                </label>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">4c. Kode Akun Belanja</label>
                 <select
                   value={filterAkunBelanja}
                   onChange={(e) => setFilterAkunBelanja(e.target.value)}
@@ -708,17 +965,13 @@ export default function FormSPJPage() {
                 >
                   <option value="">Semua Kode Akun</option>
                   {akunBelanjaOptions.map(ak => (
-                    <option key={ak.kode} value={ak.kode}>
-                      {ak.kode} — {ak.nama}
-                    </option>
+                    <option key={ak.kode} value={ak.kode}>{ak.kode} — {ak.nama}</option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  4d. Cari Item Detail Terkecil
-                </label>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">4d. Cari Item Detail Terkecil</label>
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-purple-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
@@ -732,8 +985,7 @@ export default function FormSPJPage() {
               </div>
             </div>
 
-            {/* Daftar Hasil Akun & Item Detail Terkecil */}
-            <div className="max-h-72 overflow-y-auto space-y-2.5 pr-1 pt-1">
+            <div className="max-h-60 overflow-y-auto space-y-2.5 pr-1 pt-1">
               {filteredPokAccounts.slice(0, 40).map(acc => {
                 const isAccountSelected = formData.pok_account_id === acc.id;
                 const activeMonths = (acc.rpdBulanan || [])
@@ -743,7 +995,7 @@ export default function FormSPJPage() {
                 return (
                   <div
                     key={acc.id}
-                    className={`p-3.5 rounded-2xl border bg-white transition ${
+                    className={`p-3 rounded-2xl border bg-white transition ${
                       isAccountSelected ? 'border-purple-600 ring-2 ring-purple-200 shadow-xs' : 'border-purple-100 hover:border-purple-300'
                     }`}
                   >
@@ -783,7 +1035,6 @@ export default function FormSPJPage() {
                       </div>
                     </div>
 
-                    {/* Item Rincian Anggaran Terkecil */}
                     <div className="mt-2 space-y-1.5">
                       {(acc.items && acc.items.length > 0 ? acc.items : [{ deskripsi: acc.namaAkun, volume: 1, satuan: 'Paket', jumlah: acc.pagu }]).map((it, idx) => {
                         const isItemSelected = isAccountSelected && formData.pok_item_deskripsi === it.deskripsi;
@@ -800,7 +1051,7 @@ export default function FormSPJPage() {
                             <div className="min-w-0">
                               <span className="block truncate">• {it.deskripsi}</span>
                               <span className="text-[10px] text-slate-500 font-mono">
-                                Vol: {it.volume} {it.satuan} • Pagu Detail: Rp {Number(it.jumlah || 0).toLocaleString('id-ID')}
+                                Vol POK: {it.volume} {it.satuan} • Pagu Detail: Rp {Number(it.jumlah || 0).toLocaleString('id-ID')}
                               </span>
                             </div>
                             <span className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold shrink-0 ${
@@ -816,11 +1067,6 @@ export default function FormSPJPage() {
                 );
               })}
 
-              {filteredPokAccounts.length > 40 && (
-                <p className="text-center text-[11px] text-purple-700 font-semibold py-2">
-                  Menampilkan 40 akun teratas. Gunakan filter Kegiatan / KRO / RO / Akun di atas untuk mempersempit hasil.
-                </p>
-              )}
               {filteredPokAccounts.length === 0 && (
                 <p className="text-center text-xs text-slate-400 py-6">
                   Tidak ada akun RPD yang cocok dengan kombinasi filter Anda.
@@ -829,14 +1075,14 @@ export default function FormSPJPage() {
             </div>
           </div>
 
-          {/* Ringkasan Item RPD Terpilih + Form Detail Pengajuan */}
+          {/* Ringkasan RPD Terpilih & Informasi Kegiatan */}
           {selectedPok && (
             <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
               <div className="sm:col-span-2">
-                <span className="text-[10px] font-bold text-emerald-800 uppercase block">Item RPD Terpilih (Otomatis Mengisi MAK)</span>
+                <span className="text-[10px] font-bold text-emerald-800 uppercase block">Item RPD Terpilih (Beban Anggaran Otomatis)</span>
                 <p className="font-extrabold text-slate-900 mt-0.5">{formData.pok_item_deskripsi}</p>
                 <p className="text-[10px] font-mono text-purple-900 mt-0.5">
-                  {selectedPok.outputKode} • Komp {selectedPok.komponenKode}.{selectedPok.subKomponenKode || 'A'} • Akun {selectedPok.kodeAkun}
+                  Beban Anggaran: {formData.beban_anggaran || formatBebanAnggaranFromPok(selectedPok)}
                 </p>
               </div>
               <div>
@@ -850,41 +1096,514 @@ export default function FormSPJPage() {
             </div>
           )}
 
-          {/* Informasi Dasar Kegiatan (Tanpa pilih LS/GUP) */}
-          <div className="space-y-4 pt-2">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Uraian / Nama Kegiatan SPJ <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="text"
-                name="uraian_kegiatan"
-                value={formData.uraian_kegiatan}
-                onChange={handleInputChange}
-                placeholder="Pilih item RPD di atas atau lengkapi uraian kegiatan SPJ"
-                required
-                className="w-full px-4 py-2.5 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-medium text-slate-800"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
+          {/* Rincian Kegiatan, Jangka Waktu & Periode SPK/BAST */}
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="md:col-span-2">
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Kode Akun Belanja (Otomatis dari RPD)
+                  Uraian / Nama Kegiatan SPJ <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
-                  readOnly
-                  value={`${formData.kode_akun} — ${currentAccount.nama}`}
-                  className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-mono font-bold text-purple-950"
+                  name="uraian_kegiatan"
+                  value={formData.uraian_kegiatan}
+                  onChange={handleInputChange}
+                  placeholder="Pilih item RPD di atas atau lengkapi uraian kegiatan SPJ"
+                  className="w-full px-4 py-2.5 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-medium text-slate-800"
                 />
               </div>
-
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Sub-Jenis Syarat Dokumen
+                  Kode Beban Anggaran (untuk Lampiran SPK)
                 </label>
-                {currentAccount.subJenis && currentAccount.subJenis.length > 0 ? (
+                <input
+                  type="text"
+                  name="beban_anggaran"
+                  value={formData.beban_anggaran}
+                  onChange={handleInputChange}
+                  placeholder="054.01.GG.2903.BMA.009.005.A.521213"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-purple-200 rounded-xl text-xs font-mono font-bold text-purple-950"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Tanggal Mulai Tugas</label>
+                <input
+                  type="date"
+                  name="tanggal_mulai_kegiatan"
+                  value={formData.tanggal_mulai_kegiatan}
+                  onChange={handleInputChange}
+                  className="w-full px-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Tanggal Selesai Tugas</label>
+                <input
+                  type="date"
+                  name="tanggal_selesai_kegiatan"
+                  value={formData.tanggal_selesai_kegiatan}
+                  onChange={handleInputChange}
+                  className="w-full px-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-purple-900 mb-1.5 flex items-center gap-1">
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Bulan Kontrak SPK & BAST</span>
+                </label>
+                <input
+                  type="month"
+                  name="periode_bulan"
+                  value={formData.periode_bulan}
+                  onChange={handleInputChange}
+                  className="w-full px-3 py-2 bg-purple-50 border border-purple-300 rounded-xl text-xs font-mono font-bold text-purple-950"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Tim Kerja & Sub-Jenis</label>
+                <select
+                  name="tim_kerja"
+                  value={formData.tim_kerja}
+                  onChange={handleInputChange}
+                  className="w-full px-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-medium"
+                >
+                  {TIM_KERJA_LIST.map(t => (
+                    <option key={t.id} value={t.id}>{t.nama}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* BLOK B: PENANGGUNG JAWAB & PEMISAHAN PML / PPL */}
+          <div className="p-5 rounded-2xl bg-gradient-to-br from-indigo-50/60 to-purple-50/60 border border-indigo-200 space-y-4">
+            <h3 className="text-xs font-extrabold text-indigo-950 flex items-center gap-2 uppercase tracking-wider">
+              <Users2 className="w-4 h-4 text-purple-700" />
+              <span>1B. Penanggung Jawab (PJ) & Pemisahan Peran Petugas (PML / PPL)</span>
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Pilih PJ */}
+              <div className="p-3.5 rounded-2xl bg-white border border-purple-200">
+                <label className="block text-xs font-extrabold text-purple-950 mb-1.5">
+                  1. Penanggung Jawab (PJ) Kegiatan *
+                </label>
+                <select
+                  name="pj_kegiatan_nip"
+                  value={formData.pj_kegiatan_nip}
+                  onChange={handleInputChange}
+                  className="w-full px-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-semibold text-slate-800"
+                >
+                  {pegawaiList.map(p => (
+                    <option key={p.nip_baru} value={p.nip_baru}>
+                      {p.nama} ({p.tim_kerja && p.tim_kerja !== '-' ? `Tim ${p.tim_kerja}` : p.jabatan})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Pemisahan PML atau PPL */}
+              <div className="md:col-span-2">
+                <label className="block text-xs font-extrabold text-indigo-950 mb-1.5">
+                  2. Pilih Jenis Petugas SPJ Ini (PML & PPL Dipisah Per Berkas SPJ) *
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                  {[
+                    {
+                      id: 'PPL',
+                      title: 'PPL (Pencacah / Pendata)',
+                      desc: 'SPJ khusus petugas pendataan lapangan (bisa >1 orang).'
+                    },
+                    {
+                      id: 'PML',
+                      title: 'PML (Pemeriksa / Pengawas)',
+                      desc: 'SPJ khusus petugas pemeriksaan/pengawasan (bisa >1 PML).'
+                    },
+                    {
+                      id: 'NON_PETUGAS',
+                      title: 'Non-Petugas / Operasional',
+                      desc: 'Belanja bahan/ATK/jasa kantor tanpa daftar petugas lapangan.'
+                    }
+                  ].map(opt => {
+                    const active = formData.jenis_peran_petugas === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleSelectRoleMode(opt.id)}
+                        className={`p-3 rounded-xl border text-left transition ${
+                          active
+                            ? 'bg-purple-800 border-purple-900 text-white shadow-md'
+                            : 'bg-white border-purple-200 text-slate-700 hover:bg-purple-50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between font-extrabold">
+                          <span>{opt.title}</span>
+                          {active && <CheckCircle2 className="w-4 h-4 text-amber-300 shrink-0" />}
+                        </div>
+                        <p className={`text-[10px] mt-1 leading-snug ${active ? 'text-purple-100' : 'text-slate-500'}`}>
+                          {opt.desc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* BLOK C: DAFTAR PETUGAS (MITRA + PEGAWAI ORGANIK) & KALKULASI VOLUME × HARGA SATUAN */}
+            {formData.jenis_peran_petugas !== 'NON_PETUGAS' ? (
+              <div className="p-4 rounded-2xl bg-white border border-purple-200 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                      <Briefcase className="w-4 h-4 text-purple-700" />
+                      <span>
+                        1C. Daftar Petugas {formData.jenis_peran_petugas} (Mitra Statistik & Pegawai Organik) + Estimasi Volume
+                      </span>
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      Seluruh Mitra yang ditambahkan otomatis masuk ke <strong>Kalender</strong> & baris <strong>Daftar Uraian Tugas SPK/BAST</strong> bulan {formData.periode_bulan}. Pegawai Organik ikut tercatat di Kalender & Rincian SPJ.
+                    </p>
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-900 text-[11px] font-extrabold shrink-0">
+                    {formData.petugas_lapangan.length} Petugas {formData.jenis_peran_petugas}
+                  </span>
+                </div>
+
+                {/* Default Volume x Satuan x Harga untuk pengisian cepat */}
+                <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 grid grid-cols-2 sm:grid-cols-5 gap-2.5 items-end text-xs">
+                  <div>
+                    <label className="block text-[10px] font-bold text-amber-950 mb-1">Volume Default</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={bulkVolume}
+                      onChange={(e) => setBulkVolume(Number(e.target.value))}
+                      className="w-full px-2.5 py-1.5 bg-white border border-amber-300 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-amber-950 mb-1">Satuan</label>
+                    <select
+                      value={bulkSatuan}
+                      onChange={(e) => setBulkSatuan(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-amber-300 rounded-lg font-semibold"
+                    >
+                      {SATUAN_PEKERJAAN_OPTIONS.map(sat => (
+                        <option key={sat} value={sat}>{sat}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-amber-950 mb-1">Harga Satuan (Rp)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1000"
+                      value={bulkHargaSatuan}
+                      onChange={(e) => setBulkHargaSatuan(Number(e.target.value))}
+                      className="w-full px-2.5 py-1.5 bg-white border border-amber-300 rounded-lg font-mono font-bold"
+                    />
+                  </div>
+                  <div className="col-span-2 flex items-center justify-between gap-2">
+                    <div className="text-[10px] text-amber-900 font-semibold">
+                      Est/Orang: <strong className="font-mono">Rp {(Number(bulkVolume || 0) * Number(bulkHargaSatuan || 0)).toLocaleString('id-ID')}</strong>
+                    </div>
+                    {formData.petugas_lapangan.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleApplyBulkToAllPetugas}
+                        className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold shrink-0"
+                      >
+                        Terapkan ke Semua
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Dropdown Tambah Mitra atau Pegawai Organik */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={selectedMitraAddId}
+                      onChange={(e) => setSelectedMitraAddId(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl font-medium"
+                    >
+                      <option value="">-- Pilih Mitra Statistik BPS Sambas --</option>
+                      {mitraMasterList.map(m => (
+                        <option key={m.id} value={m.id}>
+                          {m.nama} • Kec. {m.kecamatan} (Default: {m.posisi_default})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleAddMitraPetugas}
+                      className="px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold flex items-center gap-1 shrink-0"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>+ Mitra</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={selectedPegawaiAddNip}
+                      onChange={(e) => setSelectedPegawaiAddNip(e.target.value)}
+                      className="flex-1 px-3 py-2 bg-indigo-50/40 border border-indigo-200 rounded-xl font-medium"
+                    >
+                      <option value="">-- Atau Pilih Pegawai Organik BPS --</option>
+                      {pegawaiList.map(p => (
+                        <option key={p.nip_baru} value={p.nip_baru}>
+                          {p.nama} ({p.jabatan})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleAddPegawaiPetugas}
+                      className="px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold flex items-center gap-1 shrink-0"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>+ Organik</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Tabel Petugas & Kalkulasi Volume x Harga */}
+                {formData.petugas_lapangan.length > 0 ? (
+                  <div className="rounded-2xl border border-purple-100 overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-purple-50 text-purple-950 font-bold text-[10px] uppercase">
+                        <tr>
+                          <th className="py-2.5 px-3">Petugas & Status</th>
+                          <th className="py-2.5 px-3">Uraian Tugas (Masuk SPK/BAST)</th>
+                          <th className="py-2.5 px-2 w-20 text-center">Volume</th>
+                          <th className="py-2.5 px-2 w-28">Satuan</th>
+                          <th className="py-2.5 px-2 w-32 text-right">Harga Satuan (Rp)</th>
+                          <th className="py-2.5 px-3 text-right">Subtotal (Rp)</th>
+                          <th className="py-2.5 px-2 text-center">Hapus</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-purple-50">
+                        {formData.petugas_lapangan.map(p => {
+                          const subtotal = Number(p.volume || 0) * Number(p.harga_satuan || 0);
+                          return (
+                            <tr key={p.uid} className="hover:bg-purple-50/20">
+                              <td className="py-2 px-3">
+                                <div className="font-extrabold text-slate-900">{p.nama}</div>
+                                <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                    p.isMitra ? 'bg-purple-100 text-purple-900' : 'bg-indigo-100 text-indigo-900'
+                                  }`}>
+                                    {p.isMitra ? 'Mitra Statistik' : 'Pegawai Organik'}
+                                  </span>
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-bold">
+                                    {p.peran_kegiatan || formData.jenis_peran_petugas}
+                                  </span>
+                                  <span className="text-[10px] text-slate-500">Kec. {p.kecamatan}</span>
+                                </div>
+                              </td>
+                              <td className="py-2 px-3">
+                                <input
+                                  type="text"
+                                  value={p.uraian_tugas || ''}
+                                  onChange={(e) => handleUpdatePetugasField(p.uid, 'uraian_tugas', e.target.value)}
+                                  className="w-full min-w-[190px] px-2 py-1 border border-slate-200 rounded-lg text-[11px]"
+                                  placeholder="Uraian tugas di Lampiran SPK"
+                                />
+                              </td>
+                              <td className="py-2 px-2">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={p.volume ?? 1}
+                                  onChange={(e) => handleUpdatePetugasField(p.uid, 'volume', Number(e.target.value))}
+                                  className="w-18 px-2 py-1 border border-purple-200 rounded-lg text-center font-mono font-bold"
+                                />
+                              </td>
+                              <td className="py-2 px-2">
+                                <input
+                                  list={`satuan-list-${p.uid}`}
+                                  value={p.satuan || 'Dokumen'}
+                                  onChange={(e) => handleUpdatePetugasField(p.uid, 'satuan', e.target.value)}
+                                  className="w-24 px-2 py-1 border border-purple-200 rounded-lg text-[11px] font-semibold"
+                                />
+                                <datalist id={`satuan-list-${p.uid}`}>
+                                  {SATUAN_PEKERJAAN_OPTIONS.map(s => <option key={s} value={s} />)}
+                                </datalist>
+                              </td>
+                              <td className="py-2 px-2 text-right">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1000"
+                                  value={p.harga_satuan ?? 0}
+                                  onChange={(e) => handleUpdatePetugasField(p.uid, 'harga_satuan', Number(e.target.value))}
+                                  className="w-28 px-2 py-1 border border-purple-200 rounded-lg text-right font-mono font-bold"
+                                />
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono font-extrabold text-purple-950 whitespace-nowrap">
+                                Rp {subtotal.toLocaleString('id-ID')}
+                              </td>
+                              <td className="py-2 px-2 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemovePetugas(p.uid)}
+                                  className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot className="bg-purple-900 text-white text-xs font-extrabold">
+                        <tr>
+                          <td colSpan={5} className="py-2.5 px-3 text-right">
+                            Total Estimasi Nominal Bruto ({formData.petugas_lapangan.length} Petugas {formData.jenis_peran_petugas}):
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-amber-300 text-sm whitespace-nowrap">
+                            Rp {totalEstimasiPetugas.toLocaleString('id-ID')}
+                          </td>
+                          <td></td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">
+                    Belum ada petugas <strong>{formData.jenis_peran_petugas}</strong> dipilih. Silakan tambahkan minimal 1 Mitra Statistik atau Pegawai Organik BPS di atas.
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Mode Non-Petugas: Input Volume x Satuan x Harga Satuan umum */
+              <div className="p-4 rounded-2xl bg-white border border-purple-200 space-y-3">
+                <h4 className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <Calculator className="w-4 h-4 text-purple-700" />
+                  <span>1C. Estimasi Biaya Non-Petugas (Volume × Satuan × Harga Satuan)</span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Volume</label>
+                    <input
+                      type="number"
+                      min="1"
+                      name="non_petugas_volume"
+                      value={formData.non_petugas_volume}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-purple-200 rounded-xl font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Satuan</label>
+                    <input
+                      type="text"
+                      name="non_petugas_satuan"
+                      value={formData.non_petugas_satuan}
+                      onChange={handleInputChange}
+                      placeholder="Paket / Rim / OK"
+                      className="w-full px-3 py-2 border border-purple-200 rounded-xl font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Harga Satuan (Rp)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      name="non_petugas_harga_satuan"
+                      value={formData.non_petugas_harga_satuan}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-purple-200 rounded-xl font-mono font-bold"
+                    />
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-purple-900 text-white flex flex-col justify-center">
+                    <span className="text-[10px] text-purple-200">Total Estimasi Bruto</span>
+                    <span className="font-mono font-extrabold text-sm text-amber-300">
+                      Rp {totalEstimasiPetugas.toLocaleString('id-ID')}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-purple-50">
+            <div className="text-xs text-slate-600">
+              Estimasi Nominal Bruto Terhitung:{' '}
+              <strong className="font-mono text-purple-950 text-sm">
+                Rp {effectiveBruto.toLocaleString('id-ID')}
+              </strong>
+            </div>
+
+            <div className="flex items-center gap-2.5 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => handleSubmit('Draft')}
+                className="px-4 py-2.5 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-950 font-bold text-xs flex items-center gap-1.5"
+              >
+                <Save className="w-4 h-4" />
+                <span>Simpan Cepat sebagai Draft</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (validateStep1()) setStep(2);
+                }}
+                className="px-6 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs flex items-center gap-2 shadow-md transition"
+              >
+                <span>Lanjut: Pajak & Rincian Biaya</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* STEP 2: PAJAK & NOMINAL (TERIKAT OTOMATIS KE VOLUME STEP 1) */}
+      {/* ===================================================================== */}
+      {step === 2 && (
+        <div className="p-6 rounded-3xl bg-white border border-purple-100 shadow-sm space-y-6 animate-in fade-in">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900">
+              Langkah 2: Nilai Pengeluaran Otomatis & Simulasi Pajak (Tax Engine)
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Akun Terpilih: <strong className="text-purple-900 font-mono">{currentAccount.kode}</strong> — {currentAccount.nama} • Peran: <strong>{formData.jenis_peran_petugas}</strong>
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Jumlah Pengeluaran Bruto (Otomatis dari Volume × Harga Satuan)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-purple-400">Rp</span>
+                  <input
+                    type="text"
+                    readOnly
+                    value={effectiveBruto.toLocaleString('id-ID')}
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-extrabold text-purple-950 font-mono"
+                  />
+                </div>
+                <p className="text-[10px] text-slate-500 mt-1">
+                  Ubah Volume atau Harga Satuan di Step 1 apabila nilai bruto perlu disesuaikan.
+                </p>
+              </div>
+
+              {currentAccount.subJenis && currentAccount.subJenis.length > 0 && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Sub-Jenis Syarat Dokumen Akun {currentAccount.kode}
+                  </label>
                   <select
                     name="sub_jenis"
                     value={formData.sub_jenis}
@@ -895,351 +1614,15 @@ export default function FormSPJPage() {
                       <option key={sj} value={sj}>{sj}</option>
                     ))}
                   </select>
-                ) : (
-                  <input
-                    type="text"
-                    readOnly
-                    value="Standar Akun Belanja"
-                    className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-600"
-                  />
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Tim Kerja / Fungsi BPS
-                </label>
-                <select
-                  name="tim_kerja"
-                  value={formData.tim_kerja}
-                  onChange={handleInputChange}
-                  className="w-full px-3.5 py-2.5 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-medium text-slate-800"
-                >
-                  {TIM_KERJA_LIST.map(t => (
-                    <option key={t.id} value={t.id}>{t.nama}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Tanggal Mulai Kegiatan</label>
-                <input
-                  type="date"
-                  name="tanggal_mulai_kegiatan"
-                  value={formData.tanggal_mulai_kegiatan}
-                  onChange={handleInputChange}
-                  className="w-full px-3.5 py-2.5 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Tanggal Selesai Kegiatan</label>
-                <input
-                  type="date"
-                  name="tanggal_selesai_kegiatan"
-                  value={formData.tanggal_selesai_kegiatan}
-                  onChange={handleInputChange}
-                  className="w-full px-3.5 py-2.5 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Catatan Tambahan</label>
-                <input
-                  type="text"
-                  name="catatan"
-                  value={formData.catatan}
-                  onChange={handleInputChange}
-                  placeholder="Keterangan tambahan (opsional)"
-                  className="w-full px-3.5 py-2.5 bg-purple-50/40 border border-purple-200 rounded-xl text-xs"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-4 border-t border-purple-50">
-            <button
-              type="button"
-              onClick={() => {
-                if (!formData.pok_account_id) {
-                  alert('Silakan klik "Pilih Item RPD" pada salah satu daftar RPD di atas terlebih dahulu.');
-                  return;
-                }
-                setStep(2);
-              }}
-              className="px-6 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs flex items-center gap-2 shadow-md transition"
-            >
-              <span>Lanjut: Susunan Personel Kegiatan</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* STEP 2: INTEGRASI DATA PERSONEL KEGIATAN (PJ, PENGAWAS, MITRA/PETUGAS) */}
-      {/* ===================================================================== */}
-      {step === 2 && (
-        <div className="p-6 rounded-3xl bg-white border border-purple-100 shadow-sm space-y-5 animate-in fade-in">
-          <div>
-            <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-              <Users2 className="w-5 h-5 text-purple-700" />
-              <span>Langkah 2: Integrasi Personel Pelaksana Kegiatan (1 Berkas SPJ)</span>
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Hubungkan berkas SPJ ini dengan Penanggung Jawab (PJ), Pengawas, serta daftar Petugas Lapangan (Mitra Statistik / Pegawai BPS) yang otomatis tersinkron ke modul Manajemen Mitra & SPK/BAST.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Penanggung Jawab */}
-            <div className="p-4 rounded-2xl bg-purple-50/50 border border-purple-200">
-              <label className="block text-xs font-extrabold text-purple-950 mb-1.5">
-                1. Penanggung Jawab (PJ) Kegiatan *
-              </label>
-              <select
-                name="pj_kegiatan_nip"
-                value={formData.pj_kegiatan_nip}
-                onChange={handleInputChange}
-                className="w-full px-3.5 py-2.5 bg-white border border-purple-200 rounded-xl text-xs font-semibold text-slate-800"
-              >
-                {pegawaiList.map(p => (
-                  <option key={p.nip_baru} value={p.nip_baru}>
-                    {p.nama} — {p.jabatan_keuangan && p.jabatan_keuangan !== '-' ? p.jabatan_keuangan : p.jabatan}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Pengawas */}
-            <div className="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-200">
-              <label className="block text-xs font-extrabold text-indigo-950 mb-1.5">
-                2. Pengawas / PML / Koordinator Lapangan
-              </label>
-              <select
-                value={formData.pengawas_id}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  const peg = pegawaiList.find(p => p.nip_baru === val);
-                  const mtr = mitraMasterList.find(m => m.id === val);
-                  setFormData(prev => ({
-                    ...prev,
-                    pengawas_id: val,
-                    pengawas_nama: peg?.nama || (mtr ? `${mtr.nama} (PML Mitra)` : '')
-                  }));
-                }}
-                className="w-full px-3.5 py-2.5 bg-white border border-indigo-200 rounded-xl text-xs font-semibold text-slate-800"
-              >
-                <optgroup label="Pegawai BPS Kab. Sambas">
-                  {pegawaiList.map(p => (
-                    <option key={p.nip_baru} value={p.nip_baru}>
-                      {p.nama} (Tim {p.tim_kerja || '-'})
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Mitra Pengawas (PML)">
-                  {mitraMasterList.map(m => (
-                    <option key={m.id} value={m.id}>
-                      {m.nama} — Kec. {m.kecamatan} ({m.posisi_default})
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            </div>
-          </div>
-
-          {/* 3. Tambah Petugas Lapangan (Mitra & Pegawai) */}
-          <div className="p-4 rounded-2xl bg-slate-50/70 border border-slate-200 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold text-slate-900">
-                3. Daftar Petugas Lapangan (PPL / Mitra / Pelaksana SPD)
-              </span>
-              <span className="text-[11px] font-bold text-purple-800">
-                {formData.petugas_lapangan.length} Orang Terhubung
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              {/* Tambah dari Database Mitra */}
-              <div className="flex items-center gap-2">
-                <select
-                  value={selectedMitraAddId}
-                  onChange={(e) => setSelectedMitraAddId(e.target.value)}
-                  className="flex-1 px-3 py-2 bg-white border border-purple-200 rounded-xl font-medium"
-                >
-                  <option value="">-- Pilih dari Database Mitra Statistik --</option>
-                  {mitraMasterList.map(m => (
-                    <option key={m.id} value={m.id}>
-                      {m.nama} • Kec. {m.kecamatan} ({m.posisi_default})
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={handleAddMitraPetugas}
-                  className="px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold flex items-center gap-1 shrink-0"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  <span>+ Mitra</span>
-                </button>
-              </div>
-
-              {/* Tambah dari Pegawai BPS */}
-              <div className="flex items-center gap-2">
-                <select
-                  value={selectedPegawaiAddNip}
-                  onChange={(e) => setSelectedPegawaiAddNip(e.target.value)}
-                  className="flex-1 px-3 py-2 bg-white border border-indigo-200 rounded-xl font-medium"
-                >
-                  <option value="">-- Atau Pilih Pegawai BPS Kab. Sambas --</option>
-                  {pegawaiList.map(p => (
-                    <option key={p.nip_baru} value={p.nip_baru}>
-                      {p.nama} ({p.jabatan})
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={handleAddPegawaiPetugas}
-                  className="px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold flex items-center gap-1 shrink-0"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  <span>+ Pegawai</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Tabel Personel Terpilih */}
-            {formData.petugas_lapangan.length > 0 ? (
-              <div className="bg-white rounded-2xl border border-purple-100 overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-purple-50 text-purple-950 font-bold text-[10px] uppercase">
-                    <tr>
-                      <th className="py-2.5 px-3">Nama Petugas</th>
-                      <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 px-3">Peran & Target Volume</th>
-                      <th className="py-2.5 px-3 text-right">Estimasi Nominal (Rp)</th>
-                      <th className="py-2.5 px-3 text-center">Hapus</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-purple-50">
-                    {formData.petugas_lapangan.map(p => (
-                      <tr key={p.uid}>
-                        <td className="py-2 px-3">
-                          <div className="font-bold text-slate-900">{p.nama}</div>
-                          <div className="text-[10px] text-slate-500">Wilayah: {p.kecamatan}</div>
-                        </td>
-                        <td className="py-2 px-3">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            p.isMitra ? 'bg-purple-100 text-purple-900' : 'bg-indigo-100 text-indigo-900'
-                          }`}>
-                            {p.isMitra ? 'Mitra Statistik' : 'Pegawai BPS'}
-                          </span>
-                        </td>
-                        <td className="py-2 px-3 space-y-1">
-                          <input
-                            value={p.peran_kegiatan}
-                            onChange={(e) => handleUpdatePetugasField(p.uid, 'peran_kegiatan', e.target.value)}
-                            className="w-full px-2 py-1 border border-slate-200 rounded text-[11px]"
-                            placeholder="PPL / PML"
-                          />
-                          <input
-                            value={p.target_volume}
-                            onChange={(e) => handleUpdatePetugasField(p.uid, 'target_volume', e.target.value)}
-                            className="w-full px-2 py-1 border border-slate-200 rounded text-[11px]"
-                            placeholder="Target beban"
-                          />
-                        </td>
-                        <td className="py-2 px-3 text-right">
-                          <input
-                            type="number"
-                            min="0"
-                            value={p.nominal_honor}
-                            onChange={(e) => handleUpdatePetugasField(p.uid, 'nominal_honor', Number(e.target.value))}
-                            className="w-32 px-2 py-1 border border-purple-200 rounded text-right font-mono font-bold"
-                          />
-                        </td>
-                        <td className="py-2 px-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => handleRemovePetugas(p.uid)}
-                            className="p-1 rounded hover:bg-rose-50 text-rose-600"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="text-[11px] text-slate-500 italic">
-                Belum ada petugas lapangan ditambahkan (opsional bila pengajuan bukan honor/kegiatan lapangan).
-              </p>
-            )}
-          </div>
-
-          <div className="flex justify-between pt-4 border-t border-purple-50">
-            <button
-              type="button"
-              onClick={() => setStep(1)}
-              className="px-5 py-2.5 rounded-xl border border-purple-200 hover:bg-purple-50 text-purple-900 font-bold text-xs"
-            >
-              ← Kembali ke Pilih RPD
-            </button>
-            <button
-              type="button"
-              onClick={() => setStep(3)}
-              className="px-6 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs flex items-center gap-2 shadow-md transition"
-            >
-              <span>Lanjut: Pajak & Rincian Biaya</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* STEP 3: PAJAK & NOMINAL */}
-      {/* ===================================================================== */}
-      {step === 3 && (
-        <div className="p-6 rounded-3xl bg-white border border-purple-100 shadow-sm space-y-6 animate-in fade-in">
-          <div>
-            <h2 className="text-base font-extrabold text-slate-900">
-              Langkah 3: Nilai Pengeluaran & Simulasi Pajak Otomatis
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Akun Terpilih: <strong className="text-purple-900 font-mono">{currentAccount.kode}</strong> — {currentAccount.nama}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Jumlah Pengeluaran Bruto (Rp) <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-purple-400">Rp</span>
-                  <input
-                    type="number"
-                    name="nominal_bruto"
-                    value={formData.nominal_bruto}
-                    onChange={handleInputChange}
-                    min={0}
-                    step={1000}
-                    className="w-full pl-10 pr-4 py-2.5 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-bold text-slate-800 font-mono"
-                  />
                 </div>
-              </div>
+              )}
 
               {currentAccount.kategori === 'Honor' ? (
                 <div className="p-4 rounded-2xl bg-purple-50/50 border border-purple-150 space-y-3 text-xs">
                   <p className="font-bold text-purple-900">Karakteristik Penerima Honor:</p>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                      Penerima PNS Golongan (Jika Ada):
+                      Golongan PNS (Jika PNS / Organik):
                     </label>
                     <select
                       name="penerima_pns_gol"
@@ -1353,7 +1736,7 @@ export default function FormSPJPage() {
                 </div>
               </div>
               <p className="text-[10px] text-purple-300 pt-1">
-                * Catatan: Penentuan mekanisme pembayaran (LS atau GUP) dan verifikasi final pajak dilakukan saat berkas tiba di Meja Bendahara.
+                * Mekanisme LS/GUP ditetapkan oleh Bendahara. Nomor SPM resmi dari SAKTI diisi khusus oleh PPSPM.
               </p>
             </div>
           </div>
@@ -1364,7 +1747,7 @@ export default function FormSPJPage() {
               <div>
                 <p className="font-extrabold">Peringatan: Nominal Bruto Melebihi Sisa Pagu POK Bebas!</p>
                 <p className="mt-0.5 text-red-700 leading-relaxed">
-                  Nominal Bruto (<strong>Rp {Number(formData.nominal_bruto || 0).toLocaleString('id-ID')}</strong>) melebihi sisa anggaran tersedia pada akun <strong>{selectedPok.kodeAkun}</strong> (Sisa bebas: <strong>Rp {selectedPok.sisaSetelahKomitmen.toLocaleString('id-ID')}</strong>).
+                  Nominal Bruto (<strong>Rp {effectiveBruto.toLocaleString('id-ID')}</strong>) melebihi sisa anggaran tersedia pada akun <strong>{selectedPok.kodeAkun}</strong> (Sisa bebas: <strong>Rp {selectedPok.sisaSetelahKomitmen.toLocaleString('id-ID')}</strong>).
                 </p>
               </div>
             </div>
@@ -1373,17 +1756,17 @@ export default function FormSPJPage() {
           <div className="flex justify-between pt-4 border-t border-purple-50">
             <button
               type="button"
-              onClick={() => setStep(2)}
+              onClick={() => setStep(1)}
               className="px-5 py-2.5 rounded-xl border border-purple-200 hover:bg-purple-50 text-purple-900 font-bold text-xs"
             >
-              ← Kembali
+              ← Kembali ke Step 1
             </button>
             <button
               type="button"
-              onClick={() => setStep(4)}
+              onClick={() => setStep(3)}
               className="px-6 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs flex items-center gap-2 shadow-md transition"
             >
-              <span>Lanjut: Checklist Berkas Dokumen</span>
+              <span>Lanjut: Checklist Berkas & Simpan</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -1391,18 +1774,34 @@ export default function FormSPJPage() {
       )}
 
       {/* ===================================================================== */}
-      {/* STEP 4: CHECKLIST KELENGKAPAN DOKUMEN SESUAI AKUN & SUB-JENIS */}
+      {/* STEP 3: CHECKLIST BERKAS & SIMPAN DRAFT / AJUKAN KE PPK */}
       {/* ===================================================================== */}
-      {step === 4 && (
+      {step === 3 && (
         <div className="p-6 rounded-3xl bg-white border border-purple-100 shadow-sm space-y-5 animate-in fade-in">
           <div>
-            <h2 className="text-base font-extrabold text-slate-900">
-              Langkah 4: Checklist Kelengkapan Dokumen ({formData.kode_akun}{formData.sub_jenis ? ` • ${formData.sub_jenis}` : ''})
+            <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <ClipboardCheck className="w-5 h-5 text-purple-700" />
+              <span>Langkah 3: Checklist Kelengkapan Berkas ({formData.kode_akun}{formData.sub_jenis ? ` • ${formData.sub_jenis}` : ''})</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Unggah berkas dokumen asli (PDF, JPG, PNG, atau XLSX, maks 25MB per file). Daftar dokumen mengikuti standar terbaru BPS Kabupaten Sambas ({activeSyaratList.length} syarat).
+              Jika kegiatan belum dimulai, Anda dapat langsung menekan <strong>Simpan Draft Pra-Kegiatan</strong> agar daftar petugas masuk ke Kalender & SPK/BAST terlebih dahulu, lalu melengkapi upload berkas kemudian via <strong>Edit SPJ</strong>.
             </p>
           </div>
+
+          {isEditMode && (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+              <label className="block text-xs font-extrabold text-amber-950 mb-1">
+                Catatan Perubahan (Tercatat di Audit Trail)
+              </label>
+              <input
+                type="text"
+                value={editNote}
+                onChange={(e) => setEditNote(e.target.value)}
+                className="w-full px-3.5 py-2 bg-white border border-amber-300 rounded-xl text-xs"
+                placeholder="Misal: Tambah 1 petugas PPL & penyesuaian volume dokumen"
+              />
+            </div>
+          )}
 
           <div className="space-y-2.5">
             {activeSyaratList.map((doc, idx) => {
@@ -1430,7 +1829,7 @@ export default function FormSPJPage() {
                           Telah diunggah: <strong>{fileMeta.fileName}</strong> • {formatFileSize(fileMeta.fileSize)} ({fileMeta.uploadedAt})
                         </p>
                       ) : (
-                        <p className="text-[10px] text-slate-400">Format: PDF, JPG, PNG, XLSX</p>
+                        <p className="text-[10px] text-slate-400">Format: PDF, JPG, PNG, XLSX (maks 25 MB)</p>
                       )}
                     </div>
                   </div>
@@ -1481,29 +1880,82 @@ export default function FormSPJPage() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-6 border-t border-purple-50">
             <button
               type="button"
-              onClick={() => setStep(3)}
+              onClick={() => setStep(2)}
               className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-purple-200 hover:bg-purple-50 text-purple-900 font-bold text-xs"
             >
               ← Kembali
             </button>
 
-            <div className="flex items-center gap-3 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => handleSubmit('Draft')}
-                className="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold text-xs flex items-center justify-center gap-2 transition"
-              >
-                <Save className="w-4 h-4" />
-                <span>Simpan Draf (Meja PJ)</span>
-              </button>
+            <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-end">
+              {(!isEditMode || existingEditTx?.status_dokumen === 'Draft' || existingEditTx?.status_dokumen === 'Perlu Perbaikan') && (
+                <button
+                  type="button"
+                  onClick={() => handleSubmit('Draft')}
+                  className="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold text-xs flex items-center justify-center gap-2 transition"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{isEditMode ? 'Simpan Perubahan Draft' : 'Simpan Draft Pra-Kegiatan'}</span>
+                </button>
+              )}
 
+              {isEditMode && existingEditTx?.status_dokumen !== 'Draft' ? (
+                <button
+                  type="button"
+                  onClick={() => handleSubmit(existingEditTx.status_dokumen)}
+                  className="flex-1 sm:flex-none px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-700 to-indigo-600 hover:from-purple-800 hover:to-indigo-700 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-2 transition"
+                >
+                  <CheckCircle2 className="w-4 h-4 text-amber-300" />
+                  <span>Simpan Perubahan SPJ ({existingEditTx.status_dokumen})</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleSubmit('Di PPK')}
+                  className="flex-1 sm:flex-none px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-700 to-indigo-600 hover:from-purple-800 hover:to-indigo-700 text-white font-extrabold text-xs shadow-lg shadow-purple-600/25 flex items-center justify-center gap-2 transition active:scale-98"
+                >
+                  <CheckCircle2 className="w-4 h-4 text-amber-300" />
+                  <span>Ajukan ke Meja PPK</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi In-App jika Melebihi Pagu POK */}
+      {confirmOverBudgetModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl space-y-4 border border-rose-100">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">Peringatan Sisa Pagu RPD</h3>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  Nominal Bruto (<strong>Rp {effectiveBruto.toLocaleString('id-ID')}</strong>) melebihi sisa pagu RKK SAKTI akun{' '}
+                  <strong>{selectedPok?.kodeAkun}</strong> (Rp {Number(selectedPok?.sisaSetelahKomitmen || 0).toLocaleString('id-ID')}). Tetap lanjutkan pengiriman berkas?
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => handleSubmit('Di PPK')}
-                className="flex-1 sm:flex-none px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-700 to-indigo-600 hover:from-purple-800 hover:to-indigo-700 text-white font-extrabold text-xs shadow-lg shadow-purple-600/25 flex items-center justify-center gap-2 transition active:scale-98"
+                onClick={() => setConfirmOverBudgetModal(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
               >
-                <CheckCircle2 className="w-4 h-4 text-amber-300" />
-                <span>Ajukan ke Meja PPK</span>
+                Batal & Periksa Lagi
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextStatus = confirmOverBudgetModal;
+                  setConfirmOverBudgetModal(null);
+                  executeSaveOrSubmit(nextStatus);
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+              >
+                Ya, Tetap Ajukan
               </button>
             </div>
           </div>

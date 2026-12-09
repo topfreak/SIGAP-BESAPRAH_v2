@@ -18,7 +18,8 @@ import {
   Building2,
   Calendar,
   Lock,
-  UserCheck
+  UserCheck,
+  Pencil
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useAuth } from '../context/AuthContext';
@@ -48,6 +49,7 @@ export default function DaftarSPJPage() {
   const tabCounts = useMemo(() => {
     return {
       Semua: transactions.length,
+      Draft: transactions.filter(t => t.status_dokumen === 'Draft').length,
       'Perlu Perbaikan': transactions.filter(t => t.status_dokumen === 'Perlu Perbaikan').length,
       'Di PPK': transactions.filter(t => t.status_dokumen === 'Di PPK').length,
       'Di Bendahara': transactions.filter(t => t.status_dokumen === 'Di Bendahara').length,
@@ -61,6 +63,7 @@ export default function DaftarSPJPage() {
   const filteredData = useMemo(() => {
     return transactions.filter(item => {
       // Tab filter
+      if (activeTab === 'Draft' && item.status_dokumen !== 'Draft') return false;
       if (activeTab === 'Perlu Perbaikan' && item.status_dokumen !== 'Perlu Perbaikan') return false;
       if (activeTab === 'Di PPK' && item.status_dokumen !== 'Di PPK') return false;
       if (activeTab === 'Di PPSPM' && item.status_dokumen !== 'Di PPSPM') return false;
@@ -131,6 +134,7 @@ export default function DaftarSPJPage() {
     if (selectedRows.length === 0) return;
     
     let processedCount = 0;
+    let skippedPpspmNoSpm = 0;
     selectedRows.forEach(id => {
       const tx = transactions.find(t => t.id === id);
       if (!tx || !canActOnTransaction(currentUser, tx)) return;
@@ -153,7 +157,12 @@ export default function DaftarSPJPage() {
           review_bdh: `Diverifikasi massal Bendahara (Mekanisme: ${mech})`
         });
         processedCount++;
-      } else if (tx.status_dokumen === 'Di PPSPM' && (currentUser?.role === 'ppspm' || currentUser?.role === 'kpa' || isSuperadmin)) {
+      } else if (tx.status_dokumen === 'Di PPSPM' && (currentUser?.role === 'ppspm' || isSuperadmin)) {
+        // Wajib input Nomor SPM SAKTI di detail SPJ oleh PPSPM
+        if (!tx.no_spm_spp || !String(tx.no_spm_spp).trim()) {
+          skippedPpspmNoSpm++;
+          return;
+        }
         const todayISO = new Date().toISOString().split('T')[0];
         const sched = computeDisbursementSchedule(tx.mekanisme_ls_gup || 'LS', todayISO);
         updateTransactionStatus(id, {
@@ -188,7 +197,11 @@ export default function DaftarSPJPage() {
       }
     });
 
-    if (processedCount > 0) {
+    if (skippedPpspmNoSpm > 0) {
+      setMassSuccessMsg(
+        `${processedCount} dokumen diproses. ${skippedPpspmNoSpm} berkas di Meja PPSPM dilewati karena Nomor SPM resmi dari SAKTI wajib diinput langsung oleh PPSPM pada halaman Detail SPJ.`
+      );
+    } else if (processedCount > 0) {
       setMassSuccessMsg(`${processedCount} dokumen di meja wewenang Anda berhasil dipindahkan secara massal!`);
     } else {
       setMassSuccessMsg('Tidak ada dokumen terpilih yang saat ini berada di bawah wewenang meja Anda.');
@@ -309,6 +322,7 @@ export default function DaftarSPJPage() {
       <div className="flex flex-wrap items-center gap-2 border-b border-purple-100 pb-2.5">
         {[
           { key: 'Semua', label: 'Semua Berkas' },
+          { key: 'Draft', label: 'Draft Pra-Kegiatan' },
           { key: 'Perlu Perbaikan', label: 'Meja PJ (Perlu Revisi)' },
           { key: 'Di PPK', label: 'Meja PPK' },
           { key: 'Di Bendahara', label: 'Meja Bendahara' },
@@ -447,8 +461,11 @@ export default function DaftarSPJPage() {
                         <div className="font-mono font-extrabold text-purple-950 text-xs">
                           {item.no_spm_spp || item.no_pengajuan}
                         </div>
+                        {!item.no_spm_spp && (
+                          <div className="text-[9px] font-bold text-amber-700">Belum Terbit SPM</div>
+                        )}
                         <div className="flex items-center gap-1.5 mt-1">
-                          <Badge status={item.mekanisme_ls_gup || 'LS'} type="ls_gup" />
+                          <Badge status={item.mekanisme_ls_gup || 'BELUM_DITENTUKAN'} type="ls_gup" />
                           <span className="text-[10px] text-slate-400 font-mono">
                             {item.tanggal_terima ? item.tanggal_terima.slice(5) : ''}
                           </span>
@@ -507,13 +524,26 @@ export default function DaftarSPJPage() {
 
                       {/* Col 6: Aksi */}
                       <td className="py-2.5 px-2 text-center">
-                        <Link
-                          to={`/pengajuan-spj/${item.id}`}
-                          className="px-2.5 py-1 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold text-[10px] inline-flex items-center gap-1 transition"
-                        >
-                          <Eye className="w-3 h-3 text-purple-700" />
-                          <span>Buka</span>
-                        </Link>
+                        <div className="inline-flex items-center gap-1">
+                          <Link
+                            to={`/pengajuan-spj/${item.id}`}
+                            className="px-2.5 py-1 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold text-[10px] inline-flex items-center gap-1 transition"
+                          >
+                            <Eye className="w-3 h-3 text-purple-700" />
+                            <span>Buka</span>
+                          </Link>
+                          {(isSuperadmin ||
+                            (['Draft', 'Perlu Perbaikan'].includes(item.status_dokumen) && ['pj_kegiatan', 'pegawai', 'ppk'].includes(currentUser?.role)) ||
+                            (['Di PPK', 'Di Bendahara'].includes(item.status_dokumen) && currentUser?.role === 'ppk')) && (
+                            <Link
+                              to={`/pengajuan-spj/baru?edit=${item.id}`}
+                              title="Edit Orang, Volume atau Nilai SPJ"
+                              className="p-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 transition"
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </Link>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

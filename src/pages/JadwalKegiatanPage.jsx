@@ -13,17 +13,24 @@ import {
   CheckCircle2,
   X,
   Trash2,
-  ExternalLink
+  ExternalLink,
+  Users2,
+  Pencil
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { usePok } from '../context/PokContext';
 import { TIM_KERJA_LIST } from '../lib/seedData';
-import { loadMitraContracts, loadPpkSchedules, savePpkSchedules } from '../lib/mitraData';
+import { loadMitraContracts, loadPpkSchedules, savePpkSchedules, formatPeriodeBulanLabel } from '../lib/mitraData';
 import { NAMA_BULAN } from '../lib/pokRpdData';
 
 const HARI_MINGGU = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 const CATEGORY_STYLES = {
+  draft_spj: {
+    label: 'Draft SPJ & Petugas',
+    pill: 'bg-violet-100 text-violet-950 border-violet-300',
+    dot: 'bg-violet-600'
+  },
   spk_kontrak: {
     label: 'Batas SPK / BAST Mitra',
     pill: 'bg-indigo-100 text-indigo-900 border-indigo-200',
@@ -83,34 +90,63 @@ export default function JadwalKegiatanPage() {
     const events = [];
     const contracts = loadMitraContracts();
 
-    // 1. Batas Waktu Kontrak SPK & BAST Mitra
+    // 1. Batas Waktu Kontrak SPK & BAST Mitra (Terkonsolidasi Per Bulan)
     contracts.forEach(c => {
+      const taskCount = Array.isArray(c.daftar_tugas) ? c.daftar_tugas.length : 1;
+      const monthLabel = formatPeriodeBulanLabel(c.periode_bulan);
       if (c.tanggal_mulai) {
         events.push({
           id: `spk-start-${c.id}`,
           tanggal: c.tanggal_mulai,
-          judul: `Mulai SPK: ${c.mitra_nama} (${c.peran})`,
-          deskripsi: `${c.kegiatan_nama} • No. ${c.nomor_spk}`,
+          judul: `Mulai SPK (${monthLabel}): ${c.mitra_nama}`,
+          deskripsi: `${taskCount} Uraian Tugas (${c.peran}) • No. ${c.nomor_spk}`,
           category: 'spk_kontrak',
           tim: c.tim_kerja,
-          link: '/monitoring-mitra'
+          periodeBulan: c.periode_bulan,
+          link: `/monitoring-mitra?bulan=${c.periode_bulan || ''}`
         });
       }
       if (c.tanggal_selesai) {
         events.push({
           id: `spk-end-${c.id}`,
           tanggal: c.tanggal_selesai,
-          judul: `Batas Kontrak & BAST: ${c.mitra_nama}`,
-          deskripsi: `${c.kegiatan_nama} • Status BAST: ${c.status_bast}`,
+          judul: `Batas BAST (${monthLabel}): ${c.mitra_nama}`,
+          deskripsi: `${taskCount} Uraian Tugas • Status BAST: ${c.status_bast}`,
           category: 'spk_kontrak',
           tim: c.tim_kerja,
-          link: '/monitoring-mitra'
+          periodeBulan: c.periode_bulan,
+          link: `/monitoring-mitra?bulan=${c.periode_bulan || ''}`
         });
       }
     });
 
-    // 2. SPJ Aktif di Meja PPK & Jadwal Pencairan LS H+2 / GUP Hari H
+    // 2. Draft SPJ Pra-Kegiatan + Daftar Petugas Terlibat, SPJ di PPK & Jadwal Pencairan LS/GUP
     transactions.forEach(tx => {
+      const petugas = tx.personel_kegiatan?.petugas_lapangan || [];
+      const peranLabel = tx.personel_kegiatan?.jenis_peran_petugas || '';
+      const startIso = tx.tanggal_mulai_kegiatan || tx.tanggal_terima || today.toISOString().split('T')[0];
+      const periodeBulan = tx.periode_bulan || startIso.slice(0, 7);
+
+      if (tx.status_dokumen === 'Draft' || tx.status_dokumen === 'Perlu Perbaikan' || petugas.length > 0) {
+        const isDraftOrRev = tx.status_dokumen === 'Draft' || tx.status_dokumen === 'Perlu Perbaikan';
+        events.push({
+          id: `spj-plan-${tx.id}`,
+          tanggal: startIso,
+          judul: `${tx.status_dokumen === 'Draft' ? '[Draft SPJ]' : `[${tx.status_dokumen}]`} ${tx.uraian_kegiatan}`,
+          deskripsi: `PJ: ${tx.pj_nama || '-'}${peranLabel ? ` • Peran: ${peranLabel}` : ''} • ${petugas.length} petugas terlibat (Rp ${Number(tx.jumlah_pengeluaran || 0).toLocaleString('id-ID')})`,
+          category: isDraftOrRev ? 'draft_spj' : 'kegiatan_umum',
+          tim: tx.tim_kerja,
+          txId: tx.id,
+          periodeBulan,
+          pjNama: tx.pj_nama,
+          peranLabel,
+          petugasList: petugas,
+          link: `/pengajuan-spj/${tx.id}`,
+          editLink: `/pengajuan-spj/baru?edit=${tx.id}`,
+          spkLink: `/monitoring-mitra?bulan=${periodeBulan}`
+        });
+      }
+
       if (tx.status_dokumen === 'Di PPK') {
         events.push({
           id: `ppk-tx-${tx.id}`,
@@ -119,6 +155,8 @@ export default function JadwalKegiatanPage() {
           deskripsi: `${tx.uraian_kegiatan} • Tim ${tx.tim_kerja} (Rp ${Number(tx.jumlah_pengeluaran || 0).toLocaleString('id-ID')})`,
           category: 'verifikasi_ppk',
           tim: tx.tim_kerja,
+          txId: tx.id,
+          petugasList: petugas,
           link: `/pengajuan-spj/${tx.id}`
         });
       }
@@ -520,17 +558,58 @@ export default function JadwalKegiatanPage() {
                       </div>
                       <p className="text-xs font-extrabold text-slate-900">{ev.judul}</p>
                       <p className="text-[11px] text-slate-600 leading-snug">{ev.deskripsi}</p>
-                      <div className="flex items-center justify-between pt-1">
+                      {Array.isArray(ev.petugasList) && ev.petugasList.length > 0 && (
+                        <div className="pt-1.5 mt-1 border-t border-purple-100/80 space-y-1">
+                          <span className="text-[10px] font-bold text-purple-900 flex items-center gap-1">
+                            <Users2 className="w-3 h-3" />
+                            <span>Petugas Terlibat ({ev.petugasList.length}):</span>
+                          </span>
+                          <div className="flex flex-wrap gap-1">
+                            {ev.petugasList.map((pt, i) => (
+                              <span
+                                key={pt.uid || i}
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${
+                                  pt.isMitra
+                                    ? 'bg-purple-100 text-purple-900 border-purple-200'
+                                    : 'bg-indigo-100 text-indigo-900 border-indigo-200'
+                                }`}
+                              >
+                                {pt.nama} ({pt.peran_kegiatan || 'Petugas'} • {pt.volume || 1} {pt.satuan || 'Dok'})
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5">
                         <span className="text-[10px] font-semibold text-slate-500">Tim: {ev.tim || '-'}</span>
-                        {ev.link && (
-                          <Link
-                            to={ev.link}
-                            className="text-[10px] font-bold text-purple-700 hover:underline inline-flex items-center gap-1"
-                          >
-                            <span>Buka</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </Link>
-                        )}
+                        <div className="flex items-center gap-2">
+                          {ev.spkLink && (
+                            <Link
+                              to={ev.spkLink}
+                              className="text-[10px] font-bold text-indigo-700 hover:underline"
+                            >
+                              SPK/BAST
+                            </Link>
+                          )}
+                          {ev.editLink && (
+                            <Link
+                              to={ev.editLink}
+                              className="text-[10px] font-bold text-amber-700 hover:underline inline-flex items-center gap-0.5"
+                            >
+                              <Pencil className="w-2.5 h-2.5" />
+                              <span>Edit SPJ</span>
+                            </Link>
+                          )}
+                          {ev.link && (
+                            <Link
+                              to={ev.link}
+                              className="text-[10px] font-bold text-purple-700 hover:underline inline-flex items-center gap-1"
+                            >
+                              <span>Buka</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </Link>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );

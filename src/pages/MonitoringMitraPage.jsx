@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Users2,
   FileText,
@@ -18,7 +19,13 @@ import {
   Coins,
   ShieldCheck,
   UploadCloud,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Calendar,
+  Hash,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  AlertTriangle
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useAuth } from '../context/AuthContext';
@@ -28,7 +35,17 @@ import {
   loadMitraList,
   saveMitraList,
   loadMitraContracts,
-  saveMitraContracts
+  saveMitraContracts,
+  loadSpkNumberingConfig,
+  saveSpkNumberingConfig,
+  applyMonthlyNumbering,
+  formatPeriodeBulanLabel,
+  formatJangkaWaktuIndo,
+  formatBebanAnggaranFromPok,
+  formatSpkNumber,
+  formatBastNumber,
+  normalizeContract,
+  SATUAN_PEKERJAAN_OPTIONS
 } from '../lib/mitraData';
 import {
   buildSpkDocumentHTML,
@@ -39,24 +56,38 @@ import {
 import { calculateTaxes } from '../lib/taxEngine';
 
 export default function MonitoringMitraPage() {
+  const [searchParams] = useSearchParams();
+  const bulanParam = searchParams.get('bulan') || '';
+
   const { currentUser, pegawaiList } = useAuth();
   const { pokAccounts } = usePok();
 
   const [activeTab, setActiveTab] = useState('kontrak'); // 'kontrak' | 'database'
   const [mitraList, setMitraList] = useState(() => loadMitraList());
   const [contracts, setContracts] = useState(() => loadMitraContracts());
+  const [spkConfig, setSpkConfig] = useState(() => loadSpkNumberingConfig());
+
   const [searchQuery, setSearchQuery] = useState('');
   const [filterKecamatan, setFilterKecamatan] = useState('Semua');
+  const [filterBulan, setFilterBulan] = useState(bulanParam || 'Semua');
+  const [expandedContracts, setExpandedContracts] = useState({});
   const [notice, setNotice] = useState('');
+  const [errorNotice, setErrorNotice] = useState('');
 
-  // Modal states
+  useEffect(() => {
+    if (bulanParam) setFilterBulan(bulanParam);
+  }, [bulanParam]);
+
+  // Modal & Pengaturan states
   const [showMitraModal, setShowMitraModal] = useState(false);
   const [editingMitra, setEditingMitra] = useState(null);
+  const [deleteMitraConfirm, setDeleteMitraConfirm] = useState(null);
   const [mitraForm, setMitraForm] = useState({
     sobat_id: '',
     nama: '',
     nik: '',
     npwp: '',
+    pekerjaan: 'Wiraswasta',
     kecamatan: 'Sambas',
     desa: '',
     alamat: '',
@@ -68,6 +99,7 @@ export default function MonitoringMitraPage() {
     status_aktif: 'Aktif'
   });
 
+  // Modal Buat Kontrak Baru
   const [showContractModal, setShowContractModal] = useState(false);
   const [contractForm, setContractForm] = useState({
     mitra_id: '',
@@ -75,18 +107,33 @@ export default function MonitoringMitraPage() {
     kegiatan_nama: '',
     tim_kerja: 'Sosial',
     kode_akun: '521213',
+    beban_anggaran: '054.01.GG.2903.BMA.009.005.A.521213',
     pj_nama: '',
-    pengawas_nama: '',
     peran: 'PPL',
-    target_volume: '10 Dokumen / Ruta',
+    volume: 10,
+    satuan: 'Dokumen',
+    harga_satuan: 48000,
     tanggal_mulai: new Date().toISOString().split('T')[0],
     tanggal_selesai: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
-    honor_bruto: 1750000
+    periode_bulan: new Date().toISOString().slice(0, 7)
   });
+
+  // Modal Pengaturan Penomoran & Pejabat PPK (Khusus PPK / Superadmin)
+  const [showNumberingModal, setShowNumberingModal] = useState(false);
+  const [numberingForm, setNumberingForm] = useState(() => ({
+    ...loadSpkNumberingConfig(),
+    target_bulan: '2026-02',
+    start_seq: 112,
+    tanggal_spk_bulan: '2026-02-02',
+    tanggal_bast_bulan: '2026-02-27'
+  }));
+
+  // Modal Edit Kontrak SPK & BAST + Orang + Daftar Uraian Tugas (Khusus PPK / Superadmin)
+  const [editingContract, setEditingContract] = useState(null);
+  const [splitTargetMonth, setSplitTargetMonth] = useState('');
 
   const [previewModal, setPreviewModal] = useState(null); // { kind: 'SPK'|'BAST', contract, mitra, html }
 
-  // Persist changes
   useEffect(() => {
     saveMitraList(mitraList);
   }, [mitraList]);
@@ -102,33 +149,51 @@ export default function MonitoringMitraPage() {
 
   const ppkUser = useMemo(() => {
     return pegawaiList.find(p => p.role === 'ppk') || {
-      nama: 'Pejabat Pembuat Komitmen BPS Kab. Sambas',
-      nip_baru: '-'
+      nama: spkConfig?.ppk_nama || 'Firmansyah',
+      nip_baru: spkConfig?.ppk_nip || '-'
     };
-  }, [pegawaiList]);
+  }, [pegawaiList, spkConfig]);
 
   const showToast = (msg) => {
+    setErrorNotice('');
     setNotice(msg);
-    setTimeout(() => setNotice(''), 4000);
+    setTimeout(() => setNotice(''), 4500);
   };
 
-  // Filtered Contracts
+  const showErr = (msg) => {
+    setErrorNotice(msg);
+    setTimeout(() => setErrorNotice(''), 5000);
+  };
+
+  // Pilihan bulan unik dari seluruh kontrak terdaftar
+  const availableMonths = useMemo(() => {
+    const set = new Set(contracts.map(c => c.periode_bulan).filter(Boolean));
+    return Array.from(set).sort().reverse();
+  }, [contracts]);
+
+  // Filtered Contracts (Dipisah per Bulan)
   const filteredContracts = useMemo(() => {
     return contracts.filter(c => {
+      if (filterBulan !== 'Semua' && c.periode_bulan !== filterBulan) return false;
       if (filterKecamatan !== 'Semua' && c.kecamatan !== filterKecamatan) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
+        const matchTasks = (c.daftar_tugas || []).some(t =>
+          t.uraian_tugas?.toLowerCase().includes(q) ||
+          t.beban_anggaran?.toLowerCase().includes(q)
+        );
         return (
           c.mitra_nama?.toLowerCase().includes(q) ||
           c.kegiatan_nama?.toLowerCase().includes(q) ||
           c.nomor_spk?.toLowerCase().includes(q) ||
           c.nomor_bast?.toLowerCase().includes(q) ||
-          c.kecamatan?.toLowerCase().includes(q)
+          c.kecamatan?.toLowerCase().includes(q) ||
+          matchTasks
         );
       }
       return true;
     });
-  }, [contracts, filterKecamatan, searchQuery]);
+  }, [contracts, filterBulan, filterKecamatan, searchQuery]);
 
   // Filtered Mitra
   const filteredMitra = useMemo(() => {
@@ -148,16 +213,18 @@ export default function MonitoringMitraPage() {
     });
   }, [mitraList, filterKecamatan, searchQuery]);
 
-  // KPI Metrics
+  // KPI Metrics (mengikuti filter bulan bila dipilih)
   const kpi = useMemo(() => {
+    const scopeContracts = filterBulan === 'Semua' ? contracts : contracts.filter(c => c.periode_bulan === filterBulan);
     const totalMitraAktif = mitraList.filter(m => m.status_aktif === 'Aktif').length;
-    const totalKontrak = contracts.length;
-    const totalBastSelesai = contracts.filter(c => String(c.status_bast || '').toLowerCase().includes('selesai')).length;
-    const totalHonorBruto = contracts.reduce((s, c) => s + Number(c.honor_bruto || 0), 0);
-    return { totalMitraAktif, totalKontrak, totalBastSelesai, totalHonorBruto };
-  }, [mitraList, contracts]);
+    const totalKontrak = scopeContracts.length;
+    const totalUraianTugas = scopeContracts.reduce((s, c) => s + (c.daftar_tugas?.length || 1), 0);
+    const totalBastSelesai = scopeContracts.filter(c => String(c.status_bast || '').toLowerCase().includes('selesai')).length;
+    const totalHonorBruto = scopeContracts.reduce((s, c) => s + Number(c.honor_bruto || 0), 0);
+    return { totalMitraAktif, totalKontrak, totalUraianTugas, totalBastSelesai, totalHonorBruto };
+  }, [mitraList, contracts, filterBulan]);
 
-  // Open Mitra Form
+  // Mitra Form Handlers
   const handleOpenAddMitra = () => {
     setEditingMitra(null);
     setMitraForm({
@@ -165,6 +232,7 @@ export default function MonitoringMitraPage() {
       nama: '',
       nik: '',
       npwp: '',
+      pekerjaan: 'Wiraswasta',
       kecamatan: 'Sambas',
       desa: '',
       alamat: '',
@@ -198,29 +266,35 @@ export default function MonitoringMitraPage() {
     setShowMitraModal(false);
   };
 
-  const handleDeleteMitra = (m) => {
-    if (!window.confirm(`Hapus mitra "${m.nama}" dari basis data?`)) return;
-    setMitraList(prev => prev.filter(item => item.id !== m.id));
-    showToast(`Mitra "${m.nama}" telah dihapus.`);
+  const handleConfirmDeleteMitra = () => {
+    if (!deleteMitraConfirm) return;
+    setMitraList(prev => prev.filter(item => item.id !== deleteMitraConfirm.id));
+    showToast(`Mitra "${deleteMitraConfirm.nama}" telah dihapus dari daftar.`);
+    setDeleteMitraConfirm(null);
   };
 
-  // Open Create Contract SPK/BAST Modal
+  // Buat Kontrak / Tambah Uraian Tugas ke Kontrak Bulanan Mitra
   const handleOpenContractModal = () => {
     const firstMitra = mitraList[0];
     const honorPok = pokAccounts.find(a => a.kodeAkun === '521213') || pokAccounts[0];
+    const activePeriod = filterBulan !== 'Semua' ? filterBulan : new Date().toISOString().slice(0, 7);
+    const [yr, mo] = activePeriod.split('-').map(Number);
+    const lastDay = yr && mo ? new Date(yr, mo, 0).getDate() : 28;
     setContractForm({
       mitra_id: firstMitra?.id || '',
       pok_account_id: honorPok?.id || '',
       kegiatan_nama: honorPok ? `${honorPok.outputNama} — ${honorPok.items?.[0]?.deskripsi || honorPok.namaAkun}` : '',
       tim_kerja: honorPok?.timKerja || 'Sosial',
       kode_akun: honorPok?.kodeAkun || '521213',
+      beban_anggaran: formatBebanAnggaranFromPok(honorPok),
       pj_nama: pegawaiList.find(p => p.role === 'pj_kegiatan')?.nama || currentUser?.nama || '',
-      pengawas_nama: currentUser?.nama || '',
       peran: firstMitra?.posisi_default || 'PPL',
-      target_volume: '10 Dokumen / Ruta',
-      tanggal_mulai: new Date().toISOString().split('T')[0],
-      tanggal_selesai: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
-      honor_bruto: 1750000
+      volume: 10,
+      satuan: 'Dokumen',
+      harga_satuan: 48000,
+      tanggal_mulai: `${activePeriod}-01`,
+      tanggal_selesai: `${activePeriod}-${String(lastDay).padStart(2, '0')}`,
+      periode_bulan: activePeriod
     });
     setShowContractModal(true);
   };
@@ -229,64 +303,199 @@ export default function MonitoringMitraPage() {
     e.preventDefault();
     const mitra = mitraList.find(m => m.id === contractForm.mitra_id);
     if (!mitra) {
-      alert('Silakan pilih Mitra Statistik terlebih dahulu.');
+      showErr('Silakan pilih Mitra Statistik terlebih dahulu.');
       return;
     }
 
-    const now = new Date();
-    const blnRomawi = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][now.getMonth()];
-    const tahun = now.getFullYear();
-    const seq = String(contracts.length + 1).padStart(3, '0');
+    const periode = contractForm.periode_bulan || (contractForm.tanggal_mulai || new Date().toISOString().split('T')[0]).slice(0, 7);
+    const vol = Number(contractForm.volume || 1);
+    const hrg = Number(contractForm.harga_satuan || 0);
+    const nilai = vol * hrg;
 
-    const taxCalc = calculateTaxes({
-      kodeAkun: contractForm.kode_akun || '521213',
-      kategori: 'Honor',
-      nominal: Number(contractForm.honor_bruto || 0),
-      isMitraNonPns: true,
-      hasNPWP: Boolean(mitra.npwp)
-    });
-
-    const newContract = {
-      id: `spk-${Date.now()}`,
-      nomor_spk: `B-${seq}/61010/SPK-MITRA/${blnRomawi}/${tahun}`,
-      nomor_bast: `B-${seq}/61010/BAST-MITRA/${blnRomawi}/${tahun}`,
-      mitra_id: mitra.id,
-      mitra_nama: mitra.nama,
-      sobat_id: mitra.sobat_id,
-      kecamatan: mitra.kecamatan,
-      pok_account_id: contractForm.pok_account_id,
-      kegiatan_nama: contractForm.kegiatan_nama.trim() || 'Kegiatan Survei/Sensus BPS Kab. Sambas',
-      tim_kerja: contractForm.tim_kerja,
-      kode_akun: contractForm.kode_akun || '521213',
-      pj_nama: contractForm.pj_nama,
-      pengawas_nama: contractForm.pengawas_nama,
-      peran: contractForm.peran,
-      target_volume: contractForm.target_volume,
+    const newTask = {
+      id: `tgs-${Date.now()}`,
+      source_spj_id: '',
+      uraian_tugas: contractForm.kegiatan_nama.trim() || 'Kegiatan Survei/Sensus BPS Kab. Sambas',
+      peran: contractForm.peran || 'PPL',
+      jangka_waktu: formatJangkaWaktuIndo(contractForm.tanggal_mulai, contractForm.tanggal_selesai),
       tanggal_mulai: contractForm.tanggal_mulai,
       tanggal_selesai: contractForm.tanggal_selesai,
-      tanggal_spk: contractForm.tanggal_mulai,
-      tanggal_bast: contractForm.tanggal_selesai,
-      honor_bruto: taxCalc.bruto,
-      pph_21: taxCalc.totalPotongan,
-      honor_netto: taxCalc.netto,
-      status_spk: canApproveSpkBast ? 'Ditandatangani PPK' : 'Menunggu TTD PPK',
-      status_bast: 'Belum Serah Terima',
-      status_bayar: 'Menunggu Verifikasi Visum & BAST',
-      spj_id: ''
+      volume: vol,
+      satuan: contractForm.satuan || 'Dokumen',
+      harga_satuan: hrg,
+      nilai_perjanjian: nilai,
+      beban_anggaran: contractForm.beban_anggaran || '054.01.GG.2903.BMA.009.005.A.521213',
+      kode_akun: contractForm.kode_akun || '521213',
+      pj_nama: contractForm.pj_nama,
+      tim_kerja: contractForm.tim_kerja,
+      keterangan: ''
     };
+
+    const existingIdx = contracts.findIndex(c => c.periode_bulan === periode && c.mitra_id === mitra.id);
+
+    if (existingIdx >= 0) {
+      const updated = contracts.map((c, i) => {
+        if (i !== existingIdx) return c;
+        return normalizeContract(
+          { ...c, daftar_tugas: [...(c.daftar_tugas || []), newTask] },
+          mitraList
+        );
+      });
+      setContracts(updated);
+      setShowContractModal(false);
+      showToast(`Uraian tugas baru digabungkan ke SPK/BAST ${mitra.nama} (${formatPeriodeBulanLabel(periode)}).`);
+      return;
+    }
+
+    const monthMax = contracts
+      .filter(c => c.periode_bulan === periode)
+      .reduce((mx, c) => Math.max(mx, Number(c.nomor_urut || 0) + 1), Number(spkConfig?.next_seq_by_month?.[periode] || spkConfig?.default_start_seq || 1));
+
+    const newContract = normalizeContract(
+      {
+        id: `spk-${Date.now()}`,
+        periode_bulan: periode,
+        nomor_urut: monthMax,
+        nomor_spk: formatSpkNumber(monthMax, periode, spkConfig),
+        nomor_bast: formatBastNumber(monthMax, periode, spkConfig),
+        mitra_id: mitra.id,
+        mitra_nama: mitra.nama,
+        sobat_id: mitra.sobat_id,
+        kecamatan: mitra.kecamatan,
+        pok_account_id: contractForm.pok_account_id,
+        tim_kerja: contractForm.tim_kerja,
+        kode_akun: contractForm.kode_akun || '521213',
+        pj_nama: contractForm.pj_nama,
+        pengawas_nama: spkConfig?.ppk_nama || ppkUser?.nama || 'Firmansyah',
+        tanggal_mulai: contractForm.tanggal_mulai,
+        tanggal_selesai: contractForm.tanggal_selesai,
+        tanggal_spk: `${periode}-02`,
+        tanggal_bast: contractForm.tanggal_selesai,
+        status_spk: canApproveSpkBast ? 'Ditandatangani PPK' : 'Menunggu TTD PPK',
+        status_bast: 'Belum Serah Terima',
+        status_bayar: 'Menunggu Verifikasi Visum & BAST',
+        spj_id: '',
+        daftar_tugas: [newTask]
+      },
+      mitraList
+    );
 
     setContracts(prev => [newContract, ...prev]);
     setShowContractModal(false);
-    showToast(`SPK & BAST otomatis (${newContract.nomor_spk}) untuk ${mitra.nama} berhasil dibuat.`);
+    showToast(`SPK & BAST (${newContract.nomor_spk}) untuk ${mitra.nama} (${formatPeriodeBulanLabel(periode)}) berhasil dibuat.`);
   };
 
-  // Document Preview / Print / Word
+  // Pengaturan Penomoran & Pejabat PPK
+  const handleSaveNumberingSettings = (applyToMonth = false) => {
+    const nextCfg = {
+      ppk_nama: numberingForm.ppk_nama || 'Firmansyah',
+      ppk_nip: numberingForm.ppk_nip || '',
+      ppk_alamat: numberingForm.ppk_alamat || 'Jalan Pembangunan, Sambas',
+      kode_spk: numberingForm.kode_spk || 'SPK.6101/KP.200',
+      kode_bast: numberingForm.kode_bast || 'BAST.6101/KP.200',
+      default_start_seq: Number(numberingForm.default_start_seq || 1),
+      next_seq_by_month: { ...(spkConfig.next_seq_by_month || {}) }
+    };
+    saveSpkNumberingConfig(nextCfg);
+    setSpkConfig(nextCfg);
+
+    if (applyToMonth && numberingForm.target_bulan) {
+      const updated = applyMonthlyNumbering(
+        numberingForm.target_bulan,
+        Number(numberingForm.start_seq || 1),
+        numberingForm.tanggal_spk_bulan,
+        numberingForm.tanggal_bast_bulan
+      );
+      setContracts(updated);
+      setFilterBulan(numberingForm.target_bulan);
+      showToast(
+        `Penomoran otomatis SPK/BAST bulan ${formatPeriodeBulanLabel(numberingForm.target_bulan)} mulai urut ${String(numberingForm.start_seq).padStart(4, '0')} berhasil diterapkan!`
+      );
+    } else {
+      showToast('Pengaturan Pejabat PPK & format penomoran SPK/BAST berhasil disimpan.');
+    }
+    setShowNumberingModal(false);
+  };
+
+  // Modal Edit Kontrak SPK/BAST oleh PPK (Orang, Nomor, Periode & Baris Daftar Uraian Tugas)
+  const handleOpenEditContract = (contract) => {
+    setEditingContract(JSON.parse(JSON.stringify(contract)));
+    // Default bulan tujuan pisah: bulan berikutnya
+    const [yr, mo] = (contract.periode_bulan || '2026-02').split('-').map(Number);
+    const nextMo = mo === 12 ? 1 : mo + 1;
+    const nextYr = mo === 12 ? yr + 1 : yr;
+    setSplitTargetMonth(`${nextYr}-${String(nextMo).padStart(2, '0')}`);
+  };
+
+  const handleSaveEditedContract = (e) => {
+    e.preventDefault();
+    if (!editingContract) return;
+
+    const matchedMitra = mitraList.find(m => m.id === editingContract.mitra_id) || {};
+    const updatedContract = normalizeContract(
+      {
+        ...editingContract,
+        mitra_nama: matchedMitra.nama || editingContract.mitra_nama,
+        sobat_id: matchedMitra.sobat_id || editingContract.sobat_id,
+        kecamatan: matchedMitra.kecamatan || editingContract.kecamatan
+      },
+      mitraList
+    );
+
+    setContracts(prev => prev.map(c => (c.id === updatedContract.id ? updatedContract : c)));
+    setEditingContract(null);
+    showToast(`Kontrak SPK (${updatedContract.nomor_spk}) untuk ${updatedContract.mitra_nama} berhasil diperbarui oleh PPK.`);
+  };
+
+  const handleSplitContractToNextMonth = () => {
+    if (!editingContract || !splitTargetMonth) return;
+    const newSeq = contracts
+      .filter(c => c.periode_bulan === splitTargetMonth)
+      .reduce((mx, c) => Math.max(mx, Number(c.nomor_urut || 0) + 1), Number(spkConfig?.default_start_seq || 1));
+
+    const [yr, mo] = splitTargetMonth.split('-').map(Number);
+    const lastDay = yr && mo ? new Date(yr, mo, 0).getDate() : 28;
+    const bulanLabel = formatPeriodeBulanLabel(splitTargetMonth);
+
+    const clonedTasks = (editingContract.daftar_tugas || []).map((t, i) => ({
+      ...t,
+      id: `tgs-split-${Date.now()}-${i}`,
+      source_spj_id: '',
+      tanggal_mulai: `${splitTargetMonth}-01`,
+      tanggal_selesai: `${splitTargetMonth}-${String(lastDay).padStart(2, '0')}`,
+      jangka_waktu: `1 - ${lastDay} ${bulanLabel}`
+    }));
+
+    const duplicated = normalizeContract(
+      {
+        ...editingContract,
+        id: `spk-${splitTargetMonth}-${Date.now()}`,
+        periode_bulan: splitTargetMonth,
+        nomor_urut: newSeq,
+        nomor_spk: formatSpkNumber(newSeq, splitTargetMonth, spkConfig),
+        nomor_bast: formatBastNumber(newSeq, splitTargetMonth, spkConfig),
+        tanggal_spk: `${splitTargetMonth}-02`,
+        tanggal_bast: `${splitTargetMonth}-${String(lastDay).padStart(2, '0')}`,
+        status_spk: 'Menunggu TTD PPK',
+        status_bast: 'Belum Serah Terima',
+        status_bayar: 'Terjadwal Bulan Berikutnya',
+        daftar_tugas: clonedTasks
+      },
+      mitraList
+    );
+
+    setContracts(prev => [duplicated, ...prev]);
+    setEditingContract(null);
+    setFilterBulan(splitTargetMonth);
+    showToast(`SPK & BAST terpisah untuk bulan ${bulanLabel} (${duplicated.nomor_spk}) berhasil dibuat.`);
+  };
+
   const handlePreviewDoc = (kind, contract) => {
     const mitra = mitraList.find(m => m.id === contract.mitra_id || m.nama === contract.mitra_nama) || {};
     const html =
       kind === 'SPK'
-        ? buildSpkDocumentHTML({ contract, mitra, ppkUser })
-        : buildBastDocumentHTML({ contract, mitra, ppkUser });
+        ? buildSpkDocumentHTML({ contract, mitra, ppkConfig: spkConfig, ppkUser })
+        : buildBastDocumentHTML({ contract, mitra, ppkConfig: spkConfig, ppkUser });
     setPreviewModal({ kind, contract, mitra, html });
   };
 
@@ -309,7 +518,7 @@ export default function MonitoringMitraPage() {
     setContracts(prev =>
       prev.map(c => {
         if (c.id !== contractId) return c;
-        const isPaid = String(c.status_bayar || '').includes('Sudah Ditransfer');
+        const isPaid = String(c.status_bayar || '').includes('Sudah');
         return {
           ...c,
           status_bayar: isPaid ? 'Menunggu Verifikasi Visum & BAST' : 'Sudah Ditransfer CMS'
@@ -333,9 +542,10 @@ export default function MonitoringMitraPage() {
         'Nama Lengkap': 'Contoh Mitra Statistik',
         'NIK': '6101010101950001',
         'NPWP': '09.421.000.1-702.000',
+        'Pekerjaan': 'Wiraswasta',
         'Kecamatan': 'Sambas',
         'Desa': 'Lubuk Dagang',
-        'Alamat': 'Jl. Pembangunan RT 01, Kec. Sambas',
+        'Alamat': 'Dusun Contoh, Desa Lubuk Dagang, Kecamatan Sambas',
         'No HP': '085200001111',
         'Nama Bank': 'Bank Kalbar',
         'No Rekening': '2011000999',
@@ -350,7 +560,6 @@ export default function MonitoringMitraPage() {
     XLSX.writeFile(wb, 'Template_Import_Mitra_BPS_Sambas.xlsx');
   };
 
-  // Import Excel Massal Daftar Mitra SOBAT
   const handleImportMitraExcel = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -361,7 +570,7 @@ export default function MonitoringMitraPage() {
       const rawRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
 
       if (!Array.isArray(rawRows) || rawRows.length === 0) {
-        alert('File Excel kosong atau format kolom tidak terbaca.');
+        showErr('File Excel kosong atau format kolom tidak terbaca.');
         return;
       }
 
@@ -390,6 +599,7 @@ export default function MonitoringMitraPage() {
             nama,
             nik,
             npwp: pickField(row, ['npwp']),
+            pekerjaan: pickField(row, ['pekerjaan']) || 'Wiraswasta',
             kecamatan,
             desa: pickField(row, ['desa', 'kelurahan']),
             alamat: pickField(row, ['alamat']),
@@ -419,7 +629,7 @@ export default function MonitoringMitraPage() {
       setActiveTab('database');
       showToast(`Import Excel selesai: ${addedCount} mitra baru ditambahkan, ${updatedCount} profil diperbarui.`);
     } catch (err) {
-      alert('Gagal membaca file Excel Mitra: ' + err.message);
+      showErr('Gagal membaca file Excel Mitra: ' + err.message);
     } finally {
       e.target.value = '';
     }
@@ -432,63 +642,89 @@ export default function MonitoringMitraPage() {
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-purple-200 text-[10px] font-bold">
             <ShieldCheck className="w-3.5 h-3.5 text-amber-300" />
-            <span>BASIS DATA TERPUSAT MITRA & OTOMATISASI SPK / BAST</span>
+            <span>SPK (5 HALAMAN) &amp; BAST TERKONSOLIDASI PER BULAN • TERHUBUNG KE DRAFT SPJ</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2.5">
             <Users2 className="w-6 h-6 text-amber-300" />
-            <span>Manajemen Mitra Statistik & Dokumen SPK / BAST</span>
+            <span>Manajemen Mitra, SPK &amp; BAST Bulanan</span>
           </h1>
           <p className="text-xs text-purple-200 max-w-2xl">
-            Kelola profil mitra BPS Kabupaten Sambas, riwayat penugasan survei, honorarium & PPh 21, serta generate dokumen SPK & BAST siap cetak otomatis.
+            1 Mitra dalam 1 Bulan terbit 1 SPK &amp; 1 BAST yang menghimpun seluruh Daftar Uraian Tugas dari Draft/SPJ bulan berjalan. PPK berwenang memilih/mengedit petugas dan mengatur penomoran resmi.
           </p>
         </div>
 
-        {canManageMitra && (
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canApproveSpkBast && (
             <button
               type="button"
-              onClick={handleOpenContractModal}
-              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-purple-950 font-extrabold text-xs shadow-md transition flex items-center gap-1.5"
+              onClick={() => {
+                setNumberingForm({
+                  ...spkConfig,
+                  target_bulan: filterBulan !== 'Semua' ? filterBulan : (availableMonths[0] || '2026-02'),
+                  start_seq: Number(spkConfig?.next_seq_by_month?.[filterBulan] || 112),
+                  tanggal_spk_bulan: `${filterBulan !== 'Semua' ? filterBulan : '2026-02'}-02`,
+                  tanggal_bast_bulan: `${filterBulan !== 'Semua' ? filterBulan : '2026-02'}-27`
+                });
+                setShowNumberingModal(true);
+              }}
+              className="px-3.5 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold text-xs shadow-md transition flex items-center gap-1.5"
             >
-              <FileText className="w-4 h-4" />
-              <span>+ Buat Kontrak SPK / BAST</span>
+              <Hash className="w-4 h-4" />
+              <span>Penomoran &amp; PPK</span>
             </button>
-            <button
-              type="button"
-              onClick={handleOpenAddMitra}
-              className="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs border border-white/20 transition flex items-center gap-1.5"
-            >
-              <Plus className="w-4 h-4" />
-              <span>+ Tambah Mitra</span>
-            </button>
-            <label className="px-4 py-2.5 rounded-xl bg-emerald-500/90 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5 cursor-pointer">
-              <UploadCloud className="w-4 h-4" />
-              <span>Import Excel Mitra</span>
-              <input
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                className="hidden"
-                onChange={handleImportMitraExcel}
-              />
-            </label>
-            <button
-              type="button"
-              onClick={handleDownloadMitraTemplate}
-              className="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-purple-100 font-semibold text-xs border border-white/15 transition flex items-center gap-1.5"
-              title="Unduh template Excel format SOBAT Mitra BPS Sambas"
-            >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-300" />
-              <span>Template</span>
-            </button>
-          </div>
-        )}
+          )}
+          {canManageMitra && (
+            <>
+              <button
+                type="button"
+                onClick={handleOpenContractModal}
+                className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-purple-950 font-extrabold text-xs shadow-md transition flex items-center gap-1.5"
+              >
+                <FileText className="w-4 h-4" />
+                <span>+ Tambah Tugas SPK/BAST</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenAddMitra}
+                className="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs border border-white/20 transition flex items-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ Mitra</span>
+              </button>
+              <label className="px-3.5 py-2.5 rounded-xl bg-emerald-500/90 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                <UploadCloud className="w-4 h-4" />
+                <span>Import Excel</span>
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  className="hidden"
+                  onChange={handleImportMitraExcel}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={handleDownloadMitraTemplate}
+                className="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-purple-100 font-semibold text-xs border border-white/15 transition flex items-center gap-1.5"
+                title="Unduh template Excel format SOBAT Mitra BPS Sambas"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-emerald-300" />
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
-      {/* Notice Banner */}
+      {/* Notices */}
       {notice && (
         <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{notice}</span>
+        </div>
+      )}
+      {errorNotice && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorNotice}</span>
         </div>
       )}
 
@@ -500,16 +736,16 @@ export default function MonitoringMitraPage() {
             <Users2 className="w-4 h-4 text-purple-700" />
           </div>
           <p className="mt-2 text-2xl font-black text-slate-900">{kpi.totalMitraAktif} Orang</p>
-          <p className="text-[11px] text-slate-400 mt-0.5">Dari {mitraList.length} mitra di database</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Dari {mitraList.length} profil di database</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-purple-100 shadow-xs">
           <div className="flex items-center justify-between text-[11px] text-slate-500 font-bold uppercase">
-            <span>Penugasan / SPK</span>
+            <span>SPK / BAST Bulanan</span>
             <Briefcase className="w-4 h-4 text-indigo-700" />
           </div>
-          <p className="mt-2 text-2xl font-black text-indigo-950">{kpi.totalKontrak} Kontrak</p>
-          <p className="text-[11px] text-slate-400 mt-0.5">Terhubung ke kegiatan RKK/SPJ</p>
+          <p className="mt-2 text-2xl font-black text-indigo-950">{kpi.totalKontrak} Dokumen</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Menghimpun {kpi.totalUraianTugas} uraian tugas</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-purple-100 shadow-xs">
@@ -523,19 +759,21 @@ export default function MonitoringMitraPage() {
 
         <div className="p-4 rounded-2xl bg-white border border-purple-100 shadow-xs">
           <div className="flex items-center justify-between text-[11px] text-slate-500 font-bold uppercase">
-            <span>Total Honor Mitra</span>
+            <span>Total Nilai Perjanjian</span>
             <Coins className="w-4 h-4 text-amber-600" />
           </div>
           <p className="mt-2 text-xl font-black text-purple-950 font-mono truncate">
             Rp {kpi.totalHonorBruto.toLocaleString('id-ID')}
           </p>
-          <p className="text-[11px] text-slate-400 mt-0.5">Akumulasi kontrak terdaftar</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">
+            {filterBulan === 'Semua' ? 'Semua bulan berjalan' : formatPeriodeBulanLabel(filterBulan)}
+          </p>
         </div>
       </div>
 
-      {/* Tabs + Search Bar */}
-      <div className="p-4 rounded-2xl bg-white border border-purple-100 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      {/* Tabs + Monthly Filter + Search Bar */}
+      <div className="p-4 rounded-2xl bg-white border border-purple-100 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('kontrak')}
@@ -546,7 +784,7 @@ export default function MonitoringMitraPage() {
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>Penugasan, SPK & BAST ({contracts.length})</span>
+            <span>SPK &amp; BAST Per Bulan ({filteredContracts.length})</span>
           </button>
           <button
             type="button"
@@ -563,13 +801,31 @@ export default function MonitoringMitraPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 sm:w-64">
+          {activeTab === 'kontrak' && (
+            <div className="flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-purple-700" />
+              <select
+                value={filterBulan}
+                onChange={(e) => setFilterBulan(e.target.value)}
+                className="px-3 py-2 bg-purple-50 border border-purple-200 rounded-xl text-xs font-extrabold text-purple-950"
+              >
+                <option value="Semua">Semua Bulan ({contracts.length})</option>
+                {availableMonths.map(mo => (
+                  <option key={mo} value={mo}>
+                    {formatPeriodeBulanLabel(mo)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="relative flex-1 sm:w-56">
             <Search className="w-3.5 h-3.5 text-purple-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama mitra, SOBAT ID, No. SPK..."
+              placeholder="Cari mitra, uraian, No. SPK..."
               className="w-full pl-8 pr-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-purple-400"
             />
           </div>
@@ -577,7 +833,7 @@ export default function MonitoringMitraPage() {
           <select
             value={filterKecamatan}
             onChange={(e) => setFilterKecamatan(e.target.value)}
-            className="px-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-400"
+            className="px-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-semibold text-slate-700"
           >
             <option value="Semua">Semua Kecamatan</option>
             {KECAMATAN_SAMBAS.map(kec => (
@@ -587,121 +843,213 @@ export default function MonitoringMitraPage() {
         </div>
       </div>
 
-      {/* TAB 1: KONTRAK PENUGASAN, SPK & BAST OTOMATIS */}
+      {/* TAB 1: KONTRAK SPK & BAST TERKONSOLIDASI PER BULAN */}
       {activeTab === 'kontrak' && (
         <div className="bg-white rounded-3xl border border-purple-100 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-[#2E1065] text-purple-100 font-bold uppercase text-[10px]">
                 <tr>
-                  <th className="py-3.5 px-4">Mitra & Wilayah</th>
-                  <th className="py-3.5 px-4">Kegiatan & Penugasan</th>
+                  <th className="py-3.5 px-4">Bulan &amp; Mitra</th>
+                  <th className="py-3.5 px-4">Daftar Uraian Tugas (Lampiran SPK)</th>
                   <th className="py-3.5 px-4">No. SPK / BAST</th>
-                  <th className="py-3.5 px-4 text-right">Honor Bruto / Netto</th>
-                  <th className="py-3.5 px-4 text-center">Status BAST & CMS</th>
-                  <th className="py-3.5 px-4 text-center">Generate Dokumen</th>
+                  <th className="py-3.5 px-4 text-right">Nilai Perjanjian</th>
+                  <th className="py-3.5 px-4 text-center">Status &amp; PPK</th>
+                  <th className="py-3.5 px-4 text-center">Generate &amp; Edit</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-purple-50">
-                {filteredContracts.map((c) => (
-                  <tr key={c.id} className="hover:bg-purple-50/40 transition">
-                    <td className="py-3.5 px-4 align-top">
-                      <div className="font-extrabold text-slate-900">{c.mitra_nama}</div>
-                      <div className="text-[10px] font-mono text-purple-700">SOBAT: {c.sobat_id || '-'}</div>
-                      <div className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
-                        <MapPin className="w-3 h-3 text-purple-500" />
-                        <span>Kec. {c.kecamatan} • <strong>{c.peran}</strong></span>
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 align-top max-w-xs">
-                      <div className="font-bold text-purple-950 leading-snug">{c.kegiatan_nama}</div>
-                      <div className="text-[10px] text-slate-500 mt-1">
-                        Periode: <span className="font-mono">{c.tanggal_mulai}</span> s.d. <span className="font-mono">{c.tanggal_selesai}</span>
-                      </div>
-                      <div className="text-[10px] text-slate-500">
-                        PJ: <strong>{c.pj_nama}</strong> • Target: {c.target_volume}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 align-top font-mono text-[10px] space-y-1">
-                      <div className="px-2 py-0.5 rounded bg-purple-50 border border-purple-100 text-purple-900 font-bold">
-                        SPK: {c.nomor_spk}
-                      </div>
-                      <div className="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-100 text-indigo-900 font-bold">
-                        BAST: {c.nomor_bast}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 align-top text-right font-mono">
-                      <div className="font-bold text-slate-800">Rp {Number(c.honor_bruto || 0).toLocaleString('id-ID')}</div>
-                      <div className="text-[10px] text-emerald-700 font-extrabold">
-                        Netto: Rp {Number(c.honor_netto ?? c.honor_bruto ?? 0).toLocaleString('id-ID')}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 align-top text-center space-y-1.5">
-                      <div>
-                        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          String(c.status_bast || '').toLowerCase().includes('selesai')
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-amber-100 text-amber-900'
-                        }`}>
-                          {c.status_bast}
-                        </span>
-                      </div>
-                      <div>
-                        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          String(c.status_bayar || '').includes('Sudah')
-                            ? 'bg-blue-100 text-blue-900'
-                            : 'bg-slate-100 text-slate-700'
-                        }`}>
-                          {c.status_bayar}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-center gap-1 pt-0.5">
-                        {canApproveSpkBast && (
+                {filteredContracts.map((c) => {
+                  const isExpanded = Boolean(expandedContracts[c.id]);
+                  const taskList = c.daftar_tugas || [];
+                  return (
+                    <React.Fragment key={c.id}>
+                      <tr className="hover:bg-purple-50/40 transition">
+                        <td className="py-3.5 px-4 align-top">
+                          <span className="inline-block px-2 py-0.5 rounded-md bg-purple-900 text-amber-300 font-extrabold text-[10px] mb-1">
+                            {formatPeriodeBulanLabel(c.periode_bulan)}
+                          </span>
+                          <div className="font-extrabold text-slate-900">{c.mitra_nama}</div>
+                          <div className="text-[10px] font-mono text-purple-700">SOBAT: {c.sobat_id || '-'}</div>
+                          <div className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5">
+                            <MapPin className="w-3 h-3 text-purple-500" />
+                            <span>Kec. {c.kecamatan} • <strong>{c.peran}</strong></span>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 align-top max-w-sm">
+                          <div className="font-bold text-purple-950 leading-snug">{c.kegiatan_nama}</div>
+                          <div className="text-[10px] text-slate-500 mt-1">
+                            Jangka Waktu: <span className="font-mono">{c.tanggal_mulai}</span> s.d. <span className="font-mono">{c.tanggal_selesai}</span>
+                          </div>
                           <button
                             type="button"
-                            onClick={() => handleToggleBastStatus(c.id)}
-                            className="text-[10px] font-bold text-purple-700 hover:underline"
+                            onClick={() => setExpandedContracts(p => ({ ...p, [c.id]: !p[c.id] }))}
+                            className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-extrabold text-[10px] transition"
                           >
-                            {String(c.status_bast || '').toLowerCase().includes('selesai') ? 'Buka BAST' : 'Sahkan BAST'}
+                            {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                            <span>Lihat {taskList.length} Uraian Tugas (Halaman 5)</span>
                           </button>
-                        )}
-                        {canVerifyPayment && (
-                          <button
-                            type="button"
-                            onClick={() => handleMarkCmsPaid(c.id)}
-                            className="text-[10px] font-bold text-emerald-700 hover:underline ml-1"
-                          >
-                            {String(c.status_bayar || '').includes('Sudah') ? 'Batal CMS' : 'Tandai Cair CMS'}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 align-top">
-                      <div className="flex flex-col gap-1.5 items-center">
-                        <button
-                          type="button"
-                          onClick={() => handlePreviewDoc('SPK', c)}
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-bold text-[10px] flex items-center justify-center gap-1 transition"
-                        >
-                          <Eye className="w-3 h-3" />
-                          <span>Generate SPK</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handlePreviewDoc('BAST', c)}
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-[10px] flex items-center justify-center gap-1 transition"
-                        >
-                          <FileCheck2 className="w-3 h-3" />
-                          <span>Generate BAST</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                        </td>
+                        <td className="py-3.5 px-4 align-top font-mono text-[10px] space-y-1">
+                          <div className="px-2 py-0.5 rounded bg-purple-50 border border-purple-100 text-purple-900 font-bold">
+                            SPK: {c.nomor_spk}
+                          </div>
+                          <div className="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-100 text-indigo-900 font-bold">
+                            BAST: {c.nomor_bast}
+                          </div>
+                          <div className="text-[9px] text-slate-400">
+                            Tgl SPK: {c.tanggal_spk || '-'} | BAST: {c.tanggal_bast || '-'}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 align-top text-right font-mono">
+                          <div className="font-extrabold text-slate-900">Rp {Number(c.honor_bruto || 0).toLocaleString('id-ID')}</div>
+                          <div className="text-[10px] text-emerald-700 font-bold">
+                            Netto: Rp {Number(c.honor_netto ?? c.honor_bruto ?? 0).toLocaleString('id-ID')}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 align-top text-center space-y-1.5">
+                          <div>
+                            <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              String(c.status_bast || '').toLowerCase().includes('selesai')
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-900'
+                            }`}>
+                              {c.status_bast}
+                            </span>
+                          </div>
+                          <div>
+                            <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              String(c.status_bayar || '').includes('Sudah')
+                                ? 'bg-blue-100 text-blue-900'
+                                : 'bg-slate-100 text-slate-700'
+                            }`}>
+                              {c.status_bayar}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-center gap-1 pt-0.5">
+                            {canApproveSpkBast && (
+                              <button
+                                type="button"
+                                onClick={() => handleToggleBastStatus(c.id)}
+                                className="text-[10px] font-bold text-purple-700 hover:underline"
+                              >
+                                {String(c.status_bast || '').toLowerCase().includes('selesai') ? 'Buka BAST' : 'Sahkan BAST'}
+                              </button>
+                            )}
+                            {canVerifyPayment && (
+                              <button
+                                type="button"
+                                onClick={() => handleMarkCmsPaid(c.id)}
+                                className="text-[10px] font-bold text-emerald-700 hover:underline ml-1"
+                              >
+                                {String(c.status_bayar || '').includes('Sudah') ? 'Batal CMS' : 'Cair CMS'}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 align-top">
+                          <div className="flex flex-col gap-1.5 items-center min-w-[125px]">
+                            <button
+                              type="button"
+                              onClick={() => handlePreviewDoc('SPK', c)}
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-bold text-[10px] flex items-center justify-center gap-1 transition"
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>SPK (5 Hal)</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handlePreviewDoc('BAST', c)}
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-[10px] flex items-center justify-center gap-1 transition"
+                            >
+                              <FileCheck2 className="w-3 h-3" />
+                              <span>Cetak BAST</span>
+                            </button>
+                            {canApproveSpkBast && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditContract(c)}
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-purple-950 font-extrabold text-[10px] flex items-center justify-center gap-1 transition"
+                              >
+                                <Edit3 className="w-3 h-3" />
+                                <span>Edit PPK / Orang</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+
+                      {/* EXPANDABLE DAFTAR URAIAN TUGAS */}
+                      {isExpanded && (
+                        <tr className="bg-slate-50/90">
+                          <td colSpan={6} className="p-4">
+                            <div className="rounded-2xl border border-indigo-200 bg-white overflow-x-auto">
+                              <div className="px-4 py-2 bg-indigo-50 border-b border-indigo-100 flex items-center justify-between text-[11px]">
+                                <span className="font-extrabold text-indigo-950">
+                                  Daftar Uraian Tugas pada SPK {c.nomor_spk} ({c.mitra_nama})
+                                </span>
+                                <span className="font-mono font-bold text-indigo-800">
+                                  {taskList.length} Item Pekerjaan
+                                </span>
+                              </div>
+                              <table className="w-full text-left text-[11px] border-collapse">
+                                <thead className="bg-slate-100 text-slate-700 font-bold text-[10px] uppercase">
+                                  <tr>
+                                    <th className="py-2 px-3 text-center w-10">No</th>
+                                    <th className="py-2 px-3">Uraian Tugas</th>
+                                    <th className="py-2 px-3">Jangka Waktu</th>
+                                    <th className="py-2 px-3 text-center">Target (Vol &amp; Satuan)</th>
+                                    <th className="py-2 px-3 text-right">Harga Satuan</th>
+                                    <th className="py-2 px-3 text-right">Nilai Perjanjian</th>
+                                    <th className="py-2 px-3">Beban Anggaran / Sumber</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {taskList.map((t, tIdx) => (
+                                    <tr key={t.id || tIdx}>
+                                      <td className="py-2 px-3 text-center font-mono">{tIdx + 1}.</td>
+                                      <td className="py-2 px-3 font-semibold text-slate-900">
+                                        {t.uraian_tugas}
+                                        <span className="ml-1.5 px-1.5 py-0.2 rounded bg-purple-100 text-purple-900 text-[9px] font-bold">
+                                          {t.peran}
+                                        </span>
+                                      </td>
+                                      <td className="py-2 px-3 text-slate-600">{t.jangka_waktu}</td>
+                                      <td className="py-2 px-3 text-center font-mono font-bold">
+                                        {t.volume} {t.satuan}
+                                      </td>
+                                      <td className="py-2 px-3 text-right font-mono">
+                                        Rp {Number(t.harga_satuan || 0).toLocaleString('id-ID')}
+                                      </td>
+                                      <td className="py-2 px-3 text-right font-mono font-extrabold text-purple-950">
+                                        Rp {Number(t.nilai_perjanjian || 0).toLocaleString('id-ID')}
+                                      </td>
+                                      <td className="py-2 px-3 font-mono text-[10px] text-slate-600">
+                                        <div>{t.beban_anggaran}</div>
+                                        {t.source_spj_id && (
+                                          <Link
+                                            to={`/pengajuan-spj/${t.source_spj_id}`}
+                                            className="text-purple-700 font-sans font-bold hover:underline"
+                                          >
+                                            ↗ Lihat Draft/SPJ Sumber
+                                          </Link>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
                 {filteredContracts.length === 0 && (
                   <tr>
                     <td colSpan={6} className="py-10 text-center text-slate-400">
-                      Belum ada kontrak penugasan mitra sesuai filter pencarian.
+                      Belum ada dokumen SPK/BAST untuk filter bulan ini.
                     </td>
                   </tr>
                 )}
@@ -722,7 +1070,7 @@ export default function MonitoringMitraPage() {
                   <th className="py-3.5 px-4">NIK / NPWP</th>
                   <th className="py-3.5 px-4">Wilayah Domisili</th>
                   <th className="py-3.5 px-4">Rekening Bank</th>
-                  <th className="py-3.5 px-4 text-center">Riwayat Tugas</th>
+                  <th className="py-3.5 px-4 text-center">Riwayat Kontrak</th>
                   <th className="py-3.5 px-4 text-center">Aksi</th>
                 </tr>
               </thead>
@@ -761,7 +1109,7 @@ export default function MonitoringMitraPage() {
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <span className="inline-block px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-900 font-bold text-[10px]">
-                          {stats.count} Kegiatan
+                          {stats.count} Bulan Kontrak
                         </span>
                         <div className="text-[10px] font-mono text-slate-500 mt-0.5">
                           Rp {stats.totalHonor.toLocaleString('id-ID')}
@@ -780,7 +1128,7 @@ export default function MonitoringMitraPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleDeleteMitra(m)}
+                              onClick={() => setDeleteMitraConfirm(m)}
                               className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 transition"
                               title="Hapus Mitra"
                             >
@@ -796,6 +1144,442 @@ export default function MonitoringMitraPage() {
                 })}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL PENGATURAN PENOMORAN SPK/BAST & IDENTITAS PPK (KHUSUS PPK) */}
+      {showNumberingModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl shadow-2xl border border-purple-200 w-full max-w-xl p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-purple-100 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">Pengaturan Penomoran SPK/BAST &amp; PPK</h3>
+                <p className="text-[11px] text-slate-500">Format resmi: 0112/SPK.6101/KP.200/02/2026</p>
+              </div>
+              <button onClick={() => setShowNumberingModal(false)} className="p-1.5 rounded-lg hover:bg-slate-100">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Nama PPK (PIHAK PERTAMA)</label>
+                  <input
+                    value={numberingForm.ppk_nama}
+                    onChange={(e) => setNumberingForm(p => ({ ...p, ppk_nama: e.target.value }))}
+                    className="w-full px-3 py-2 border border-purple-200 rounded-xl font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Alamat Kantor BPS</label>
+                  <input
+                    value={numberingForm.ppk_alamat}
+                    onChange={(e) => setNumberingForm(p => ({ ...p, ppk_alamat: e.target.value }))}
+                    className="w-full px-3 py-2 border border-purple-200 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Kode Klasifikasi SPK</label>
+                  <input
+                    value={numberingForm.kode_spk}
+                    onChange={(e) => setNumberingForm(p => ({ ...p, kode_spk: e.target.value }))}
+                    className="w-full px-3 py-2 border border-purple-200 rounded-xl font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Kode Klasifikasi BAST</label>
+                  <input
+                    value={numberingForm.kode_bast}
+                    onChange={(e) => setNumberingForm(p => ({ ...p, kode_bast: e.target.value }))}
+                    className="w-full px-3 py-2 border border-purple-200 rounded-xl font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3">
+                <p className="font-extrabold text-indigo-950">Penomoran Otomatis Kontrak Bulan Terpilih</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Bulan &amp; Tahun</label>
+                    <input
+                      type="month"
+                      value={numberingForm.target_bulan}
+                      onChange={(e) => setNumberingForm(p => ({ ...p, target_bulan: e.target.value }))}
+                      className="w-full px-3 py-2 bg-white border border-indigo-200 rounded-xl font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Nomor Urut Awal (4 digit)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={numberingForm.start_seq}
+                      onChange={(e) => setNumberingForm(p => ({ ...p, start_seq: Number(e.target.value) }))}
+                      className="w-full px-3 py-2 bg-white border border-indigo-200 rounded-xl font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Tanggal TTD SPK</label>
+                    <input
+                      type="date"
+                      value={numberingForm.tanggal_spk_bulan}
+                      onChange={(e) => setNumberingForm(p => ({ ...p, tanggal_spk_bulan: e.target.value }))}
+                      className="w-full px-3 py-2 bg-white border border-indigo-200 rounded-xl font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Tanggal Penyerahan BAST</label>
+                    <input
+                      type="date"
+                      value={numberingForm.tanggal_bast_bulan}
+                      onChange={(e) => setNumberingForm(p => ({ ...p, tanggal_bast_bulan: e.target.value }))}
+                      className="w-full px-3 py-2 bg-white border border-indigo-200 rounded-xl font-mono"
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] font-mono text-indigo-900">
+                  Contoh nomor: <strong>{formatSpkNumber(numberingForm.start_seq, numberingForm.target_bulan, numberingForm)}</strong>
+                </p>
+              </div>
+
+              <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => handleSaveNumberingSettings(false)}
+                  className="px-4 py-2 rounded-xl border border-purple-200 text-purple-900 font-bold hover:bg-purple-50"
+                >
+                  Simpan Format Saja
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveNumberingSettings(true)}
+                  className="px-5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold shadow-md"
+                >
+                  Terapkan Nomor &amp; Tanggal ke Bulan {numberingForm.target_bulan}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL EDIT SPK, BAST, PETUGAS & DAFTAR URAIAN TUGAS (KHUSUS PPK) */}
+      {editingContract && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl shadow-2xl border border-purple-200 w-full max-w-4xl max-h-[92vh] overflow-y-auto p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-purple-100 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Kendali PPK: Edit Petugas, Penomoran &amp; Daftar Uraian Tugas SPK/BAST
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  PPK dapat mengganti Mitra Statistik (orang), mengubah Nomor SPK/BAST, mengedit item Lampiran, atau memisah kontrak per bulan.
+                </p>
+              </div>
+              <button onClick={() => setEditingContract(null)} className="p-1.5 rounded-lg hover:bg-slate-100">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditedContract} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-purple-50/60 border border-purple-200">
+                <div>
+                  <label className="font-bold text-purple-950 block mb-1">Pilih / Ganti Orang (Mitra Statistik) *</label>
+                  <select
+                    value={editingContract.mitra_id}
+                    onChange={(e) => {
+                      const m = mitraList.find(x => x.id === e.target.value);
+                      setEditingContract(prev => ({
+                        ...prev,
+                        mitra_id: e.target.value,
+                        mitra_nama: m?.nama || prev.mitra_nama,
+                        sobat_id: m?.sobat_id || prev.sobat_id,
+                        kecamatan: m?.kecamatan || prev.kecamatan
+                      }));
+                    }}
+                    className="w-full px-3 py-2 bg-white border border-purple-300 rounded-xl font-bold"
+                  >
+                    {mitraList.map(m => (
+                      <option key={m.id} value={m.id}>
+                        {m.nama} — Kec. {m.kecamatan} ({m.sobat_id})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Nomor SPK (Diatur PPK) *</label>
+                  <input
+                    required
+                    value={editingContract.nomor_spk}
+                    onChange={(e) => setEditingContract(p => ({ ...p, nomor_spk: e.target.value }))}
+                    className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl font-mono font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Nomor BAST *</label>
+                  <input
+                    required
+                    value={editingContract.nomor_bast}
+                    onChange={(e) => setEditingContract(p => ({ ...p, nomor_bast: e.target.value }))}
+                    className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl font-mono font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Periode Bulan Kontrak</label>
+                  <input
+                    type="month"
+                    value={editingContract.periode_bulan}
+                    onChange={(e) => setEditingContract(p => ({ ...p, periode_bulan: e.target.value }))}
+                    className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl font-mono font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Tanggal TTD SPK</label>
+                  <input
+                    type="date"
+                    value={editingContract.tanggal_spk || ''}
+                    onChange={(e) => setEditingContract(p => ({ ...p, tanggal_spk: e.target.value }))}
+                    className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Tanggal Penyerahan BAST</label>
+                  <input
+                    type="date"
+                    value={editingContract.tanggal_bast || ''}
+                    onChange={(e) => setEditingContract(p => ({ ...p, tanggal_bast: e.target.value }))}
+                    className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Editor Baris Daftar Uraian Tugas */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-extrabold text-slate-900">Daftar Uraian Tugas (Lampiran SPK &amp; Tabel BAST)</h4>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditingContract(prev => ({
+                        ...prev,
+                        daftar_tugas: [
+                          ...(prev.daftar_tugas || []),
+                          {
+                            id: `tgs-add-${Date.now()}`,
+                            source_spj_id: '',
+                            uraian_tugas: 'Uraian Tugas Pendataan / Pemeriksaan Tambahan',
+                            peran: 'PPL',
+                            jangka_waktu: `1 - 28 ${formatPeriodeBulanLabel(prev.periode_bulan)}`,
+                            tanggal_mulai: `${prev.periode_bulan}-01`,
+                            tanggal_selesai: `${prev.periode_bulan}-28`,
+                            volume: 1,
+                            satuan: 'Dokumen',
+                            harga_satuan: 48000,
+                            nilai_perjanjian: 48000,
+                            beban_anggaran: '054.01.GG.2903.BMA.009.005.A.521213',
+                            keterangan: ''
+                          }
+                        ]
+                      }))
+                    }
+                    className="px-3 py-1 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold text-[11px]"
+                  >
+                    + Tambah Baris Tugas
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto rounded-2xl border border-purple-100">
+                  <table className="w-full text-left text-[11px] border-collapse">
+                    <thead className="bg-purple-50 text-purple-950 font-bold text-[10px]">
+                      <tr>
+                        <th className="py-2 px-2">Uraian Tugas</th>
+                        <th className="py-2 px-2 w-20">Peran</th>
+                        <th className="py-2 px-2 w-32">Jangka Waktu</th>
+                        <th className="py-2 px-2 w-16 text-center">Vol</th>
+                        <th className="py-2 px-2 w-24">Satuan</th>
+                        <th className="py-2 px-2 w-24 text-right">Harga Sat.</th>
+                        <th className="py-2 px-2 w-40">Beban Anggaran</th>
+                        <th className="py-2 px-2 w-10 text-center">Hapus</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-purple-50">
+                      {(editingContract.daftar_tugas || []).map((t, idx) => (
+                        <tr key={t.id || idx}>
+                          <td className="py-1.5 px-2">
+                            <input
+                              value={t.uraian_tugas}
+                              onChange={(e) =>
+                                setEditingContract(prev => ({
+                                  ...prev,
+                                  daftar_tugas: prev.daftar_tugas.map((item, i) =>
+                                    i === idx ? { ...item, uraian_tugas: e.target.value } : item
+                                  )
+                                }))
+                              }
+                              className="w-full min-w-[180px] px-2 py-1 border border-slate-200 rounded"
+                            />
+                          </td>
+                          <td className="py-1.5 px-2">
+                            <select
+                              value={t.peran || 'PPL'}
+                              onChange={(e) =>
+                                setEditingContract(prev => ({
+                                  ...prev,
+                                  daftar_tugas: prev.daftar_tugas.map((item, i) =>
+                                    i === idx ? { ...item, peran: e.target.value } : item
+                                  )
+                                }))
+                              }
+                              className="w-full px-1.5 py-1 border border-slate-200 rounded"
+                            >
+                              <option value="PPL">PPL</option>
+                              <option value="PML">PML</option>
+                            </select>
+                          </td>
+                          <td className="py-1.5 px-2">
+                            <input
+                              value={t.jangka_waktu || ''}
+                              onChange={(e) =>
+                                setEditingContract(prev => ({
+                                  ...prev,
+                                  daftar_tugas: prev.daftar_tugas.map((item, i) =>
+                                    i === idx ? { ...item, jangka_waktu: e.target.value } : item
+                                  )
+                                }))
+                              }
+                              className="w-full px-2 py-1 border border-slate-200 rounded"
+                            />
+                          </td>
+                          <td className="py-1.5 px-2">
+                            <input
+                              type="number"
+                              min="0"
+                              value={t.volume}
+                              onChange={(e) => {
+                                const vol = Number(e.target.value);
+                                setEditingContract(prev => ({
+                                  ...prev,
+                                  daftar_tugas: prev.daftar_tugas.map((item, i) =>
+                                    i === idx ? { ...item, volume: vol, nilai_perjanjian: vol * Number(item.harga_satuan || 0) } : item
+                                  )
+                                }));
+                              }}
+                              className="w-16 px-1.5 py-1 border border-slate-200 rounded text-center font-mono"
+                            />
+                          </td>
+                          <td className="py-1.5 px-2">
+                            <input
+                              value={t.satuan}
+                              onChange={(e) =>
+                                setEditingContract(prev => ({
+                                  ...prev,
+                                  daftar_tugas: prev.daftar_tugas.map((item, i) =>
+                                    i === idx ? { ...item, satuan: e.target.value } : item
+                                  )
+                                }))
+                              }
+                              className="w-24 px-1.5 py-1 border border-slate-200 rounded"
+                            />
+                          </td>
+                          <td className="py-1.5 px-2">
+                            <input
+                              type="number"
+                              min="0"
+                              value={t.harga_satuan}
+                              onChange={(e) => {
+                                const hrg = Number(e.target.value);
+                                setEditingContract(prev => ({
+                                  ...prev,
+                                  daftar_tugas: prev.daftar_tugas.map((item, i) =>
+                                    i === idx ? { ...item, harga_satuan: hrg, nilai_perjanjian: Number(item.volume || 0) * hrg } : item
+                                  )
+                                }));
+                              }}
+                              className="w-24 px-1.5 py-1 border border-slate-200 rounded text-right font-mono"
+                            />
+                          </td>
+                          <td className="py-1.5 px-2">
+                            <input
+                              value={t.beban_anggaran || ''}
+                              onChange={(e) =>
+                                setEditingContract(prev => ({
+                                  ...prev,
+                                  daftar_tugas: prev.daftar_tugas.map((item, i) =>
+                                    i === idx ? { ...item, beban_anggaran: e.target.value } : item
+                                  )
+                                }))
+                              }
+                              className="w-full px-1.5 py-1 border border-slate-200 rounded font-mono text-[10px]"
+                            />
+                          </td>
+                          <td className="py-1.5 px-2 text-center">
+                            <button
+                              type="button"
+                              disabled={(editingContract.daftar_tugas || []).length <= 1}
+                              onClick={() =>
+                                setEditingContract(prev => ({
+                                  ...prev,
+                                  daftar_tugas: prev.daftar_tugas.filter((_, i) => i !== idx)
+                                }))
+                              }
+                              className="p-1 text-rose-600 hover:bg-rose-50 rounded disabled:opacity-30"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Salin / Pisah ke Bulan Lain */}
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-slate-700">
+                  Pisah / Duplikasi Kontrak untuk Bulan Lain:
+                </span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="month"
+                    value={splitTargetMonth}
+                    onChange={(e) => setSplitTargetMonth(e.target.value)}
+                    className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSplitContractToNextMonth}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold text-[11px] flex items-center gap-1"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>Salin ke Bulan Ini</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-purple-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingContract(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-extrabold shadow-md"
+                >
+                  Simpan Perubahan SPK &amp; BAST
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -833,19 +1617,18 @@ export default function MonitoringMitraPage() {
                   />
                 </div>
                 <div>
+                  <label className="font-bold text-slate-700 block mb-1">Pekerjaan (di SPK)</label>
+                  <input
+                    value={mitraForm.pekerjaan || 'Wiraswasta'}
+                    onChange={(e) => setMitraForm(p => ({ ...p, pekerjaan: e.target.value }))}
+                    className="w-full px-3 py-2 border border-purple-200 rounded-xl"
+                  />
+                </div>
+                <div>
                   <label className="font-bold text-slate-700 block mb-1">NIK KTP</label>
                   <input
                     value={mitraForm.nik}
                     onChange={(e) => setMitraForm(p => ({ ...p, nik: e.target.value }))}
-                    className="w-full px-3 py-2 border border-purple-200 rounded-xl font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">NPWP (Opsional)</label>
-                  <input
-                    value={mitraForm.npwp}
-                    onChange={(e) => setMitraForm(p => ({ ...p, npwp: e.target.value }))}
-                    placeholder="Kosongkan jika Non-NPWP"
                     className="w-full px-3 py-2 border border-purple-200 rounded-xl font-mono"
                   />
                 </div>
@@ -892,10 +1675,11 @@ export default function MonitoringMitraPage() {
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">No. HP / WhatsApp</label>
+                  <label className="font-bold text-slate-700 block mb-1">NPWP (Opsional)</label>
                   <input
-                    value={mitraForm.no_hp}
-                    onChange={(e) => setMitraForm(p => ({ ...p, no_hp: e.target.value }))}
+                    value={mitraForm.npwp}
+                    onChange={(e) => setMitraForm(p => ({ ...p, npwp: e.target.value }))}
+                    placeholder="Kosongkan jika Non-NPWP"
                     className="w-full px-3 py-2 border border-purple-200 rounded-xl font-mono"
                   />
                 </div>
@@ -908,13 +1692,12 @@ export default function MonitoringMitraPage() {
                   >
                     <option value="PPL">PPL (Petugas Pendataan Lapangan)</option>
                     <option value="PML">PML (Petugas Pemeriksa Lapangan)</option>
-                    <option value="Pengolahan">Petugas Pengolahan / Entri</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Alamat Lengkap</label>
+                <label className="font-bold text-slate-700 block mb-1">Alamat Lengkap (Dusun, Desa, Kecamatan — tercetak di SPK/BAST)</label>
                 <input
                   value={mitraForm.alamat}
                   onChange={(e) => setMitraForm(p => ({ ...p, alamat: e.target.value }))}
@@ -942,14 +1725,47 @@ export default function MonitoringMitraPage() {
         </div>
       )}
 
-      {/* MODAL BUAT KONTRAK SPK & BAST BARU */}
+      {/* MODAL KONFIRMASI HAPUS MITRA IN-APP */}
+      {deleteMitraConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4 border border-rose-100">
+            <h3 className="text-sm font-extrabold text-slate-900">Hapus Profil Mitra?</h3>
+            <p className="text-xs text-slate-600">
+              Yakin ingin menghapus mitra <strong>{deleteMitraConfirm.nama}</strong> dari database?
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteMitraConfirm(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteMitra}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+              >
+                Ya, Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL BUAT / TAMBAH URAIAN TUGAS SPK & BAST */}
       {showContractModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
           <div className="bg-white rounded-3xl shadow-2xl border border-purple-200 w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-purple-100 pb-3">
-              <h3 className="text-base font-extrabold text-slate-900">
-                Buat Penugasan & Otomatisasi SPK / BAST Mitra
-              </h3>
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Tambah Uraian Tugas ke SPK &amp; BAST Bulanan
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Jika Mitra sudah punya kontrak pada bulan dipilih, tugas baru otomatis digabungkan ke Lampiran SPK bulan tersebut.
+                </p>
+              </div>
               <button onClick={() => setShowContractModal(false)} className="p-1.5 rounded-lg hover:bg-slate-100">
                 <X className="w-4 h-4" />
               </button>
@@ -978,6 +1794,18 @@ export default function MonitoringMitraPage() {
                 </div>
 
                 <div>
+                  <label className="font-bold text-slate-700 block mb-1">Periode Bulan SPK &amp; BAST</label>
+                  <input
+                    type="month"
+                    value={contractForm.periode_bulan}
+                    onChange={(e) => setContractForm(p => ({ ...p, periode_bulan: e.target.value }))}
+                    className="w-full px-3 py-2 border border-purple-200 rounded-xl font-mono font-bold"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
                   <label className="font-bold text-slate-700 block mb-1">Sumber Akun RPD / POK</label>
                   <select
                     value={contractForm.pok_account_id}
@@ -988,7 +1816,8 @@ export default function MonitoringMitraPage() {
                         pok_account_id: e.target.value,
                         kegiatan_nama: acc ? `${acc.outputNama} — ${acc.items?.[0]?.deskripsi || acc.namaAkun}` : p.kegiatan_nama,
                         tim_kerja: acc?.timKerja || p.tim_kerja,
-                        kode_akun: acc?.kodeAkun || p.kode_akun
+                        kode_akun: acc?.kodeAkun || p.kode_akun,
+                        beban_anggaran: formatBebanAnggaranFromPok(acc)
                       }));
                     }}
                     className="w-full px-3 py-2 border border-purple-200 rounded-xl"
@@ -1003,10 +1832,19 @@ export default function MonitoringMitraPage() {
                       ))}
                   </select>
                 </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Beban Anggaran</label>
+                  <input
+                    value={contractForm.beban_anggaran}
+                    onChange={(e) => setContractForm(p => ({ ...p, beban_anggaran: e.target.value }))}
+                    className="w-full px-3 py-2 border border-purple-200 rounded-xl font-mono"
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Nama Kegiatan pada SPK & BAST *</label>
+                <label className="font-bold text-slate-700 block mb-1">Uraian Tugas (Kolom 2 Lampiran SPK &amp; BAST) *</label>
                 <input
                   required
                   value={contractForm.kegiatan_nama}
@@ -1015,45 +1853,55 @@ export default function MonitoringMitraPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Peran di Kegiatan</label>
+                  <label className="font-bold text-slate-700 block mb-1">Peran</label>
                   <select
                     value={contractForm.peran}
                     onChange={(e) => setContractForm(p => ({ ...p, peran: e.target.value }))}
                     className="w-full px-3 py-2 border border-purple-200 rounded-xl"
                   >
-                    <option value="PPL">PPL (Petugas Lapangan)</option>
-                    <option value="PML">PML (Pengawas Lapangan)</option>
-                    <option value="Pengolahan">Petugas Pengolahan</option>
+                    <option value="PPL">PPL</option>
+                    <option value="PML">PML</option>
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Tim Kerja</label>
+                  <label className="font-bold text-slate-700 block mb-1">Volume</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={contractForm.volume}
+                    onChange={(e) => setContractForm(p => ({ ...p, volume: Number(e.target.value) }))}
+                    className="w-full px-3 py-2 border border-purple-200 rounded-xl font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Satuan</label>
                   <select
-                    value={contractForm.tim_kerja}
-                    onChange={(e) => setContractForm(p => ({ ...p, tim_kerja: e.target.value }))}
+                    value={contractForm.satuan}
+                    onChange={(e) => setContractForm(p => ({ ...p, satuan: e.target.value }))}
                     className="w-full px-3 py-2 border border-purple-200 rounded-xl"
                   >
-                    {TIM_KERJA_LIST.map(t => (
-                      <option key={t.id} value={t.id}>{t.nama}</option>
+                    {SATUAN_PEKERJAAN_OPTIONS.map(s => (
+                      <option key={s} value={s}>{s}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Target Beban / Volume</label>
+                  <label className="font-bold text-slate-700 block mb-1">Harga Satuan (Rp)</label>
                   <input
-                    value={contractForm.target_volume}
-                    onChange={(e) => setContractForm(p => ({ ...p, target_volume: e.target.value }))}
-                    placeholder="Contoh: 10 Ruta / 4 BS"
-                    className="w-full px-3 py-2 border border-purple-200 rounded-xl"
+                    type="number"
+                    min="0"
+                    value={contractForm.harga_satuan}
+                    onChange={(e) => setContractForm(p => ({ ...p, harga_satuan: Number(e.target.value) }))}
+                    className="w-full px-3 py-2 border border-purple-200 rounded-xl font-mono font-bold"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Tanggal Mulai Kontrak (SPK)</label>
+                  <label className="font-bold text-slate-700 block mb-1">Tanggal Mulai Tugas</label>
                   <input
                     type="date"
                     value={contractForm.tanggal_mulai}
@@ -1062,7 +1910,7 @@ export default function MonitoringMitraPage() {
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Batas Waktu Kontrak / Tgl BAST</label>
+                  <label className="font-bold text-slate-700 block mb-1">Tanggal Selesai Tugas</label>
                   <input
                     type="date"
                     value={contractForm.tanggal_selesai}
@@ -1070,24 +1918,13 @@ export default function MonitoringMitraPage() {
                     className="w-full px-3 py-2 border border-purple-200 rounded-xl font-mono"
                   />
                 </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Penanggung Jawab (PJ)</label>
-                  <input
-                    value={contractForm.pj_nama}
-                    onChange={(e) => setContractForm(p => ({ ...p, pj_nama: e.target.value }))}
-                    className="w-full px-3 py-2 border border-purple-200 rounded-xl"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Nilai Honor Bruto (Rp)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={contractForm.honor_bruto}
-                    onChange={(e) => setContractForm(p => ({ ...p, honor_bruto: e.target.value }))}
-                    className="w-full px-3 py-2 border border-purple-200 rounded-xl font-mono font-bold"
-                  />
-                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-purple-50 text-purple-950 font-bold flex items-center justify-between">
+                <span>Nilai Perjanjian Otomatis (Volume × Harga Satuan):</span>
+                <span className="font-mono text-sm">
+                  Rp {(Number(contractForm.volume || 0) * Number(contractForm.harga_satuan || 0)).toLocaleString('id-ID')}
+                </span>
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-purple-100">
@@ -1102,7 +1939,7 @@ export default function MonitoringMitraPage() {
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold shadow-md"
                 >
-                  Generate SPK & BAST
+                  Simpan ke SPK &amp; BAST
                 </button>
               </div>
             </form>
@@ -1113,11 +1950,11 @@ export default function MonitoringMitraPage() {
       {/* MODAL PRATINJAU & CETAK / UNDUH DOKUMEN SPK & BAST */}
       {previewModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-purple-200 w-full max-w-4xl h-[90vh] flex flex-col overflow-hidden">
+          <div className="bg-white rounded-3xl shadow-2xl border border-purple-200 w-full max-w-5xl h-[92vh] flex flex-col overflow-hidden">
             <div className="px-5 py-3.5 bg-gradient-to-r from-[#250b52] to-[#4c1d95] text-white flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-extrabold">
-                  Pratinjau Dokumen Otomatis: {previewModal.kind} ({previewModal.contract?.mitra_nama})
+                  Pratinjau Dokumen Resmi: {previewModal.kind} ({previewModal.contract?.mitra_nama} • {formatPeriodeBulanLabel(previewModal.contract?.periode_bulan)})
                 </h3>
                 <p className="text-[11px] text-purple-200 font-mono">
                   {previewModal.kind === 'SPK' ? previewModal.contract?.nomor_spk : previewModal.contract?.nomor_bast}
@@ -1137,7 +1974,7 @@ export default function MonitoringMitraPage() {
                   onClick={() =>
                     downloadWordDocument(
                       previewModal.html,
-                      `${previewModal.kind}_${previewModal.contract?.mitra_nama || 'Mitra'}.doc`
+                      `${previewModal.kind}_${previewModal.contract?.periode_bulan || ''}_${previewModal.contract?.mitra_nama || 'Mitra'}.doc`
                     )
                   }
                   className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs flex items-center gap-1.5"

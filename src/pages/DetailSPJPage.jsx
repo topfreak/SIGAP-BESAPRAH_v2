@@ -22,7 +22,8 @@ import {
   Users2,
   Banknote,
   ExternalLink,
-  X
+  X,
+  Pencil
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
@@ -66,14 +67,24 @@ export default function DetailSPJPage() {
     return cur === 'LS' || cur === 'GUP' ? cur : '';
   });
 
+  // Nomor SPM Resmi SAKTI (Khusus diisi PPSPM di Meja PPSPM)
+  const [inputNoSpm, setInputNoSpm] = useState(() => transaction?.no_spm_spp || '');
+
   useEffect(() => {
     setDocVerifyMap(transaction?.doc_verify_status || {});
     const cur = transaction?.mekanisme_ls_gup;
     setSelectedMekanisme(cur === 'LS' || cur === 'GUP' ? cur : '');
-  }, [transaction?.id, transaction?.doc_verify_status, transaction?.mekanisme_ls_gup]);
+    setInputNoSpm(transaction?.no_spm_spp || '');
+  }, [transaction?.id, transaction?.doc_verify_status, transaction?.mekanisme_ls_gup, transaction?.no_spm_spp]);
 
   const canVerifyDocs = ['superadmin', 'ppk', 'bendahara', 'ppspm', 'kpa'].includes(currentUser?.role);
   const canReuploadDocs = ['Draft', 'Perlu Perbaikan'].includes(transaction?.status_dokumen) || currentUser?.role === 'superadmin';
+  const canInputSpmNumber = currentUser?.role === 'ppspm' || currentUser?.role === 'superadmin';
+  const canEditSpj =
+    currentUser?.role === 'superadmin' ||
+    (['Draft', 'Perlu Perbaikan'].includes(transaction?.status_dokumen) &&
+      ['pj_kegiatan', 'pegawai', 'ppk'].includes(currentUser?.role)) ||
+    (['Di PPK', 'Di Bendahara'].includes(transaction?.status_dokumen) && currentUser?.role === 'ppk');
 
   const handleReuploadDoc = async (docName, e) => {
     const file = e.target.files?.[0];
@@ -309,14 +320,32 @@ export default function DetailSPJPage() {
     setTimeout(() => setSuccessNotice(''), 4000);
   };
 
-  // PPSPM klik Setuju -> SPM Terbit -> Masuk fase Pencairan (LS: H+2 Hari Kerja | GUP: Hari H eksekusi Bendahara)
+  // PPSPM klik Setuju -> Wajib isi Nomor SPM Resmi dari SAKTI -> Masuk fase Pencairan (LS: H+2 HK | GUP: Hari H)
   const handleApprovePPSPM = () => {
     if (!ensureNoRejectedDocs('menerbitkan SPM di Meja PPSPM')) return;
+    if (!canInputSpmNumber) {
+      showInAppNotice(
+        'Khusus Wewenang PPSPM',
+        'Pengisian Nomor SPM Resmi dari SAKTI dan penerbitan SPM hanya dapat dilakukan oleh Pejabat Penandatangan SPM (PPSPM).',
+        'error'
+      );
+      return;
+    }
+    const cleanNoSpm = inputNoSpm.trim();
+    if (!cleanNoSpm) {
+      showInAppNotice(
+        'Nomor SPM SAKTI Wajib Diisi',
+        'Nomor SPM berasal dari aplikasi SAKTI. Mohon ketikkan Nomor SPM resmi pada kolom di Panel Meja PPSPM sebelum klik Setujui & Terbitkan SPM.',
+        'warning'
+      );
+      return;
+    }
     const todayISO = new Date().toISOString().split('T')[0];
     const mech = transaction.mekanisme_ls_gup === 'GUP' ? 'GUP' : 'LS';
     const sched = computeDisbursementSchedule(mech, todayISO);
 
     updateTransactionStatus(transaction.id, {
+      no_spm_spp: cleanNoSpm,
       status_dokumen: 'Menunggu Pencairan',
       posisi_dokumen: 'Menunggu Pencairan',
       meja_berkas: sched.mejaText,
@@ -325,24 +354,24 @@ export default function DetailSPJPage() {
       estimasi_cair_tanggal: sched.estimasiCairTanggal,
       jadwal_cair_label: sched.labelJadwal,
       review_ppspm: reviewNote
-        ? `SPM Disetujui PPSPM (${mech}): ${reviewNote}. ${sched.keterangan}`
-        : `SPM resmi diterbitkan PPSPM (${mech}). ${sched.keterangan}`
+        ? `SPM SAKTI No. ${cleanNoSpm} disetujui PPSPM (${mech}): ${reviewNote}. ${sched.keterangan}`
+        : `SPM SAKTI No. ${cleanNoSpm} resmi diterbitkan PPSPM (${mech}). ${sched.keterangan}`
     });
 
     addNotification({
       title: mech === 'GUP'
-        ? `SPM GUP Disetujui — Siap Dicairkan Hari Ini (Hari H)`
-        : `SPM LS Terbit — Jadwal Pencairan H+2 (${formatTanggalID(sched.estimasiCairTanggal)})`,
-      message: `PPSPM menerbitkan SPM No. ${noSpm} (${mech}). ${sched.keterangan}`,
+        ? `SPM GUP ${cleanNoSpm} Disetujui — Siap Dicairkan Hari Ini (Hari H)`
+        : `SPM LS ${cleanNoSpm} Terbit — Jadwal Pencairan H+2 (${formatTanggalID(sched.estimasiCairTanggal)})`,
+      message: `PPSPM menerbitkan SPM SAKTI No. ${cleanNoSpm} (${mech}) untuk "${transaction.uraian_kegiatan}". ${sched.keterangan}`,
       type: mech === 'GUP' ? 'success' : 'info',
       category: 'pencairan',
       targetRole: ['bendahara', 'ppk', 'kpa', 'superadmin'],
-      no_spm: noSpm,
+      no_spm: cleanNoSpm,
       transactionId: transaction.id,
       link: `/pengajuan-spj/${transaction.id}`
     });
 
-    setSuccessNotice(`SPM resmi diterbitkan PPSPM (${mech}). ${sched.keterangan}`);
+    setSuccessNotice(`SPM SAKTI No. ${cleanNoSpm} resmi diterbitkan PPSPM (${mech}). ${sched.keterangan}`);
     setReviewNote('');
     setTimeout(() => setSuccessNotice(''), 5000);
   };
@@ -464,13 +493,24 @@ export default function DetailSPJPage() {
           <span>Kembali ke Daftar SPJ</span>
         </Link>
 
-        <button
-          onClick={() => window.print()}
-          className="px-3.5 py-1.5 rounded-xl border border-purple-200 text-purple-900 bg-white hover:bg-purple-50 font-bold text-xs flex items-center gap-1.5 shadow-2xs self-start"
-        >
-          <Printer className="w-3.5 h-3.5" />
-          <span>Cetak Lembar Kontrol</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          {canEditSpj && (
+            <Link
+              to={`/pengajuan-spj/baru?edit=${transaction.id}`}
+              className="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-purple-950 font-extrabold text-xs flex items-center gap-1.5 shadow-xs transition"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              <span>Edit SPJ (Orang / Volume / Dana)</span>
+            </Link>
+          )}
+          <button
+            onClick={() => window.print()}
+            className="px-3.5 py-1.5 rounded-xl border border-purple-200 text-purple-900 bg-white hover:bg-purple-50 font-bold text-xs flex items-center gap-1.5 shadow-2xs"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Cetak Lembar Kontrol</span>
+          </button>
+        </div>
       </div>
 
       {/* Success Banner */}
@@ -486,9 +526,27 @@ export default function DetailSPJPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-mono font-bold bg-amber-400 text-purple-950 px-2 py-0.5 rounded-md">
-                {transaction.no_spm_spp || transaction.no_pengajuan}
-              </span>
+              {transaction.no_spm_spp ? (
+                <>
+                  <span className="text-xs font-mono font-bold bg-amber-400 text-purple-950 px-2 py-0.5 rounded-md">
+                    SPM: {transaction.no_spm_spp}
+                  </span>
+                  {transaction.no_pengajuan && transaction.no_pengajuan !== transaction.no_spm_spp && (
+                    <span className="text-[10px] font-mono bg-white/10 text-purple-200 px-2 py-0.5 rounded-md">
+                      Reg: {transaction.no_pengajuan}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <>
+                  <span className="text-xs font-mono font-bold bg-amber-400 text-purple-950 px-2 py-0.5 rounded-md">
+                    {transaction.no_pengajuan || 'DRAFT-SPJ'}
+                  </span>
+                  <span className="text-[10px] font-bold bg-white/15 text-amber-200 px-2 py-0.5 rounded-md">
+                    Belum Terbit SPM (Khusus PPSPM)
+                  </span>
+                </>
+              )}
               <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-md ${
                 isMechanismSet ? 'bg-white/15 text-emerald-200' : 'bg-white/10 text-purple-200'
               }`}>
@@ -590,8 +648,10 @@ export default function DetailSPJPage() {
             <p className="text-[10px] font-mono text-slate-500">NIP: {transaction.pj_kegiatan_nip || '-'} • Tim {transaction.tim_kerja}</p>
           </div>
           <div className="p-3 rounded-2xl bg-indigo-50/50 border border-indigo-100">
-            <span className="text-[10px] font-bold uppercase text-indigo-800 block">Pengawas / Koordinator</span>
-            <p className="font-extrabold text-slate-900 mt-0.5">{personel?.pengawas?.nama || transaction.pj_nama}</p>
+            <span className="text-[10px] font-bold uppercase text-indigo-800 block">Jenis Peran & Pengawas</span>
+            <p className="font-extrabold text-slate-900 mt-0.5">
+              {personel?.jenis_peran_petugas ? `Mode ${personel.jenis_peran_petugas}` : (personel?.pengawas?.nama || transaction.pj_nama)}
+            </p>
             <p className="text-[10px] text-slate-500">Penginput Draf: {transaction.pengaju_nama || transaction.pj_nama}</p>
           </div>
           <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
@@ -603,11 +663,52 @@ export default function DetailSPJPage() {
             </p>
             {personel?.petugas_lapangan?.length > 0 && (
               <p className="text-[10px] text-slate-600 truncate mt-0.5">
-                {personel.petugas_lapangan.map(p => `${p.nama} (${p.kecamatan})`).join(', ')}
+                {personel.petugas_lapangan.map(p => `${p.nama} (${p.peran_kegiatan || 'Petugas'})`).join(', ')}
               </p>
             )}
           </div>
         </div>
+
+        {personel?.petugas_lapangan?.length > 0 && (
+          <div className="overflow-x-auto rounded-2xl border border-purple-100 mt-2">
+            <table className="w-full text-left text-[11px] border-collapse">
+              <thead className="bg-purple-50 text-purple-950 font-bold text-[10px] uppercase">
+                <tr>
+                  <th className="py-2 px-3">Nama Petugas</th>
+                  <th className="py-2 px-3">Kategori</th>
+                  <th className="py-2 px-3">Peran</th>
+                  <th className="py-2 px-3 text-center">Volume & Satuan</th>
+                  <th className="py-2 px-3 text-right">Harga Satuan</th>
+                  <th className="py-2 px-3 text-right">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-purple-50">
+                {personel.petugas_lapangan.map((p, i) => (
+                  <tr key={p.uid || i}>
+                    <td className="py-1.5 px-3 font-bold text-slate-800">{p.nama}</td>
+                    <td className="py-1.5 px-3">
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                        p.isMitra ? 'bg-purple-100 text-purple-900' : 'bg-indigo-100 text-indigo-900'
+                      }`}>
+                        {p.isMitra ? 'Mitra Statistik' : 'Pegawai Organik'}
+                      </span>
+                    </td>
+                    <td className="py-1.5 px-3 font-semibold text-amber-900">{p.peran_kegiatan || personel?.jenis_peran_petugas || 'PPL'}</td>
+                    <td className="py-1.5 px-3 text-center font-mono">
+                      {p.volume ? `${p.volume} ${p.satuan || 'Dokumen'}` : (p.target_volume || '-')}
+                    </td>
+                    <td className="py-1.5 px-3 text-right font-mono">
+                      Rp {Number(p.harga_satuan || 0).toLocaleString('id-ID')}
+                    </td>
+                    <td className="py-1.5 px-3 text-right font-mono font-bold text-purple-950">
+                      Rp {Number(p.nominal_honor || 0).toLocaleString('id-ID')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* ===================================================================== */}
@@ -788,26 +889,52 @@ export default function DetailSPJPage() {
               )}
 
               {transaction.status_dokumen === 'Di PPSPM' && (
-                <>
-                  <button
-                    onClick={handleApprovePPSPM}
-                    className="px-6 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs flex items-center gap-2 shadow-md transition"
-                  >
-                    <FileText className="w-4 h-4 text-indigo-200" />
-                    <span>
-                      {transaction.mekanisme_ls_gup === 'GUP'
-                        ? 'Setujui & Terbitkan SPM (GUP Langsung Siap Cair Hari H)'
-                        : 'Setujui & Terbitkan SPM (Jadwal Cair LS H+2 Hari Kerja)'}
-                    </span>
-                  </button>
-                  <button
-                    onClick={handleTolakPPSPM}
-                    className="px-4 py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 font-bold text-xs flex items-center gap-1.5 border border-rose-200"
-                  >
-                    <RotateCcw className="w-4 h-4 text-rose-700" />
-                    <span>Tolak & Kembalikan ke Meja Bendahara</span>
-                  </button>
-                </>
+                <div className="w-full space-y-3">
+                  {/* KHUSUS PPSPM: INPUT NOMOR SPM RESMI DARI SAKTI */}
+                  <div className="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                      <label className="text-xs font-extrabold text-indigo-950 flex items-center gap-1.5">
+                        <FileText className="w-4 h-4 text-indigo-700" />
+                        <span>Nomor SPM Resmi (Otomatis dari Aplikasi SAKTI) <span className="text-rose-600">*</span></span>
+                      </label>
+                      <span className="text-[10px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded border border-indigo-200">
+                        Khusus Wewenang PPSPM
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      value={inputNoSpm}
+                      onChange={(e) => setInputNoSpm(e.target.value)}
+                      disabled={!canInputSpmNumber}
+                      placeholder="Masukkan Nomor SPM resmi dari SAKTI (contoh: 00145A)"
+                      className="w-full px-3.5 py-2.5 bg-white border border-indigo-300 rounded-xl text-xs font-mono font-extrabold text-indigo-950 focus:outline-none focus:ring-2 focus:ring-indigo-400 disabled:bg-slate-100"
+                    />
+                    <p className="text-[10px] text-indigo-800/80">
+                      Nomor SPM tidak di-generate acak saat pengajuan awal. PPSPM wajib mengisi nomor SPM yang terbit dari SAKTI sebelum menerbitkan SPM ini.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      onClick={handleApprovePPSPM}
+                      className="px-6 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs flex items-center gap-2 shadow-md transition"
+                    >
+                      <FileText className="w-4 h-4 text-indigo-200" />
+                      <span>
+                        {transaction.mekanisme_ls_gup === 'GUP'
+                          ? 'Setujui & Terbitkan SPM (GUP Langsung Siap Cair Hari H)'
+                          : 'Setujui & Terbitkan SPM (Jadwal Cair LS H+2 Hari Kerja)'}
+                      </span>
+                    </button>
+                    <button
+                      onClick={handleTolakPPSPM}
+                      className="px-4 py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 font-bold text-xs flex items-center gap-1.5 border border-rose-200"
+                    >
+                      <RotateCcw className="w-4 h-4 text-rose-700" />
+                      <span>Tolak & Kembalikan ke Meja Bendahara</span>
+                    </button>
+                  </div>
+                </div>
               )}
 
               {transaction.status_dokumen === 'Menunggu Pencairan' && (

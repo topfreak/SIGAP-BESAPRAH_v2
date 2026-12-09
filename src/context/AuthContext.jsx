@@ -4,7 +4,7 @@ import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { getDeskActionAuthority, canActOnTransaction } from '../lib/permissions';
 import { hashPasswordSync, verifyPasswordSync, normalizeUserSecurity, stripUserSecrets } from '../lib/security';
 import { removeStorageKeys } from '../lib/storageAdapter';
-import { syncMitraAssignmentsFromSpj } from '../lib/mitraData';
+import { syncMitraAssignmentsFromSpj, resyncMitraAssignmentsFromSpj } from '../lib/mitraData';
 
 const AuthContext = createContext();
 
@@ -280,6 +280,7 @@ export function AuthProvider({ children }) {
     const cleanUser = stripUserSecrets(sanitizeUser(found));
     const now = Date.now();
     try {
+      localStorage.setItem('sigap_user', JSON.stringify(cleanUser));
       localStorage.setItem(SESSION_META_KEY, JSON.stringify({ loginAt: now, lastActivity: now }));
     } catch (e) { }
     setSessionExpiredReason('');
@@ -560,9 +561,9 @@ export function AuthProvider({ children }) {
       actor_nip: currentUser?.nip_baru || '-',
       actor_role: currentUser?.role || 'pegawai',
       meja_asal: 'Draf Baru',
-      meja_tujuan: newTx.meja_berkas || 'Meja PPK (Peninjauan Komitmen)',
+      meja_tujuan: newTx.meja_berkas || (newTx.status_dokumen === 'Draft' ? 'Draft Pra-Kegiatan (Meja PJ)' : 'Meja PPK (Peninjauan Komitmen & SPP)'),
       status_tujuan: newTx.status_dokumen || 'Di PPK',
-      catatan: newTx.catatan_kekurangan || 'Pengajuan berkas SPJ baru'
+      catatan: newTx.catatan_kekurangan || (newTx.status_dokumen === 'Draft' ? 'Simpan Draf SPJ & Daftar Petugas Pra-Kegiatan' : 'Pengajuan berkas SPJ baru')
     };
 
     const tx = {
@@ -572,18 +573,70 @@ export function AuthProvider({ children }) {
       created_at: new Date().toISOString()
     };
     setTransactions(prev => [tx, ...prev]);
-    // Sinkronkan penugasan petugas mitra ke basis data Manajemen Mitra & SPK/BAST
+    // Sinkronkan penugasan petugas mitra ke basis data Manajemen Mitra & SPK/BAST (termasuk Draft SPJ)
     try {
       syncMitraAssignmentsFromSpj(tx);
     } catch (e) { }
     return tx;
   };
 
+  /**
+   * Mengedit data SPJ secara menyeluruh (orang/petugas, jadwal, volume, harga satuan, RPD, atau lampiran)
+   * sekaligus menyinkronkan ulang Daftar Uraian Tugas SPK & BAST bulan berjalan.
+   */
+  const updateTransaction = (id, updatedFields, editNote = 'Pembaruan data personil, volume & nilai SPJ') => {
+    let savedTx = null;
+    setTransactions(prev => prev.map(t => {
+      if (t.id !== id) return t;
+      let targetMeja = updatedFields.meja_berkas || t.meja_berkas;
+      const targetStatus = updatedFields.status_dokumen || t.status_dokumen;
+      if (!updatedFields.meja_berkas) {
+        if (targetStatus === 'Draft') targetMeja = 'Draft Pra-Kegiatan (Meja PJ)';
+        else if (targetStatus === 'Di PPK') targetMeja = 'Meja PPK (Peninjauan Komitmen & SPP)';
+        else if (targetStatus === 'Di Bendahara') targetMeja = 'Meja Bendahara (Pilih LS/GUP, Verifikasi Kuitansi & Pajak)';
+        else if (targetStatus === 'Di PPSPM') targetMeja = 'Meja PPSPM (Pengujian Formal & Penerbitan SPM)';
+        else if (targetStatus === 'Perlu Perbaikan') targetMeja = 'Meja PJ Kegiatan (Revisi Dokumen)';
+      }
+
+      const editLog = {
+        id: `log-edit-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+        timestamp: new Date().toISOString(),
+        actor_nama: currentUser?.nama || 'Pengaju',
+        actor_nip: currentUser?.nip_baru || '-',
+        actor_role: currentUser?.role || 'pegawai',
+        meja_asal: t.meja_berkas || targetMeja,
+        meja_tujuan: targetMeja,
+        status_tujuan: targetStatus,
+        catatan: editNote
+      };
+
+      const existingLogs = Array.isArray(t.logs) ? t.logs : [];
+      savedTx = {
+        ...t,
+        ...updatedFields,
+        meja_berkas: targetMeja,
+        status_dokumen: targetStatus,
+        updated_at: new Date().toISOString(),
+        logs: [editLog, ...existingLogs]
+      };
+      return savedTx;
+    }));
+
+    if (savedTx) {
+      try {
+        resyncMitraAssignmentsFromSpj(savedTx);
+      } catch (e) { }
+    }
+    return savedTx;
+  };
+
   const updateTransactionStatus = (id, updates) => {
+    let updatedTxRef = null;
     setTransactions(prev => prev.map(t => {
       if (t.id === id) {
         let meja = t.meja_berkas;
-        if (updates.status_dokumen === 'Di PPK') meja = 'Meja PPK (Peninjauan Komitmen & SPP)';
+        if (updates.status_dokumen === 'Draft') meja = 'Draft Pra-Kegiatan (Meja PJ)';
+        else if (updates.status_dokumen === 'Di PPK') meja = 'Meja PPK (Peninjauan Komitmen & SPP)';
         else if (updates.status_dokumen === 'Di Bendahara') meja = 'Meja Bendahara (Pilih LS/GUP, Verifikasi Kuitansi & Pajak)';
         else if (updates.status_dokumen === 'Di PPSPM') meja = 'Meja PPSPM (Pengujian Formal & Penerbitan SPM)';
         else if (updates.status_dokumen === 'Menunggu Pencairan') meja = 'Meja Bendahara (Menunggu Pencairan Dana SPM)';
@@ -608,7 +661,7 @@ export function AuthProvider({ children }) {
 
         const existingLogs = Array.isArray(t.logs) ? t.logs : [];
 
-        return {
+        updatedTxRef = {
           ...t,
           ...updates,
           meja_berkas: targetMeja,
@@ -618,9 +671,15 @@ export function AuthProvider({ children }) {
             ? (t.tanggal_proses || new Date().toISOString().split('T')[0])
             : t.tanggal_proses
         };
+        return updatedTxRef;
       }
       return t;
     }));
+    if (updatedTxRef && (updates.status_dokumen === 'Di PPK' || updates.status_dokumen === 'Selesai')) {
+      try {
+        resyncMitraAssignmentsFromSpj(updatedTxRef);
+      } catch (e) { }
+    }
   };
 
   const updateRekonStatus = (id, isSelesai) => {
@@ -655,6 +714,7 @@ export function AuthProvider({ children }) {
       pegawaiList: users, // Reactive users list
       transactions,
       addTransaction,
+      updateTransaction,
       updateTransactionStatus,
       markTransactionsSyncedToBos,
       rekonList,
