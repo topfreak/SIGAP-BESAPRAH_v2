@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
-import { KODE_AKUN_LIST, getSyaratDokumenByAkun } from '../lib/seedData';
+import { findAkunConfigByKode, getSyaratDokumenByAkun, DOK_PENGADAAN_524114 } from '../lib/seedData';
 import { getDeskActionAuthority, computeDisbursementSchedule, formatTanggalID } from '../lib/permissions';
 import { documentVault, formatFileSize } from '../lib/documentVault';
 import DocumentViewerModal from '../components/common/DocumentViewerModal';
@@ -38,7 +38,7 @@ export default function DetailSPJPage() {
   const { addNotification } = useNotification();
 
   const transaction = transactions.find(t => t.id === id) || transactions[0];
-  const akun = KODE_AKUN_LIST.find(a => a.kode === transaction?.kode_akun) || {
+  const akun = findAkunConfigByKode(transaction?.kode_akun) || {
     kode: transaction?.kode_akun || '-',
     nama: transaction?.kategori_belanja || 'Akun Belanja RKK'
   };
@@ -1030,7 +1030,7 @@ export default function DetailSPJPage() {
           <div className="border-b border-purple-50 pb-2.5 flex items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-slate-800">
-                Checklist & Verifikasi Dokumen ({akun.kode})
+                Checklist &amp; Verifikasi Dokumen ({transaction?.kode_akun || akun.kode}{transaction?.sub_jenis ? ` • ${transaction.sub_jenis}` : ''})
               </h3>
               <p className="text-[10px] text-slate-500 mt-0.5">
                 Progres pemeriksaan: <strong className="text-emerald-700">{verifiedSahCount}/{syaratList.length} Sah</strong>
@@ -1039,6 +1039,19 @@ export default function DetailSPJPage() {
             </div>
             <span className="text-[10px] text-purple-700 font-semibold text-right max-w-[170px] truncate">{akun.nama}</span>
           </div>
+
+          {Array.isArray(akun.dokPengadaan) && (!transaction?.sub_jenis || transaction.sub_jenis.includes('(Hotel)')) && (
+            <details className="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-[11px] text-indigo-950">
+              <summary className="font-bold cursor-pointer">
+                Rincian Kelengkapan Berkas Pengadaan {transaction?.kode_akun} ({DOK_PENGADAAN_524114.length} item — tanpa BAST)
+              </summary>
+              <ol className="list-decimal pl-5 mt-1.5 space-y-0.5 text-[10px]">
+                {DOK_PENGADAAN_524114.map((item, i) => (
+                  <li key={i}>{item}</li>
+                ))}
+              </ol>
+            </details>
+          )}
 
           <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
             {syaratList.map((syarat, idx) => {

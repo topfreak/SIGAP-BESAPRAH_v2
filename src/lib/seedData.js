@@ -485,60 +485,358 @@ export const TIM_KERJA_LIST = [
   { id: "IPDS", nama: "Tim IPDS & TI", persenSelesai: 75 }
 ];
 
+export const DOK_PENGADAAN_524114 = [
+  "Invoice",
+  "List Kamar Hotel",
+  "SK PPK",
+  "Formulir Identifikasi Kebutuhan",
+  "Formulir Perencanaan Pengadaan",
+  "Rencana Umum Pengadaan (RUP)",
+  "Penetapan Spesifikasi Teknis",
+  "Penetapan RAB",
+  "Penetapan Rancangan Kontrak",
+  "Permintaan Pemilihan kepada Pejabat Pengadaan (jika pengadaan di atas 200 Juta)",
+  "Permintaan Pokja Pemilihan kepada Ka UKPBJ (jika pengadaan di atas 200 Juta)",
+  "SK Pokja Pemilihan (jika pengadaan di atas 200 Juta)",
+  "Surat Penugasan Pokja Pemilihan",
+  "Bukti Pemesanan / Surat Undangan Penyampaian Penawaran",
+  "BA Negosiasi Teknis dan Harga",
+  "Laporan Hasil Pemilihan",
+  "Kontrak Kerjasama dengan Pihak Hotel",
+  "Surat Perintah Mulai Kerja (SPMK)",
+  "Berita Acara Pemeriksaan Pekerjaan (BAPP)"
+];
+
+const SYARAT_521811_BASE = [
+  "SPM",
+  "SP2D Satker",
+  "SP2D Bank",
+  "KAK",
+  "Form Permintaan",
+  "Komitmen/Kontrak (Bukti Pembelian / Kuitansi / Surat Pesanan)",
+  "Bukti Prestasi (Kuitansi atau Invoice dengan Cap PPK)"
+];
+
+const SYARAT_52211X = [
+  ...SYARAT_521811_BASE,
+  "Faktur Pajak",
+  "SSP"
+];
+
+const SYARAT_521211_PENGADAAN = [
+  "SPM",
+  "KAK",
+  "SP2D Satker",
+  "SP2D Bank",
+  "Form Permintaan",
+  "Komitmen/Kontrak (Bukti Pembelian / Kuitansi / Surat Pesanan)",
+  "Bukti Prestasi (Kuitansi atau Invoice dengan Cap PPK)",
+  "Faktur Pajak",
+  "SSP",
+  "Daftar Alokasi (Tanda Terima Petugas / Tanda Terima Barang PPK vs PJ)"
+];
+
+const SYARAT_521219_PENGIRIMAN = [
+  "SPM",
+  "SP2D Satker",
+  "SP2D Bank",
+  "KAK",
+  "Form Permintaan",
+  "Komitmen/Kontrak (Bukti Pembelian / Kuitansi / Surat Pesanan)",
+  "Bukti Prestasi (Kuitansi atau Invoice dengan Cap PPK)",
+  "Invoice / Resi Pengiriman / Surat Tanda Terima Barang (STT) (Opsional)",
+  "Faktur Pajak"
+];
+
+const SYARAT_521219_ASURANSI = [
+  "SPM",
+  "SP2D Satker",
+  "SP2D Bank",
+  "KAK",
+  "Form Permintaan",
+  "Komitmen/Kontrak (Bukti Pembelian / Kuitansi / Surat Pesanan)",
+  "Premi Sesuai Peserta",
+  "Polis Asuransi",
+  "Kartu Tanda Kepesertaan",
+  "SSP"
+];
+
+const SYARAT_521213_MAP = {
+  "Honor Petugas": [
+    "SPM",
+    "SP2D Satker",
+    "SP2D Bank",
+    "KAK",
+    "Form Permintaan",
+    "SK KPA",
+    "Daftar Rekap Kuitansi dari Aplikasi BOS",
+    "Bukti Pembayaran (Bukti Transfer)",
+    "SSP"
+  ],
+  "Honor Pengajar": [
+    "SPM",
+    "SP2D Satker",
+    "SP2D Bank",
+    "KAK",
+    "Form Permintaan",
+    "SK KPA",
+    "Jadwal Kegiatan",
+    "Daftar Hadir (Panitia, Pengajar, dan Peserta)",
+    "Daftar Rekap Kuitansi dari Aplikasi BOS",
+    "Lap Pengajar / Bahan Paparan / Notulen",
+    "Surat Tugas",
+    "Bukti Pembayaran (Bukti Transfer)",
+    "SSP"
+  ],
+  "Honor Pokja": [
+    "SPM",
+    "SP2D Satker",
+    "SP2D Bank",
+    "KAK",
+    "Form Permintaan",
+    "SK KPA",
+    "Daftar Rekap Kuitansi dari Aplikasi BOS",
+    "Lap Tim Pokja / Notulen",
+    "Matriks Alokasi Pokja",
+    "Bukti Pembayaran (Bukti Transfer)",
+    "SSP"
+  ],
+  "Honor Opr Satker": [
+    "SPM",
+    "SP2D Satker",
+    "SP2D Bank",
+    "KAK",
+    "Form Permintaan",
+    "SK KPA",
+    "Daftar Rekap Kuitansi dari Aplikasi BOS",
+    "Bukti Pembayaran (Bukti Transfer)",
+    "SSP"
+  ],
+  "Honor Narsum/ Moderator": [
+    "SPM",
+    "SP2D Satker",
+    "SP2D Bank",
+    "KAK",
+    "Form Permintaan",
+    "SK KPA",
+    "Undangan Moderator / Narasumber",
+    "Undangan Peserta",
+    "Jadwal Kegiatan",
+    "Daftar Hadir Moderator / Narasumber",
+    "Curriculum Vitae (CV)",
+    "Daftar Rekap Kuitansi dari Aplikasi BOS",
+    "Bahan Paparan / Notulen",
+    "Bukti Pembayaran (Bukti Transfer)",
+    "SSP"
+  ]
+};
+
+const SYARAT_MEETING_PERJADIN = [
+  "SPM",
+  "SP2D Satker",
+  "SP2D Bank",
+  "KAK",
+  "Form Permintaan",
+  "Surat Tugas",
+  "SPD",
+  "Surat Undangan",
+  "Jadwal Kegiatan",
+  "SK Penetapan Peserta Pelatihan",
+  "Surat Pernyataan Tidak Menggunakan Kendis Selain Mitra (yang Bersifat Lumpsum)",
+  "Presensi dan Uang Makan",
+  "Daftar Rincian Perhitungan Pembayaran Perjadin",
+  "Tiket Pesawat / Tiket Taxi (PP)",
+  "Boarding Pass (PP)",
+  "Bill Hotel (Kondisional)",
+  "Bukti Transfer",
+  "Daftar Hadir",
+  "Laporan Kegiatan / Notulen dan Dokumentasi"
+];
+
+const SYARAT_MEETING_HOTEL_NON_FULLBOARD = [
+  "SPM",
+  "SP2D Satker",
+  "SP2D Bank",
+  "KAK",
+  "Form Permintaan",
+  "Surat Tugas",
+  "SPD",
+  "Surat Undangan",
+  "Jadwal Kegiatan",
+  "Surat Pernyataan Fasilitas Kantor Tidak Mencukupi",
+  "Daftar Hadir",
+  "Laporan Kegiatan / Notulen dan Dokumentasi",
+  "Kelengkapan Berkas Pengadaan (Dok Pengadaan 524114/524119)",
+  "SSP"
+];
+
+const SYARAT_MEETING_FULLBOARD_HOTEL = [
+  "SPM",
+  "SP2D Satker",
+  "SP2D Bank",
+  "KAK",
+  "Form Permintaan",
+  "Surat Tugas",
+  "SPD",
+  "Surat Undangan",
+  "Jadwal Kegiatan",
+  "Surat Pernyataan Fasilitas Kantor Tidak Mencukupi",
+  "Daftar Hadir",
+  "Laporan Kegiatan / Notulen dan Dokumentasi",
+  "Kelengkapan Berkas Pengadaan (Dok Pengadaan 524114/524119)",
+  "Room List Check-in H-1",
+  "List Kamar Hotel yang Dilegalisasi oleh Pihak Hotel",
+  "SSP"
+];
+
+const SYARAT_524114_MAP = {
+  "Paket Fullboard Meeting (Hotel)": SYARAT_MEETING_FULLBOARD_HOTEL,
+  "Paket Fullboard Meeting (Perjadin)": SYARAT_MEETING_PERJADIN,
+  "Paket Fullday Meeting (Hotel)": SYARAT_MEETING_HOTEL_NON_FULLBOARD,
+  "Paket Fullday Meeting (Perjadin)": SYARAT_MEETING_PERJADIN,
+  "Paket Halfday Meeting (Hotel)": SYARAT_MEETING_HOTEL_NON_FULLBOARD,
+  "Paket Halfday Meeting (Perjadin)": SYARAT_MEETING_PERJADIN
+};
+
+const SYARAT_53_523111 = [
+  "SPM",
+  "SP2D Satker",
+  "SP2D Bank",
+  "KAK",
+  "Form Permintaan",
+  "Kelengkapan Berkas Pengadaan",
+  "Dokumentasi"
+];
+
+const SYARAT_523121_521252 = [
+  "SPM",
+  "SP2D Satker",
+  "SP2D Bank",
+  "KAK",
+  "Form Permintaan",
+  "Komitmen/Kontrak (Bukti Pembelian / Kuitansi / Surat Pesanan)",
+  "Bukti Prestasi (Kuitansi atau Invoice dengan Cap PPK)",
+  "Foto Dokumentasi"
+];
+
 export const KODE_AKUN_LIST = [
+  {
+    kode: "51",
+    nama: "Belanja Pegawai (Gaji, TK, Uang Makan, Lembur)",
+    kategori: "Belanja Pegawai",
+    subJenis: ["Gaji", "TK", "Uang Makan", "Lembur"],
+    syarat: [
+      "SPM",
+      "SP2D Satker",
+      "SP2D Bank",
+      "KAK",
+      "Form Permintaan",
+      "Daftar Gaji/TK/Uang Makan/Lembur",
+      "Daftar Perubahan Data Pegawai",
+      "SSP"
+    ],
+    syaratBySubJenis: {
+      "Gaji": [
+        "SPM",
+        "SP2D Satker",
+        "SP2D Bank",
+        "KAK",
+        "Form Permintaan",
+        "Daftar Gaji/TK/Uang Makan/Lembur",
+        "Daftar Perubahan Data Pegawai",
+        "SSP"
+      ],
+      "TK": [
+        "SPM",
+        "SP2D Satker",
+        "SP2D Bank",
+        "KAK",
+        "Form Permintaan",
+        "Daftar Gaji/TK/Uang Makan/Lembur",
+        "Rekap TK per Kelas Jabatan",
+        "SPTJM",
+        "Presensi",
+        "SSP"
+      ],
+      "Uang Makan": [
+        "SPM",
+        "SP2D Satker",
+        "SP2D Bank",
+        "KAK",
+        "Form Permintaan",
+        "Daftar Gaji/TK/Uang Makan/Lembur",
+        "Presensi",
+        "SSP"
+      ],
+      "Lembur": [
+        "SPM",
+        "SP2D Satker",
+        "SP2D Bank",
+        "KAK",
+        "Form Permintaan",
+        "Daftar Gaji/TK/Uang Makan/Lembur",
+        "Presensi",
+        "SPKL",
+        "Daftar Hadir Lembur",
+        "Laporan Lembur",
+        "SSP"
+      ]
+    }
+  },
+  {
+    kode: "521114",
+    nama: "Belanja Pengiriman Surat Dinas Pos Pusat",
+    kategori: "Pengiriman / Pos",
+    subJenis: ["Pengiriman Surat Dinas POS"],
+    syarat: SYARAT_521219_PENGIRIMAN
+  },
+  {
+    kode: "521115",
+    nama: "Belanja Honor Operasional Satuan Kerja",
+    kategori: "Honor",
+    subJenis: ["Honor Opr Satker", "Honor Pokja"],
+    syarat: SYARAT_521213_MAP["Honor Opr Satker"],
+    syaratBySubJenis: {
+      "Honor Opr Satker": SYARAT_521213_MAP["Honor Opr Satker"],
+      "Honor Pokja": SYARAT_521213_MAP["Honor Pokja"]
+    }
+  },
   {
     kode: "521211",
     nama: "Belanja Bahan",
     kategori: "Bahan & Konsumsi",
-    subJenis: ["Konsumsi Rapat", "Pencetakan & Perlengkapan"],
-    syarat: [
-      "Identifikasi Kebutuhan",
-      "Form Perencanaan",
-      "Surat Penetapan Perencanaan",
-      "Kerangka Acuan Kerja (KAK)",
-      "Form Permintaan / Nota Dinas (SM ke PPK)",
-      "Undangan Rapat",
-      "Kuitansi Pembelian (Meterai 10.000 jika > Rp 5 jt)",
-      "Nota Pembelian Toko / Warung",
-      "Daftar Alokasi / Tanda Terima",
-      "Notulen Rapat",
-      "Daftar Hadir",
-      "BAST Hasil Pekerjaan",
-      "Faktur Pajak (jika PKP > Rp 2 jt)",
-      "SSP PPN (11%)",
-      "SSP PPh 22 (Toko/Barang > Rp 2 jt)",
-      "SSP PPh 23 (Jasa Katering)"
-    ],
+    subJenis: ["Cetak", "ATK/ Perlengkapan", "Paket Data", "Konsumsi"],
+    syarat: SYARAT_521211_PENGADAAN,
     syaratBySubJenis: {
-      "Konsumsi Rapat": [
-        "Identifikasi Kebutuhan",
-        "Form Perencanaan",
-        "Surat Penetapan Perencanaan",
-        "Kerangka Acuan Kerja (KAK)",
-        "Form Permintaan / Nota Dinas (SM ke PPK)",
-        "Undangan Rapat (Offline min. 2 jam)",
-        "Kuitansi Pembelian (Meterai 10.000 jika > Rp 5 jt)",
-        "Nota Pembelian Toko / Warung",
-        "Daftar Alokasi / Tanda Terima",
-        "Notulen Rapat",
-        "Daftar Hadir",
-        "BAST Hasil Pekerjaan",
-        "Faktur Pajak (jika PKP > Rp 2 jt)",
-        "SSP PPN (11%)",
-        "SSP PPh 22 (Toko > Rp 2 jt) / SSP PPh 23 (Katering)"
+      "Cetak": SYARAT_521211_PENGADAAN,
+      "ATK/ Perlengkapan": SYARAT_521211_PENGADAAN,
+      "Paket Data": [
+        "SPM",
+        "KAK",
+        "SP2D Satker",
+        "SP2D Bank",
+        "Form Permintaan",
+        "Komitmen/Kontrak (Bukti Pembelian / Kuitansi / Surat Pesanan)",
+        "Bukti Prestasi (Kuitansi atau Invoice dengan Cap PPK)",
+        "Faktur Pajak",
+        "SSP",
+        "Daftar Nama dan Nomor HP Penerima Paket Data/Pulsa",
+        "Bukti Tanda Terima Paket Data/Pulsa (SS)"
       ],
-      "Pencetakan & Perlengkapan": [
-        "Identifikasi Kebutuhan",
-        "Form Perencanaan",
-        "Surat Penetapan Perencanaan",
-        "Kerangka Acuan Kerja (KAK)",
-        "Form Permintaan / Nota Dinas (SM ke PPK)",
-        "Kuitansi Pembelian (Meterai 10.000 jika > Rp 5 jt)",
-        "Nota Pembelian Toko / Percetakan",
-        "BAST Hasil Pekerjaan",
-        "Faktur Pajak (jika PKP > Rp 2 jt)",
-        "SSP PPN (11%)",
-        "SSP PPh 22 (Barang > Rp 2 jt)"
+      "Konsumsi": [
+        "SPM",
+        "KAK",
+        "SP2D Satker",
+        "SP2D Bank",
+        "Form Permintaan",
+        "Surat Undangan",
+        "Daftar Hadir",
+        "Notulensi dan Dokumentasi Kegiatan",
+        "Komitmen/Kontrak (Bukti Pembelian / Kuitansi / Surat Pesanan)",
+        "Bukti Prestasi (Kuitansi atau Invoice dengan Cap PPK)",
+        "Dokumentasi Konsumsi",
+        "Faktur Pajak",
+        "SSP"
       ]
     }
   },
@@ -546,416 +844,290 @@ export const KODE_AKUN_LIST = [
     kode: "521213",
     nama: "Belanja Honor Output Kegiatan",
     kategori: "Honor",
-    subJenis: ["Honor Petugas Lapangan / Mitra", "Honor Tim / Pokja", "Honor Camat/Kades/Lurah", "Honor Penunjuk Jalan"],
-    syarat: [
-      "Identifikasi Kebutuhan",
-      "Form Perencanaan",
-      "Surat Penetapan Perencanaan",
-      "Kerangka Acuan Kerja (KAK)",
-      "Form Permintaan Honor",
-      "SK KPA / SK KBPS (Tupoksi, Rate, Kedudukan)",
-      "Surat Perjanjian Kerja (SPK) / Surat Tugas Mitra",
-      "BAST Penyelesaian Pekerjaan Mitra",
-      "Daftar Rincian Penerima Honor / Kuitansi per Orang",
-      "SSP PPh Pasal 21 (PNS/Mitra)",
-      "Bukti Transfer Bank CMS / Rekening Penerima"
-    ],
-    syaratBySubJenis: {
-      "Honor Petugas Lapangan / Mitra": [
-        "Identifikasi Kebutuhan",
-        "Form Perencanaan",
-        "Surat Penetapan Perencanaan",
-        "Kerangka Acuan Kerja (KAK)",
-        "Form Permintaan Honor",
-        "SK KPA / SK KBPS Petugas Pendataan",
-        "Surat Perjanjian Kerja (SPK) Mitra Statistik",
-        "BAST Penyelesaian Pekerjaan Mitra",
-        "Laporan / Rekapitulasi Output Pendataan Lapangan",
-        "Daftar Rincian Penerima Honor / Kuitansi per Orang",
-        "SSP PPh Pasal 21 (Mitra Non-PNS > PTKP)",
-        "Bukti Transfer Bank CMS"
-      ],
-      "Honor Tim / Pokja": [
-        "Identifikasi Kebutuhan",
-        "Form Perencanaan",
-        "Surat Penetapan Perencanaan",
-        "Kerangka Acuan Kerja (KAK)",
-        "Form Permintaan Honor",
-        "SK KPA / SK KBPS (Tupoksi, Besaran Rate, Pokja)",
-        "Laporan Tim / Output Pekerjaan",
-        "Daftar Rincian Penerima Honor / Kuitansi per Orang",
-        "Rekapitulasi Honor Sesuai Jabatan Pokja",
-        "SSP PPh Pasal 21 (Gol IV 15% / Gol III 5% / Eks)",
-        "Bukti Transfer Bank CMS"
-      ],
-      "Honor Camat/Kades/Lurah": [
-        "Identifikasi Kebutuhan",
-        "Form Perencanaan",
-        "Surat Penetapan Perencanaan",
-        "Kerangka Acuan Kerja (KAK)",
-        "Form Permintaan Honor",
-        "SK KPA / SK KBPS (Tupoksi, Rate)",
-        "Daftar Rincian Penerima Honor / Kuitansi per Orang",
-        "SSP PPh Pasal 21",
-        "Bukti Transfer Bank CMS"
-      ],
-      "Honor Penunjuk Jalan": [
-        "Identifikasi Kebutuhan",
-        "Form Perencanaan",
-        "Surat Penetapan Perencanaan",
-        "Kerangka Acuan Kerja (KAK)",
-        "Form Permintaan Honor",
-        "SK KPA / SK KBPS Penunjuk Jalan",
-        "Surat Pernyataan KPA Pembayaran Tunai Penunjuk Jalan",
-        "Surat Pendelegasian Wewenang Bendahara",
-        "Kuitansi Bukti Pembayaran TTD Penunjuk Jalan",
-        "Bukti Foto Serah Terima Uang Penunjuk Jalan",
-        "SSP PPh Pasal 21 (jika PNS/di atas PTKP)"
-      ]
-    }
+    subJenis: ["Honor Petugas", "Honor Pengajar", "Honor Pokja", "Honor Opr Satker", "Honor Narsum/ Moderator"],
+    syarat: SYARAT_521213_MAP["Honor Petugas"],
+    syaratBySubJenis: SYARAT_521213_MAP
   },
   {
     kode: "521219",
     nama: "Belanja Barang Non Operasional Lainnya",
     kategori: "Pengadaan / Jasa Lainnya",
-    subJenis: ["Pengiriman", "Premi Asuransi Petugas (BPJS TK)"],
-    syarat: [
-      "Identifikasi Kebutuhan",
-      "Form Perencanaan",
-      "Surat Penetapan Perencanaan",
-      "Kerangka Acuan Kerja (KAK)",
-      "Form Permintaan / Nota Dinas (SM ke PPK)",
-      "Kuitansi Bermeterai",
-      "Nota Pembelian / Resi Pengiriman",
-      "Surat Tanda Terima (STT) dan BAST",
-      "Faktur Pajak",
-      "SSP PPN (1%/11%) dan PPh 23 (2%)"
-    ],
+    subJenis: ["Pengiriman", "Asuransi"],
+    syarat: SYARAT_521219_PENGIRIMAN,
     syaratBySubJenis: {
-      "Pengiriman": [
-        "Identifikasi Kebutuhan",
-        "Form Perencanaan",
-        "Surat Penetapan Perencanaan",
-        "Kerangka Acuan Kerja (KAK)",
-        "Form Permintaan / Nota Dinas (SM ke PPK)",
-        "Kuitansi Bermeterai",
-        "Nota Pembelian / Resi Ekspedisi",
-        "Surat Tanda Terima (STT) dan BAST",
-        "Faktur Pajak",
-        "SSP PPN dan PPh 23 (2%)"
-      ],
-      "Premi Asuransi Petugas (BPJS TK)": [
-        "Identifikasi Kebutuhan",
-        "Form Perencanaan",
-        "Surat Penetapan Perencanaan",
-        "Kerangka Acuan Kerja (KAK)",
-        "Form Permintaan / Nota Dinas (SM ke PPK)",
-        "Kuitansi / Billing Pembayaran Premi BPJS TK",
-        "Daftar Nominatif & Rincian Premi Sesuai Peserta"
-      ]
+      "Pengiriman": SYARAT_521219_PENGIRIMAN,
+      "Asuransi": SYARAT_521219_ASURANSI
     }
   },
   {
-    kode: "521241",
-    nama: "Belanja Barang Penanganan Pandemi / APD",
-    kategori: "Perlengkapan",
-    subJenis: ["Pengadaan APD & Hand Sanitizer"],
-    syarat: [
-      "Identifikasi Kebutuhan",
-      "Form Perencanaan",
-      "Surat Penetapan Perencanaan",
-      "Kerangka Acuan Kerja (KAK)",
-      "Form Permintaan / Nota Dinas (SM ke PPK)",
-      "Kuitansi Bermeterai (> Rp 5 jt)",
-      "Nota Pembelian",
-      "Tanda Terima Barang",
-      "Faktur Pajak & SSP PPN / PPh 22 (> Rp 2 jt)"
-    ]
+    kode: "521252",
+    nama: "Belanja Peralatan dan Mesin (Ekstrakomptabel)",
+    kategori: "Pemeliharaan / Perlengkapan",
+    subJenis: [],
+    syarat: SYARAT_523121_521252
   },
   {
     kode: "521811",
     nama: "Belanja Persediaan Barang Konsumsi",
     kategori: "Pengadaan",
-    subJenis: ["ATK", "Barang Cetakan", "Computer Supplies"],
+    subJenis: [],
     syarat: [
-      "Identifikasi Kebutuhan",
-      "Form Perencanaan",
-      "Surat Penetapan Perencanaan",
-      "Kerangka Acuan Kerja (KAK)",
-      "Form Permintaan / Nota Dinas (SM ke PPK)",
-      "Kuitansi Bermeterai",
-      "Nota Pembelian",
+      ...SYARAT_521811_BASE,
+      "Daftar Alokasi (Tanda Terima Petugas / Tanda Terima Barang PPK vs PJ) Kondisional",
       "Faktur Pajak",
-      "SSP PPN (11%) dan PPh 22 (1,5%)",
-      "BAST Barang",
-      "Daftar Alokasi / Tanda Terima Pembagian"
+      "SSP"
     ]
+  },
+  {
+    kode: "522111",
+    nama: "Belanja Langganan Listrik",
+    kategori: "Daya & Jasa",
+    subJenis: [],
+    syarat: SYARAT_52211X
+  },
+  {
+    kode: "522112",
+    nama: "Belanja Langganan Telepon",
+    kategori: "Daya & Jasa",
+    subJenis: [],
+    syarat: SYARAT_52211X
+  },
+  {
+    kode: "522113",
+    nama: "Belanja Langganan Air",
+    kategori: "Daya & Jasa",
+    subJenis: [],
+    syarat: SYARAT_52211X
+  },
+  {
+    kode: "522119",
+    nama: "Belanja Langganan Daya dan Jasa Lainnya",
+    kategori: "Daya & Jasa",
+    subJenis: [],
+    syarat: SYARAT_52211X
   },
   {
     kode: "522141",
     nama: "Belanja Sewa",
     kategori: "Sewa",
-    subJenis: ["Sewa Gudang", "Sewa Ruangan / Kendaraan"],
+    subJenis: [],
     syarat: [
-      "Identifikasi Kebutuhan",
-      "Form Perencanaan",
-      "Surat Penetapan Perencanaan",
-      "Kerangka Acuan Kerja (KAK)",
-      "Form Permintaan / Nota Dinas (SM ke PPK)",
-      "SPK / Kontrak Sewa",
-      "Berita Acara Serah Terima Hasil Pekerjaan (BASTHP)",
-      "FC NPWP & FC Rekening Koran Pemilik",
-      "Kuesioner Sewa Gudang TTD PPK & Kepala Satker",
-      "Invoice Tagihan & Kuitansi",
-      "Berita Acara Pembayaran (BAP)",
+      ...SYARAT_521811_BASE,
+      "Invoice",
+      "Fotokopi SIM/KTP dan STNK (untuk Sewa Kendaraan Perorangan)",
       "Faktur Pajak",
-      "SSP PPh 4 ayat 2 Final & SSP PPN 11%"
+      "SSP"
     ]
   },
   {
     kode: "522151",
     nama: "Belanja Jasa Profesi",
     kategori: "Honor",
-    subJenis: ["Narasumber", "Moderator", "Pakar Eksternal"],
-    syarat: [
-      "Identifikasi Kebutuhan",
-      "Form Perencanaan",
-      "Surat Penetapan Perencanaan",
-      "Kerangka Acuan Kerja (KAK)",
-      "Form Permintaan / Nota Dinas (SM ke PPK)",
-      "SK KPA tentang Belanja Jasa Profesi (Nama, Golongan, Rate)",
-      "Undangan Narasumber / Moderator",
-      "Jadwal Kegiatan (min. 60 menit per JP)",
-      "Daftar Kehadiran Narasumber / Moderator",
-      "FC NPWP & FC Buku Rekening Bank",
-      "Kuitansi Belanja Jasa Profesi",
-      "SSP PPh 21 Ditandatangani Bendahara Pengeluaran",
-      "Bahan Paparan / Materi & Notulensi",
-      "Dokumentasi Foto & Curriculum Vitae (CV)"
-    ]
+    subJenis: ["Honor Narsum/ Moderator", "Honor Pengajar"],
+    syarat: SYARAT_521213_MAP["Honor Narsum/ Moderator"],
+    syaratBySubJenis: {
+      "Honor Narsum/ Moderator": SYARAT_521213_MAP["Honor Narsum/ Moderator"],
+      "Honor Pengajar": SYARAT_521213_MAP["Honor Pengajar"]
+    }
   },
   {
     kode: "522191",
     nama: "Belanja Jasa Lainnya",
     kategori: "Jasa",
-    subJenis: ["Publisitas Prov/Kab/Kota", "Iklan Media", "Jasa Pihak Ketiga"],
+    subJenis: [],
     syarat: [
-      "Identifikasi Kebutuhan",
-      "Form Perencanaan",
-      "Surat Penetapan Perencanaan",
-      "Kerangka Acuan Kerja (KAK)",
-      "Form Permintaan / Nota Dinas (SM ke PPK)",
-      "Kuitansi Bermeterai",
-      "Nota Pembelian / Tanda Bukti Pembelian / Tayang",
+      ...SYARAT_521811_BASE,
+      "Laporan Pelaksanaan Kegiatan dan Dokumentasi Kegiatan",
       "Faktur Pajak",
-      "SSP PPN (11%) dan PPh 23 (2%)",
-      "SPK / Kontrak (jika berkontrak)",
-      "BAST Hasil Pekerjaan"
-    ]
-  },
-  {
-    kode: "524111",
-    nama: "Belanja Perjalanan Dinas Biasa",
-    kategori: "Transport",
-    subJenis: ["Supervisi BPS Provinsi / Luar Kota"],
-    syarat: [
-      "Identifikasi Kebutuhan",
-      "Form Perencanaan",
-      "Surat Penetapan Perencanaan",
-      "Kerangka Acuan Kerja (KAK)",
-      "Form Permintaan / Nota Dinas (SM ke PPK)",
-      "Surat Tugas TTD Atasan / Kepala Satker",
-      "Surat Perjalanan Dinas (SPD) & Lembar Visum",
-      "Tiket & Boarding Pass (Pesawat / Travel / Kapal)",
-      "Bukti Penginapan (Billing Hotel)",
-      "Surat Pernyataan Tidak Menginap (30% SBM, bila ada)",
-      "Laporan Perjadin & Dokumentasi Kegiatan",
-      "Rekapitulasi Perjalanan Dinas Biasa",
-      "Rincian Biaya Perjalanan Dinas",
-      "Daftar Pengeluaran Riil (DOP)",
-      "Kuitansi Perjalanan Dinas"
-    ]
-  },
-  {
-    kode: "524113",
-    nama: "Belanja Perjalanan Dinas Dalam Kota",
-    kategori: "Transport",
-    subJenis: ["Supervisi BPS Kab/Kota", "Transport Petugas Lapangan / Daerah Sulit"],
-    syarat: [
-      "Identifikasi Kebutuhan",
-      "Form Perencanaan",
-      "Surat Penetapan Perencanaan",
-      "Kerangka Acuan Kerja (KAK)",
-      "Form Permintaan / Nota Dinas (SM ke PPK)",
-      "Surat Tugas TTD Atasan / Kepala Satker",
-      "Bukti Visum TTD & Stempel Tempat Kunjungan (Desa/Kec)",
-      "Surat Pernyataan Tidak Menggunakan Kendaraan Dinas",
-      "Laporan Perjadin / Kunjungan Lapangan",
-      "Kuitansi / Tanda Terima Transport",
-      "Rekapitulasi Perjadin Dalam Kota (Bendahara)",
-      "Bukti Transfer Bank / CMS"
-    ]
-  },
-  {
-    kode: "524114",
-    nama: "Belanja Perjalanan Dinas Paket Meeting Dalam Kota",
-    kategori: "Paket Meeting",
-    subJenis: ["Paket Fullboard Meeting", "Paket Fullday Meeting", "Paket Halfday Meeting"],
-    syarat: [
-      "Identifikasi Kebutuhan",
-      "Form Perencanaan",
-      "Surat Penetapan Perencanaan",
-      "Kerangka Acuan Kerja (KAK)",
-      "Form Permintaan / Nota Dinas (SM ke PPK)",
-      "Surat Pernyataan Fasilitas Kantor Tidak Mencukupi",
-      "Undangan Kegiatan",
-      "Jadwal Kegiatan (Fullboard / Fullday min. 8 jam / Halfday s.d. 5 jam)",
-      "Surat Tugas",
-      "Daftar Hadir Peserta",
-      "Notulensi / Laporan Pelaksanaan Kegiatan",
-      "Dokumentasi Kegiatan",
-      "SPD Paket Meeting Dalam Kota",
-      "Surat Pernyataan Tidak Menggunakan Kendaraan Dinas",
-      "Daftar Rincian Perhitungan Pembayaran Perjadin",
-      "List Kamar Hotel Dilegalisasi Hotel (khusus Fullboard)"
-    ],
-    syaratBySubJenis: {
-      "Paket Fullboard Meeting": [
-        "Identifikasi Kebutuhan", "Form Perencanaan", "Surat Penetapan Perencanaan", "Kerangka Acuan Kerja (KAK)",
-        "Form Permintaan / Nota Dinas (SM ke PPK)", "Surat Pernyataan Fasilitas Kantor Tidak Mencukupi",
-        "Undangan Kegiatan", "Jadwal Kegiatan per Hari", "Surat Tugas", "Daftar Hadir Peserta",
-        "Notulensi / Laporan Pelaksanaan Kegiatan", "Dokumentasi Kegiatan", "SPD Paket Meeting Dalam Kota",
-        "Surat Pernyataan Tidak Menggunakan Kendaraan Dinas", "Daftar Rincian Perhitungan Pembayaran Perjadin",
-        "List Kamar Hotel Dilegalisasi Hotel"
-      ],
-      "Paket Fullday Meeting": [
-        "Identifikasi Kebutuhan", "Form Perencanaan", "Surat Penetapan Perencanaan", "Kerangka Acuan Kerja (KAK)",
-        "Form Permintaan / Nota Dinas (SM ke PPK)", "Surat Pernyataan Fasilitas Kantor Tidak Mencukupi",
-        "Undangan Kegiatan", "Jadwal Kegiatan Minimal 8 Jam", "Surat Tugas", "Daftar Hadir Peserta",
-        "Notulensi / Laporan Pelaksanaan Kegiatan", "Dokumentasi Kegiatan", "SPD Paket Meeting Dalam Kota",
-        "Surat Pernyataan Tidak Menggunakan Kendaraan Dinas", "Daftar Rincian Perhitungan Pembayaran Perjadin"
-      ],
-      "Paket Halfday Meeting": [
-        "Identifikasi Kebutuhan", "Form Perencanaan", "Surat Penetapan Perencanaan", "Kerangka Acuan Kerja (KAK)",
-        "Form Permintaan / Nota Dinas (SM ke PPK)", "Surat Pernyataan Fasilitas Kantor Tidak Mencukupi",
-        "Undangan Kegiatan", "Jadwal Kegiatan s.d. 5 Jam", "Surat Tugas", "Daftar Hadir Peserta",
-        "Notulensi / Laporan Pelaksanaan Kegiatan", "Dokumentasi Kegiatan", "SPD Paket Meeting Dalam Kota",
-        "Surat Pernyataan Tidak Menggunakan Kendaraan Dinas", "Daftar Rincian Perhitungan Pembayaran Perjadin"
-      ]
-    }
-  },
-  {
-    kode: "524119",
-    nama: "Belanja Perjalanan Dinas Paket Meeting Luar Kota",
-    kategori: "Paket Meeting",
-    subJenis: ["Paket Fullboard Meeting Luar Kota"],
-    syarat: [
-      "Identifikasi Kebutuhan",
-      "Form Perencanaan",
-      "Surat Penetapan Perencanaan",
-      "Kerangka Acuan Kerja (KAK)",
-      "Surat Pernyataan Fasilitas Kantor Tidak Mencukupi",
-      "Form Permintaan / Nota Dinas (SM ke PPK)",
-      "Surat Tugas & SPD",
-      "Berita Acara Pemeriksaan Pekerjaan (BAPP)",
-      "Berita Acara Serah Terima Hasil Pekerjaan (BASTHP)",
-      "FC NPWP & FC Rekening Koran Hotel",
-      "Invoice Tagihan & Kuitansi Hotel",
-      "Berita Acara Pembayaran (BAP)",
-      "Undangan Kegiatan & Daftar Hadir",
-      "Laporan Kegiatan & Dokumentasi",
-      "Jadwal Kegiatan per Hari & Roomlist Hotel Dilegalisasi"
-    ]
-  },
-  {
-    kode: "532111",
-    nama: "Belanja Modal Peralatan dan Mesin",
-    kategori: "Belanja Modal",
-    subJenis: ["Pengadaan Peralatan IT", "Mesin Kantor"],
-    syarat: [
-      "Dokumen Ketentuan PBJ Pemerintah (Perpres 12/2021)",
-      "KAK & Dokumen Spesifikasi Teknis / HPS",
-      "Form Permintaan / Nota Dinas (SM ke PPK)",
-      "Kontrak / SPK Pengadaan",
-      "Berita Acara Pemeriksaan & BASTHP",
-      "Berita Acara Pembayaran (BAP)",
-      "Faktur Pajak & SSP PPN / PPh 22",
-      "Kuitansi Bermeterai & Bukti Transfer Rekanan"
-    ]
-  },
-  {
-    kode: "521111",
-    nama: "Belanja Keperluan Perkantoran",
-    kategori: "Operasional Kantor",
-    subJenis: ["Kebutuhan Sehari-hari Perkantoran", "Air Mineral / Kebersihan / ATK Operasional"],
-    syarat: [
-      "Form Permintaan / Nota Dinas (Umum ke PPK)",
-      "Kuitansi Pembelian Bermeterai (sesuai ketentuan)",
-      "Nota / Struk Pembelian Toko",
-      "Tanda Terima Barang / Dokumentasi",
-      "Faktur Pajak & SSP PPN/PPh 22 (jika > Rp 2 jt PKP)"
+      "SSP"
     ]
   },
   {
     kode: "523111",
     nama: "Belanja Pemeliharaan Gedung dan Bangunan",
     kategori: "Pemeliharaan",
-    subJenis: ["Pemeliharaan Gedung Kantor / Halaman"],
-    syarat: [
-      "Identifikasi Kebutuhan & KAK Pemeliharaan",
-      "Form Permintaan / Nota Dinas ke PPK",
-      "SPK / Kontrak Pemeliharaan (jika pihak ketiga)",
-      "Berita Acara Pemeriksaan & BAST Pekerjaan",
-      "Kuitansi & Nota Pembelian / Invoice Jasa",
-      "Faktur Pajak & SSP PPN / PPh 23 atau PPh Final Konstruksi"
-    ]
+    subJenis: [],
+    syarat: SYARAT_53_523111
   },
   {
     kode: "523121",
     nama: "Belanja Pemeliharaan Peralatan dan Mesin",
     kategori: "Pemeliharaan",
-    subJenis: ["Servis Kendaraan Dinas / AC / PC & Printer"],
+    subJenis: [],
+    syarat: SYARAT_523121_521252
+  },
+  {
+    kode: "524111",
+    nama: "Belanja Perjalanan Dinas Biasa",
+    kategori: "Transport",
+    subJenis: [],
     syarat: [
-      "Form Permintaan Servis / Nota Dinas",
-      "Nota / Invoice Bengkel / Rekanan",
-      "Kuitansi Bermeterai",
-      "BAST / Laporan Hasil Perbaikan",
-      "SSP PPN & PPh 23 (Jasa) / PPh 22 (Suku Cadang > Rp 2 jt)"
+      "SPM",
+      "SP2D Satker",
+      "SP2D Bank",
+      "KAK",
+      "Form Permintaan",
+      "Surat Tugas",
+      "SPD/Visum",
+      "Kuitansi Perjalanan Dinas dari Aplikasi BOS",
+      "Rincian Biaya Perjalanan Dinas dari BOS",
+      "Tiket Pesawat / Tiket Taxi (PP)",
+      "Boarding Pass (PP)",
+      "Bill dan Bukti Pembayaran Hotel",
+      "Daftar Pengeluaran Riil untuk Transpor yang Tidak Ada Tanda Bukti (Selain Lumpsum)",
+      "Surat Pernyataan Tidak Menggunakan Kendis Selain Mitra (yang Bersifat Lumpsum)",
+      "Laporan Perjalanan Dinas",
+      "Presensi",
+      "Bukti Transfer",
+      "Laporan Gratifikasi"
+    ]
+  },
+  {
+    kode: "524113",
+    nama: "Belanja Perjalanan Dinas Dalam Kota",
+    kategori: "Transport",
+    subJenis: ["≤ 8 Jam", "> 8 Jam"],
+    syarat: [
+      "SPM",
+      "SP2D Satker",
+      "SP2D Bank",
+      "KAK",
+      "Form Permintaan",
+      "Surat Tugas",
+      "Visum",
+      "Kuitansi Transport / Daftar Biaya Transport Lokal (dari Aplikasi BOS)",
+      "Daftar Pengeluaran Riil untuk Transpor yang Tidak Ada Tanda Bukti (Selain Lumpsum)",
+      "Surat Pernyataan Tidak Menggunakan Kendis Selain Mitra (yang Bersifat Lumpsum)",
+      "Laporan Perjalanan Dinas dan Dokumentasi Kegiatan",
+      "Bukti Pembayaran (Bukti Transfer)"
+    ],
+    syaratBySubJenis: {
+      "≤ 8 Jam": [
+        "SPM",
+        "SP2D Satker",
+        "SP2D Bank",
+        "KAK",
+        "Form Permintaan",
+        "Surat Tugas",
+        "Visum",
+        "Kuitansi Transport / Daftar Biaya Transport Lokal (dari Aplikasi BOS)",
+        "Daftar Pengeluaran Riil untuk Transpor yang Tidak Ada Tanda Bukti (Selain Lumpsum)",
+        "Surat Pernyataan Tidak Menggunakan Kendis Selain Mitra (yang Bersifat Lumpsum)",
+        "Laporan Perjalanan Dinas dan Dokumentasi Kegiatan",
+        "Bukti Pembayaran (Bukti Transfer)"
+      ],
+      "> 8 Jam": [
+        "SPM",
+        "SP2D Satker",
+        "SP2D Bank",
+        "KAK",
+        "Form Permintaan",
+        "Surat Tugas",
+        "SPD",
+        "Visum",
+        "Kuitansi Transport (dari Aplikasi BOS)",
+        "Rincian Biaya Perjalanan Dinas / DOP (dari Aplikasi BOS)",
+        "Daftar Pengeluaran Riil untuk Transpor yang Tidak Ada Tanda Bukti (Selain Lumpsum)",
+        "Surat Pernyataan Tidak Menggunakan Kendis Selain Mitra (yang Bersifat Lumpsum)",
+        "Bill dan Bukti Pembayaran Hotel",
+        "Jadwal Kegiatan (Lebih dari 8 Jam) atau Dokumen Pendukung Lainnya",
+        "Presensi",
+        "Laporan Perjalanan Dinas dan Dokumentasi Kegiatan",
+        "Bukti Pembayaran (Bukti Transfer)"
+      ]
+    }
+  },
+  {
+    kode: "524114",
+    nama: "Belanja Perjalanan Dinas Paket Meeting Dalam Kota",
+    kategori: "Paket Meeting",
+    subJenis: [
+      "Paket Fullboard Meeting (Hotel)",
+      "Paket Fullboard Meeting (Perjadin)",
+      "Paket Fullday Meeting (Hotel)",
+      "Paket Fullday Meeting (Perjadin)",
+      "Paket Halfday Meeting (Hotel)",
+      "Paket Halfday Meeting (Perjadin)"
+    ],
+    syarat: SYARAT_MEETING_FULLBOARD_HOTEL,
+    syaratBySubJenis: SYARAT_524114_MAP,
+    dokPengadaan: DOK_PENGADAAN_524114
+  },
+  {
+    kode: "524119",
+    nama: "Belanja Perjalanan Dinas Paket Meeting Luar Kota",
+    kategori: "Paket Meeting",
+    subJenis: [
+      "Paket Fullboard Meeting (Hotel)",
+      "Paket Fullboard Meeting (Perjadin)",
+      "Paket Fullday Meeting (Hotel)",
+      "Paket Fullday Meeting (Perjadin)",
+      "Paket Halfday Meeting (Hotel)",
+      "Paket Halfday Meeting (Perjadin)"
+    ],
+    syarat: SYARAT_MEETING_FULLBOARD_HOTEL,
+    syaratBySubJenis: SYARAT_524114_MAP,
+    dokPengadaan: DOK_PENGADAAN_524114
+  },
+  {
+    kode: "532111",
+    nama: "Belanja Modal (53 / Peralatan & Mesin)",
+    kategori: "Belanja Modal",
+    subJenis: [],
+    syarat: SYARAT_53_523111
+  },
+  {
+    kode: "521111",
+    nama: "Belanja Keperluan Perkantoran",
+    kategori: "Operasional Kantor",
+    subJenis: [],
+    syarat: [
+      "SPM",
+      "SP2D Satker",
+      "SP2D Bank",
+      "KAK",
+      "Form Permintaan",
+      "Komitmen/Kontrak (Bukti Pembelian / Kuitansi / Surat Pesanan)",
+      "Bukti Prestasi (Kuitansi atau Invoice dengan Cap PPK)",
+      "Faktur Pajak",
+      "SSP"
     ]
   }
 ];
 
 /**
+ * Mencari konfigurasi MAK berdasarkan kode akun tepat atau awalan kelompok akun (51*, 53*, 52211*)
+ */
+export function findAkunConfigByKode(kodeAkun) {
+  const code = String(kodeAkun || '').trim();
+  if (!code) return null;
+  const exact = KODE_AKUN_LIST.find(a => a.kode === code);
+  if (exact) return exact;
+  if (code.startsWith('51')) return KODE_AKUN_LIST.find(a => a.kode === '51') || null;
+  if (code.startsWith('53')) return KODE_AKUN_LIST.find(a => a.kode === '532111') || null;
+  if (code.startsWith('52211')) return KODE_AKUN_LIST.find(a => a.kode === '522119') || null;
+  return null;
+}
+
+/**
  * Mengambil daftar dokumen syarat berdasarkan Kode Akun Belanja dan Sub-Jenis opsional
  */
 export function getSyaratDokumenByAkun(kodeAkun, subJenis = '') {
-  const found = KODE_AKUN_LIST.find(a => a.kode === kodeAkun);
+  const found = findAkunConfigByKode(kodeAkun);
   if (found) {
     if (subJenis && found.syaratBySubJenis && found.syaratBySubJenis[subJenis]) {
       return found.syaratBySubJenis[subJenis];
     }
     return found.syarat || [];
   }
-  // Fallback akun operasional / langganan / pegawai
-  if (String(kodeAkun || '').startsWith('52211')) {
-    return [
-      "Tagihan / Billing Resmi (Listrik / Telepon / Air / Internet)",
-      "Form Permintaan Pembayaran Tagihan Rutin",
-      "Bukti Pembayaran / Transfer Bank CMS"
-    ];
-  }
-  if (String(kodeAkun || '').startsWith('51')) {
-    return [
-      "Daftar Gaji / Tunjangan Induk (GPP SAKTI)",
-      "Surat Setoran Pajak (SSP PPh 21)",
-      "Rekapitulasi SP2D Belanja Pegawai"
-    ];
-  }
   return [
-    "Kerangka Acuan Kerja (KAK) / Nota Dinas Permintaan",
-    "Kuitansi / Bukti Pengeluaran Sah",
-    "BAST / Laporan Pelaksanaan Kegiatan",
-    "Bukti Potong Pajak & Bukti Transfer Bank CMS"
+    "SPM",
+    "SP2D Satker",
+    "SP2D Bank",
+    "KAK",
+    "Form Permintaan",
+    "Komitmen/Kontrak (Bukti Pembelian / Kuitansi / Surat Pesanan)",
+    "Bukti Prestasi (Kuitansi atau Invoice dengan Cap PPK)"
   ];
 }
 

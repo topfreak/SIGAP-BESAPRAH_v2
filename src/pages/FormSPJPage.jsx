@@ -23,7 +23,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import { usePok } from '../context/PokContext';
-import { KODE_AKUN_LIST, TIM_KERJA_LIST, getSyaratDokumenByAkun } from '../lib/seedData';
+import { TIM_KERJA_LIST, findAkunConfigByKode, getSyaratDokumenByAkun, DOK_PENGADAAN_524114 } from '../lib/seedData';
 import { calculateTaxes } from '../lib/taxEngine';
 import { documentVault, formatFileSize } from '../lib/documentVault';
 import {
@@ -292,7 +292,7 @@ export default function FormSPJPage() {
   }, [formData.pok_account_id, getAccountById]);
 
   const currentAccount = useMemo(() => {
-    return KODE_AKUN_LIST.find(a => a.kode === formData.kode_akun) || {
+    return findAkunConfigByKode(formData.kode_akun) || {
       kode: formData.kode_akun,
       nama: selectedPok?.namaAkun || 'Belanja Operasional / Anggaran SAKTI',
       kategori: formData.kode_akun?.startsWith('524') ? 'Transport' : formData.kode_akun?.startsWith('5212') ? 'Honor' : 'Pengadaan',
@@ -368,9 +368,39 @@ export default function FormSPJPage() {
 
   // Memilih item detail terkecil dari Daftar RPD
   const handleSelectRpdItem = (acc, itemDetail = null) => {
-    const matchingMak = KODE_AKUN_LIST.find(k => k.kode === acc.kodeAkun);
-    const defaultSubJenis = matchingMak?.subJenis?.[0] || '';
+    const matchingMak = findAkunConfigByKode(acc.kodeAkun);
     const detailDesk = itemDetail?.deskripsi || acc.items?.[0]?.deskripsi || acc.namaAkun;
+    const textHint = `${acc.namaAkun || ''} ${acc.outputNama || ''} ${detailDesk || ''}`.toLowerCase();
+    let defaultSubJenis = matchingMak?.subJenis?.[0] || '';
+
+    if (matchingMak?.subJenis?.length > 1) {
+      if (String(acc.kodeAkun || '').startsWith('51')) {
+        if (acc.kodeAkun === '511129' || textHint.includes('makan')) defaultSubJenis = 'Uang Makan';
+        else if (acc.kodeAkun === '512211' || textHint.includes('lembur')) defaultSubJenis = 'Lembur';
+        else if (acc.kodeAkun?.startsWith('5116') || textHint.includes('tunjangan kinerja')) defaultSubJenis = 'TK';
+        else defaultSubJenis = 'Gaji';
+      } else if (acc.kodeAkun === '521211') {
+        if (textHint.includes('konsumsi') || textHint.includes('makan') || textHint.includes('snack') || textHint.includes('rapat')) defaultSubJenis = 'Konsumsi';
+        else if (textHint.includes('paket data') || textHint.includes('pulsa') || textHint.includes('kuota')) defaultSubJenis = 'Paket Data';
+        else if (textHint.includes('atk') || textHint.includes('perlengkapan')) defaultSubJenis = 'ATK/ Perlengkapan';
+        else defaultSubJenis = 'Cetak';
+      } else if (acc.kodeAkun === '521213') {
+        if (textHint.includes('narsum') || textHint.includes('narasumber') || textHint.includes('moderator')) defaultSubJenis = 'Honor Narsum/ Moderator';
+        else if (textHint.includes('pengajar') || textHint.includes('instruktur')) defaultSubJenis = 'Honor Pengajar';
+        else if (textHint.includes('pokja') || textHint.includes('tim') || textHint.includes('panitia')) defaultSubJenis = 'Honor Pokja';
+        else if (textHint.includes('satker') || textHint.includes('pengelola keuangan')) defaultSubJenis = 'Honor Opr Satker';
+        else defaultSubJenis = 'Honor Petugas';
+      } else if (acc.kodeAkun === '521219') {
+        defaultSubJenis = textHint.includes('asuransi') || textHint.includes('bpjs') ? 'Asuransi' : 'Pengiriman';
+      } else if (acc.kodeAkun === '524113') {
+        defaultSubJenis = textHint.includes('lebih dari 8') || textHint.includes('> 8') ? '> 8 Jam' : '≤ 8 Jam';
+      } else if (acc.kodeAkun === '524114' || acc.kodeAkun === '524119') {
+        const mode = textHint.includes('perjadin') || textHint.includes('transport') || textHint.includes('peserta') ? 'Perjadin' : 'Hotel';
+        const tipe = textHint.includes('halfday') ? 'Paket Halfday Meeting' : textHint.includes('fullday') ? 'Paket Fullday Meeting' : 'Paket Fullboard Meeting';
+        defaultSubJenis = `${tipe} (${mode})`;
+      }
+    }
+
     const bebanStr = formatBebanAnggaranFromPok(acc);
     const volDefault = Number(itemDetail?.volume || 1);
     const hrgDefault = itemDetail?.hargaSatuan
@@ -1785,9 +1815,49 @@ export default function FormSPJPage() {
               <span>Langkah 3: Checklist Kelengkapan Berkas ({formData.kode_akun}{formData.sub_jenis ? ` • ${formData.sub_jenis}` : ''})</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Jika kegiatan belum dimulai, Anda dapat langsung menekan <strong>Simpan Draft Pra-Kegiatan</strong> agar daftar petugas masuk ke Kalender & SPK/BAST terlebih dahulu, lalu melengkapi upload berkas kemudian via <strong>Edit SPJ</strong>.
+              Daftar berkas mengikuti Kartu Kendali terbaru untuk akun <strong>{formData.kode_akun}</strong> (SPK &amp; BAST dikecualikan — dikelola terpisah di Manajemen Mitra). Jika kegiatan belum dimulai, tekan <strong>Simpan Draft Pra-Kegiatan</strong> terlebih dahulu lalu lengkapi upload berkas via <strong>Edit SPJ</strong>.
             </p>
           </div>
+
+          {currentAccount.subJenis && currentAccount.subJenis.length > 0 && (
+            <div className="p-3.5 rounded-2xl bg-purple-50/60 border border-purple-200 space-y-2">
+              <p className="text-[11px] font-extrabold text-purple-950 uppercase tracking-wider">
+                Pilih Kolom / Sub-Jenis Kartu Kendali ({formData.kode_akun}):
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {currentAccount.subJenis.map((sj) => {
+                  const isActive = formData.sub_jenis === sj || (!formData.sub_jenis && currentAccount.subJenis[0] === sj);
+                  return (
+                    <button
+                      key={sj}
+                      type="button"
+                      onClick={() => setFormData(prev => ({ ...prev, sub_jenis: sj }))}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                        isActive
+                          ? 'bg-purple-800 text-white border-purple-800 shadow-xs'
+                          : 'bg-white text-purple-900 border-purple-200 hover:bg-purple-100'
+                      }`}
+                    >
+                      {sj}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {Array.isArray(currentAccount.dokPengadaan) && (!formData.sub_jenis || formData.sub_jenis.includes('(Hotel)')) && (
+            <details className="p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 text-xs text-indigo-950">
+              <summary className="font-bold cursor-pointer">
+                Rincian Kelengkapan Berkas Pengadaan Akun {formData.kode_akun} ({DOK_PENGADAAN_524114.length} Item — tanpa BAST)
+              </summary>
+              <ol className="list-decimal pl-5 mt-2 grid grid-cols-1 md:grid-cols-2 gap-1 text-[11px]">
+                {DOK_PENGADAAN_524114.map((item, i) => (
+                  <li key={i}>{item}</li>
+                ))}
+              </ol>
+            </details>
+          )}
 
           {isEditMode && (
             <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200">

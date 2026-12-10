@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
-import { BookOpenCheck, Search, Download, ChevronDown, ChevronUp, FileText, CheckCircle2 } from 'lucide-react';
-import { KODE_AKUN_LIST } from '../lib/seedData';
+import { BookOpenCheck, Search, ChevronDown, ChevronUp, CheckCircle2, Info } from 'lucide-react';
+import { KODE_AKUN_LIST, getSyaratDokumenByAkun, DOK_PENGADAAN_524114 } from '../lib/seedData';
 
 export default function PanduanAkunPage() {
   const [search, setSearch] = useState('');
   const [expandedKode, setExpandedKode] = useState('521211');
+  const [selectedSubByAkun, setSelectedSubByAkun] = useState({});
 
   const filtered = KODE_AKUN_LIST.filter(a => 
-    a.kode.includes(search) || 
+    a.kode.toLowerCase().includes(search.toLowerCase()) || 
     a.nama.toLowerCase().includes(search.toLowerCase()) ||
-    a.kategori.toLowerCase().includes(search.toLowerCase())
+    a.kategori.toLowerCase().includes(search.toLowerCase()) ||
+    (a.subJenis || []).some(sj => sj.toLowerCase().includes(search.toLowerCase()))
   );
 
   return (
@@ -20,7 +22,7 @@ export default function PanduanAkunPage() {
           <span>Panduan Kelengkapan Akun Belanja SPJ</span>
         </h1>
         <p className="text-xs text-slate-500 mt-0.5">
-          Standar dokumen persyaratan dan tata cara pertanggungjawaban 14 kode akun belanja (Mata Anggaran) BPS Sambas
+          Standar dokumen Kartu Kendali terbaru untuk {KODE_AKUN_LIST.length} kode akun belanja BPS Sambas (SPK &amp; BAST tidak termasuk — dikelola terpisah di Manajemen Mitra).
         </p>
       </div>
 
@@ -31,7 +33,7 @@ export default function PanduanAkunPage() {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Cari kode akun atau nama belanja (misal: 521213, Honor, Transport, Sewa)..."
+          placeholder="Cari kode akun, sub-jenis, atau nama belanja (misal: 521213, 51, Konsumsi, Sewa)..."
           className="w-full text-xs text-slate-800 placeholder-purple-400/80 focus:outline-none"
         />
       </div>
@@ -40,6 +42,17 @@ export default function PanduanAkunPage() {
       <div className="space-y-3">
         {filtered.map((akun) => {
           const isExpanded = expandedKode === akun.kode;
+          const hasSub = Array.isArray(akun.subJenis) && akun.subJenis.length > 0;
+          const activeSub = hasSub
+            ? (selectedSubByAkun[akun.kode] && akun.subJenis.includes(selectedSubByAkun[akun.kode])
+                ? selectedSubByAkun[akun.kode]
+                : akun.subJenis[0])
+            : '';
+          const activeDocs = getSyaratDokumenByAkun(akun.kode, activeSub);
+          const showDokPengadaan =
+            Array.isArray(akun.dokPengadaan) &&
+            (!activeSub || activeSub.includes('(Hotel)'));
+
           return (
             <div 
               key={akun.kode} 
@@ -55,13 +68,16 @@ export default function PanduanAkunPage() {
                   </span>
                   <div>
                     <h3 className="font-bold text-xs text-slate-900">{akun.nama}</h3>
-                    <p className="text-[11px] text-slate-400">Kategori: {akun.kategori}</p>
+                    <p className="text-[11px] text-slate-400">
+                      Kategori: {akun.kategori}
+                      {hasSub ? ` • ${akun.subJenis.length} sub-jenis Kartu Kendali` : ''}
+                    </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-3">
                   <span className="text-[11px] font-semibold text-purple-700 bg-purple-50 px-2 py-0.5 rounded">
-                    {akun.syarat.length} Dokumen Wajib
+                    {activeDocs.length} Dokumen Wajib
                   </span>
                   {isExpanded ? (
                     <ChevronUp className="w-4 h-4 text-purple-600" />
@@ -73,34 +89,67 @@ export default function PanduanAkunPage() {
 
               {isExpanded && (
                 <div className="p-5 bg-purple-50/20 border-t border-purple-100 space-y-4 animate-in fade-in duration-100">
-                  {akun.subJenis && (
+                  {hasSub && (
                     <div>
-                      <p className="text-[11px] font-bold text-purple-900 uppercase tracking-wider mb-1">
-                        Sub-Jenis Penggunaan Belanja:
+                      <p className="text-[11px] font-bold text-purple-900 uppercase tracking-wider mb-1.5">
+                        Pilih Sub-Jenis / Kolom Kartu Kendali:
                       </p>
                       <div className="flex flex-wrap gap-2">
-                        {akun.subJenis.map((sj, idx) => (
-                          <span key={idx} className="px-2.5 py-0.5 rounded-lg bg-white border border-purple-200 text-purple-900 text-xs font-semibold">
-                            {sj}
-                          </span>
-                        ))}
+                        {akun.subJenis.map((sj) => {
+                          const isActive = sj === activeSub;
+                          return (
+                            <button
+                              key={sj}
+                              type="button"
+                              onClick={() => setSelectedSubByAkun(prev => ({ ...prev, [akun.kode]: sj }))}
+                              className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
+                                isActive
+                                  ? 'bg-purple-800 text-white border-purple-800 shadow-xs'
+                                  : 'bg-white text-purple-900 border-purple-200 hover:bg-purple-100'
+                              }`}
+                            >
+                              {sj}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
 
                   <div>
-                    <p className="text-[11px] font-bold text-purple-900 uppercase tracking-wider mb-2">
-                      Daftar Kelengkapan Dokumen yang Harus Disiapkan:
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <p className="text-[11px] font-bold text-purple-900 uppercase tracking-wider">
+                        Daftar Kelengkapan Dokumen{activeSub ? ` (${activeSub})` : ''}:
+                      </p>
+                      <span className="text-[10px] font-semibold text-slate-500">
+                        {activeDocs.length} item wajib • SPK &amp; BAST dikecualikan
+                      </span>
+                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      {akun.syarat.map((s, idx) => (
-                        <div key={idx} className="flex items-start gap-2 p-2 rounded-xl bg-white border border-purple-100 text-xs">
+                      {activeDocs.map((s, idx) => (
+                        <div key={idx} className="flex items-start gap-2 p-2.5 rounded-xl bg-white border border-purple-100 text-xs">
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
-                          <span className="text-slate-800 font-medium">{s}</span>
+                          <span className="text-slate-800 font-medium">{idx + 1}. {s}</span>
                         </div>
                       ))}
                     </div>
                   </div>
+
+                  {showDokPengadaan && (
+                    <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+                      <p className="text-[11px] font-extrabold text-indigo-950 flex items-center gap-1.5">
+                        <Info className="w-3.5 h-3.5 text-indigo-700" />
+                        <span>Rincian Kelengkapan Berkas Pengadaan Akun {akun.kode} ({DOK_PENGADAAN_524114.length} Item — tanpa BAST):</span>
+                      </p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-[11px] text-indigo-950">
+                        {DOK_PENGADAAN_524114.map((item, idx) => (
+                          <div key={idx} className="px-2.5 py-1 rounded-lg bg-white/80 border border-indigo-100">
+                            {idx + 1}. {item}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
