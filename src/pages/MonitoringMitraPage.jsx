@@ -186,7 +186,7 @@ export default function MonitoringMitraPage() {
     };
   }, [pegawaiList, spkConfig]);
 
-  // Daftar kandidat pejabat PPK (prioritas PPK aktif + PPK sebelumnya + Ketua Tim/PNS)
+  // Daftar kandidat pejabat PPK bersih dari master pegawai (prioritas PPK aktif & PPK sebelumnya dengan gelar resmi)
   const ppkCandidateList = useMemo(() => {
     const priorityNames = [
       'Dhimas Yuzi Alfarizzi, S.Tr.Stat.',
@@ -197,16 +197,6 @@ export default function MonitoringMitraPage() {
       const match = pegawaiList.find(p => p.nama === nm);
       if (match) {
         map.set(match.nama, { nama: match.nama, nip: match.nip_baru || '', label: `${match.nama} (${match.jabatan_keuangan || match.jabatan || 'PNS'})` });
-      }
-    });
-    if (spkConfig?.ppk_nama && !map.has(spkConfig.ppk_nama)) {
-      map.set(spkConfig.ppk_nama, { nama: spkConfig.ppk_nama, nip: spkConfig.ppk_nip || '', label: spkConfig.ppk_nama });
-    }
-    Object.values(spkConfig?.ppk_by_month || {}).forEach(entry => {
-      const nm = typeof entry === 'string' ? entry : entry?.nama;
-      const np = typeof entry === 'object' ? (entry?.nip || '') : '';
-      if (nm && !map.has(nm)) {
-        map.set(nm, { nama: nm, nip: np, label: nm });
       }
     });
     pegawaiList.forEach(p => {
@@ -220,7 +210,7 @@ export default function MonitoringMitraPage() {
       }
     });
     return Array.from(map.values());
-  }, [pegawaiList, spkConfig]);
+  }, [pegawaiList]);
 
   const showToast = (msg) => {
     setErrorNotice('');
@@ -1488,8 +1478,11 @@ export default function MonitoringMitraPage() {
                     const mo = String(idx + 1).padStart(2, '0');
                     const periodKey = `${ppkYear}-${mo}`;
                     const entry = numberingForm.ppk_by_month?.[periodKey];
-                    const customNama = typeof entry === 'string' ? entry : (entry?.nama || '');
-                    const isDefault = !customNama;
+                    const customNama = typeof entry === 'string' ? entry : (entry?.nama ?? '');
+                    const hasCustomEntry = Object.prototype.hasOwnProperty.call(numberingForm.ppk_by_month || {}, periodKey);
+                    const isDefault = !hasCustomEntry;
+                    const isKnownCandidate = ppkCandidateList.some(c => c.nama === customNama);
+                    const selectVal = isDefault ? '__default__' : (isKnownCandidate ? customNama : '__custom__');
                     return (
                       <div key={periodKey} className={`p-2 rounded-xl border ${isDefault ? 'bg-white border-slate-200' : 'bg-amber-50/70 border-amber-300'}`}>
                         <div className="flex items-center justify-between mb-1">
@@ -1509,12 +1502,14 @@ export default function MonitoringMitraPage() {
                           )}
                         </div>
                         <select
-                          value={customNama || '__default__'}
+                          value={selectVal}
                           onChange={(e) => {
                             const val = e.target.value;
                             const nextMap = { ...(numberingForm.ppk_by_month || {}) };
                             if (val === '__default__') {
                               delete nextMap[periodKey];
+                            } else if (val === '__custom__') {
+                              nextMap[periodKey] = { nama: isKnownCandidate ? '' : customNama, nip: '' };
                             } else {
                               const found = ppkCandidateList.find(c => c.nama === val);
                               nextMap[periodKey] = { nama: val, nip: found?.nip || '' };
@@ -1527,10 +1522,20 @@ export default function MonitoringMitraPage() {
                           {ppkCandidateList.map(c => (
                             <option key={c.nama} value={c.nama}>{c.nama}</option>
                           ))}
-                          {customNama && !ppkCandidateList.some(c => c.nama === customNama) && (
-                            <option value={customNama}>{customNama}</option>
-                          )}
+                          <option value="__custom__">-- Ketik Manual --</option>
                         </select>
+                        {selectVal === '__custom__' && (
+                          <input
+                            value={customNama}
+                            onChange={(e) => {
+                              const nextMap = { ...(numberingForm.ppk_by_month || {}) };
+                              nextMap[periodKey] = { nama: e.target.value, nip: '' };
+                              setNumberingForm(p => ({ ...p, ppk_by_month: nextMap }));
+                            }}
+                            placeholder="Ketik nama PPK manual..."
+                            className="mt-1.5 w-full px-2 py-1 border border-amber-300 rounded-lg bg-white text-[11px] font-semibold text-slate-800"
+                          />
+                        )}
                       </div>
                     );
                   })}
@@ -1684,22 +1689,29 @@ export default function MonitoringMitraPage() {
 
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">PPK Penandatangan SPK/BAST</label>
-                  <select
-                    value={ppkCandidateList.some(c => c.nama === editingContract.pengawas_nama) ? editingContract.pengawas_nama : '__custom__'}
-                    onChange={(e) => {
-                      if (e.target.value !== '__custom__') {
-                        setEditingContract(p => ({ ...p, pengawas_nama: e.target.value }));
-                      }
-                    }}
-                    className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl font-semibold"
-                  >
-                    {ppkCandidateList.map(c => (
-                      <option key={c.nama} value={c.nama}>{c.nama}</option>
-                    ))}
-                    {editingContract.pengawas_nama && !ppkCandidateList.some(c => c.nama === editingContract.pengawas_nama) && (
-                      <option value="__custom__">{editingContract.pengawas_nama}</option>
-                    )}
-                  </select>
+                  <div className="flex gap-1.5">
+                    <select
+                      value={ppkCandidateList.some(c => c.nama === editingContract.pengawas_nama) ? editingContract.pengawas_nama : '__custom__'}
+                      onChange={(e) => {
+                        if (e.target.value !== '__custom__') {
+                          setEditingContract(p => ({ ...p, pengawas_nama: e.target.value }));
+                        }
+                      }}
+                      className="w-1/2 px-2.5 py-2 bg-white border border-purple-200 rounded-xl font-semibold"
+                    >
+                      {ppkCandidateList.map(c => (
+                        <option key={c.nama} value={c.nama}>{c.nama}</option>
+                      ))}
+                      <option value="__custom__">-- Ketik Manual --</option>
+                    </select>
+                    <input
+                      value={editingContract.pengawas_nama || ''}
+                      list="ppk-candidates-list"
+                      onChange={(e) => setEditingContract(p => ({ ...p, pengawas_nama: e.target.value }))}
+                      placeholder="Nama PPK..."
+                      className="w-1/2 px-2.5 py-2 bg-white border border-purple-200 rounded-xl font-semibold"
+                    />
+                  </div>
                 </div>
 
                 <div>
