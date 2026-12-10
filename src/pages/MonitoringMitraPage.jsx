@@ -554,7 +554,11 @@ export default function MonitoringMitraPage() {
   };
 
   const handlePreviewDoc = (kind = 'GABUNGAN', contract) => {
-    const mitra = mitraList.find(m => m.id === contract.mitra_id || m.nama === contract.mitra_nama) || {};
+    const mitra =
+      mitraList.find(m => contract.mitra_id && m.id === contract.mitra_id) ||
+      mitraList.find(m => contract.sobat_id && contract.sobat_id !== '-' && m.sobat_id === contract.sobat_id) ||
+      mitraList.find(m => m.nama === contract.mitra_nama) ||
+      {};
     const html = renderContractDocHtml(kind, contract, mitra);
     setPreviewModal({ kind, contract, mitra, html });
   };
@@ -595,7 +599,11 @@ export default function MonitoringMitraPage() {
   };
 
   const getMitraAssignmentStats = (mitra) => {
-    const related = contracts.filter(c => c.mitra_id === mitra.id || c.mitra_nama === mitra.nama);
+    const related = contracts.filter(c =>
+      (c.mitra_id && c.mitra_id === mitra.id) ||
+      (mitra.sobat_id && c.sobat_id === mitra.sobat_id) ||
+      (!c.mitra_id && c.mitra_nama === mitra.nama)
+    );
     const totalHonor = related.reduce((s, c) => s + Number(c.honor_bruto || 0), 0);
     return { count: related.length, totalHonor };
   };

@@ -166,7 +166,7 @@ export function formatBastNumber(seq, periodeBulan, cfg = loadSpkNumberingConfig
 export function normalizeContract(c, mitraMaster = []) {
   if (!c) return c;
   const periode = c.periode_bulan || (c.tanggal_mulai || c.tanggal_spk || '2026-12').slice(0, 7);
-  const matchedMitra = mitraMaster.find(m => m.id === c.mitra_id || m.nama === c.mitra_nama);
+  const { matchedMitra } = resolveMitraIdentity(c, mitraMaster);
 
   let daftarTugas = Array.isArray(c.daftar_tugas) && c.daftar_tugas.length > 0
     ? c.daftar_tugas.map((t, idx) => {
@@ -267,11 +267,17 @@ export function normalizeContract(c, mitraMaster = []) {
 export function resolveMitraIdentity(entity = {}, mitraMaster = []) {
   const normNama = String(entity.mitra_nama || entity.nama || '').trim().toLowerCase();
   const cleanSobat = String(entity.sobat_id || '').trim();
-  const matchedMitra = mitraMaster.find(m =>
-    (entity.mitra_id && m.id === entity.mitra_id) ||
-    (cleanSobat && cleanSobat !== '-' && m.sobat_id === cleanSobat) ||
-    (normNama && String(m.nama || '').trim().toLowerCase() === normNama)
-  );
+  // Prioritas ketat: cocokkan ID terlebih dahulu, lalu SOBAT ID, baru nama (menghindari bentrok mitra bernama sama)
+  let matchedMitra = null;
+  if (entity.mitra_id) {
+    matchedMitra = mitraMaster.find(m => m.id === entity.mitra_id) || null;
+  }
+  if (!matchedMitra && cleanSobat && cleanSobat !== '-') {
+    matchedMitra = mitraMaster.find(m => m.sobat_id === cleanSobat) || null;
+  }
+  if (!matchedMitra && normNama) {
+    matchedMitra = mitraMaster.find(m => String(m.nama || '').trim().toLowerCase() === normNama) || null;
+  }
 
   if (matchedMitra) {
     return { matchedMitra, personKey: `id:${matchedMitra.id}` };
