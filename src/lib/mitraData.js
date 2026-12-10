@@ -38,6 +38,7 @@ export const DEFAULT_SPK_NUMBERING_CONFIG = {
   kode_spk: 'SPK.6101/KP.200',
   kode_bast: 'BAST.6101/KP.200',
   default_start_seq: 1,
+  ppk_by_month: {}, // contoh: { '2026-01': { nama: 'Firmansyah, S.Si', nip: '198507042010031003' } }
   next_seq_by_month: {
     '2026-01': 110,
     '2026-02': 109,
@@ -130,20 +131,65 @@ export function loadSpkNumberingConfig() {
   try {
     const saved = localStorage.getItem(STORAGE_KEYS.spkConfig);
     if (saved) {
-      return { ...DEFAULT_SPK_NUMBERING_CONFIG, ...JSON.parse(saved) };
+      const parsed = JSON.parse(saved);
+      return {
+        ...DEFAULT_SPK_NUMBERING_CONFIG,
+        ...parsed,
+        ppk_by_month: { ...(DEFAULT_SPK_NUMBERING_CONFIG.ppk_by_month || {}), ...(parsed.ppk_by_month || {}) },
+        next_seq_by_month: { ...(DEFAULT_SPK_NUMBERING_CONFIG.next_seq_by_month || {}), ...(parsed.next_seq_by_month || {}) }
+      };
     }
   } catch (e) { }
   return { ...DEFAULT_SPK_NUMBERING_CONFIG };
 }
 
 export function saveSpkNumberingConfig(cfg, pushCloud = true) {
-  const merged = { ...DEFAULT_SPK_NUMBERING_CONFIG, ...cfg };
+  const merged = {
+    ...DEFAULT_SPK_NUMBERING_CONFIG,
+    ...cfg,
+    ppk_by_month: { ...(cfg?.ppk_by_month || {}) },
+    next_seq_by_month: { ...(DEFAULT_SPK_NUMBERING_CONFIG.next_seq_by_month || {}), ...(cfg?.next_seq_by_month || {}) }
+  };
   try {
     localStorage.setItem(STORAGE_KEYS.spkConfig, JSON.stringify(merged));
   } catch (e) { }
   if (pushCloud) {
     upsertAppSettingCloud('spk_numbering_config', merged);
   }
+}
+
+/**
+ * Menentukan Pejabat Pembuat Komitmen (PPK) untuk suatu periode bulan (`YYYY-MM`).
+ * Prioritas: pemetaan `ppk_by_month[periode]` -> override kontrak -> PPK default/aktif.
+ */
+export function resolvePpkForPeriod(
+  periodeBulan,
+  cfg = loadSpkNumberingConfig(),
+  fallbackUser = null,
+  contractOverrideNama = ''
+) {
+  const monthKey = String(periodeBulan || '').slice(0, 7);
+  const byMonthEntry = monthKey && cfg?.ppk_by_month ? cfg.ppk_by_month[monthKey] : null;
+  if (byMonthEntry) {
+    const nama = typeof byMonthEntry === 'string'
+      ? byMonthEntry.trim()
+      : String(byMonthEntry.nama || '').trim();
+    const nip = typeof byMonthEntry === 'object'
+      ? String(byMonthEntry.nip || '').trim()
+      : '';
+    if (nama) {
+      return { nama, nip, source: 'monthly' };
+    }
+  }
+  const cleanOverride = String(contractOverrideNama || '').trim();
+  if (cleanOverride && cleanOverride !== '-') {
+    return { nama: cleanOverride, nip: '', source: 'contract' };
+  }
+  return {
+    nama: cfg?.ppk_nama || fallbackUser?.nama || 'Dhimas Yuzi Alfarizzi, S.Tr.Stat.',
+    nip: cfg?.ppk_nip || fallbackUser?.nip_baru || '',
+    source: 'default'
+  };
 }
 
 export function formatSpkNumber(seq, periodeBulan, cfg = loadSpkNumberingConfig()) {
@@ -538,6 +584,7 @@ export function applyMonthlyNumbering(periodeBulan, startSeq = 1, tanggalSpk = '
     .filter(item => item.c.periode_bulan === periodeBulan)
     .sort((a, b) => (a.c.mitra_nama || '').localeCompare(b.c.mitra_nama || ''));
 
+  const resolvedPpk = resolvePpkForPeriod(periodeBulan, cfg);
   targetIndices.forEach(({ idx }) => {
     const currentSeq = seqCursor++;
     contracts[idx] = {
@@ -545,6 +592,7 @@ export function applyMonthlyNumbering(periodeBulan, startSeq = 1, tanggalSpk = '
       nomor_urut: currentSeq,
       nomor_spk: formatSpkNumber(currentSeq, periodeBulan, cfg),
       nomor_bast: formatBastNumber(currentSeq, periodeBulan, cfg),
+      pengawas_nama: resolvedPpk.nama,
       ...(tanggalSpk ? { tanggal_spk: tanggalSpk } : {}),
       ...(tanggalBast ? { tanggal_bast: tanggalBast } : {})
     };
@@ -689,7 +737,7 @@ export function syncMitraAssignmentsFromSpj(spjTx) {
         tim_kerja: spjTx.tim_kerja || '-',
         kode_akun: spjTx.kode_akun || '521213',
         pj_nama: spjTx.pj_nama || '-',
-        pengawas_nama: cfg.ppk_nama || spjTx.pj_nama || '-',
+        pengawas_nama: resolvePpkForPeriod(periodeBulan, cfg).nama || spjTx.pj_nama || '-',
         tanggal_mulai: startDate,
         tanggal_selesai: endDate,
         tanggal_spk: `${periodeBulan}-02`,

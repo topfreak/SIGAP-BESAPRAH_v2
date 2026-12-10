@@ -2,6 +2,7 @@
  * SIGAP BESAPRAH - Generator Otomatis Dokumen Resmi SPK (5 Halaman + Lampiran) & BAST
  * Mengacu pada format resmi BPS Kabupaten Sambas (Ref: 0112/SPK.6101/KP.200/02/2026 & BAST)
  */
+import { resolvePpkForPeriod } from './mitraData';
 
 const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const BULAN_ID = [
@@ -95,7 +96,9 @@ function escapeHtml(str) {
 
 function prepareContractDocContext({ contract, mitra = {}, ppkConfig = {}, ppkUser = {} }) {
   const tahun = (contract?.periode_bulan || contract?.tanggal_spk || contract?.tanggal_bast || '2026-02').slice(0, 4) || '2026';
-  const ppkNama = ppkConfig?.ppk_nama || ppkUser?.nama || 'Firmansyah';
+  const periodeBulan = contract?.periode_bulan || (contract?.tanggal_spk || contract?.tanggal_mulai || '').slice(0, 7);
+  const resolvedPpk = resolvePpkForPeriod(periodeBulan, ppkConfig, ppkUser, contract?.pengawas_nama);
+  const ppkNama = resolvedPpk.nama || 'Dhimas Yuzi Alfarizzi, S.Tr.Stat.';
   const ppkAlamat = ppkConfig?.ppk_alamat || 'Jalan Pembangunan, Sambas';
 
   const mitraNama = contract?.mitra_nama || mitra?.nama || 'Mitra Statistik';

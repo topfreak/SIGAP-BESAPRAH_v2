@@ -46,7 +46,9 @@ import {
   formatBastNumber,
   normalizeContract,
   resolveMitraIdentity,
+  resolvePpkForPeriod,
   consolidateContractsByPersonMonth,
+  NAMA_BULAN_ID,
   SATUAN_PEKERJAAN_OPTIONS
 } from '../lib/mitraData';
 import {
@@ -121,8 +123,11 @@ export default function MonitoringMitraPage() {
     periode_bulan: new Date().toISOString().slice(0, 7)
   });
 
-  // Modal Pengaturan Penomoran & Pejabat PPK (Khusus PPK / Superadmin)
+  // Modal Pengaturan Penomoran & Pejabat PPK Per Bulan (Khusus PPK / Superadmin)
   const [showNumberingModal, setShowNumberingModal] = useState(false);
+  const [ppkYear, setPpkYear] = useState('2026');
+  const [bulkPpkNama, setBulkPpkNama] = useState('Firmansyah, S.Si');
+  const [bulkSelectedMonths, setBulkSelectedMonths] = useState([]);
   const [numberingForm, setNumberingForm] = useState(() => ({
     ...loadSpkNumberingConfig(),
     target_bulan: '2026-02',
@@ -176,9 +181,45 @@ export default function MonitoringMitraPage() {
 
   const ppkUser = useMemo(() => {
     return pegawaiList.find(p => p.role === 'ppk') || {
-      nama: spkConfig?.ppk_nama || 'Firmansyah',
+      nama: spkConfig?.ppk_nama || 'Dhimas Yuzi Alfarizzi, S.Tr.Stat.',
       nip_baru: spkConfig?.ppk_nip || '-'
     };
+  }, [pegawaiList, spkConfig]);
+
+  // Daftar kandidat pejabat PPK (prioritas PPK aktif + PPK sebelumnya + Ketua Tim/PNS)
+  const ppkCandidateList = useMemo(() => {
+    const priorityNames = [
+      'Dhimas Yuzi Alfarizzi, S.Tr.Stat.',
+      'Firmansyah, S.Si'
+    ];
+    const map = new Map();
+    priorityNames.forEach(nm => {
+      const match = pegawaiList.find(p => p.nama === nm);
+      if (match) {
+        map.set(match.nama, { nama: match.nama, nip: match.nip_baru || '', label: `${match.nama} (${match.jabatan_keuangan || match.jabatan || 'PNS'})` });
+      }
+    });
+    if (spkConfig?.ppk_nama && !map.has(spkConfig.ppk_nama)) {
+      map.set(spkConfig.ppk_nama, { nama: spkConfig.ppk_nama, nip: spkConfig.ppk_nip || '', label: spkConfig.ppk_nama });
+    }
+    Object.values(spkConfig?.ppk_by_month || {}).forEach(entry => {
+      const nm = typeof entry === 'string' ? entry : entry?.nama;
+      const np = typeof entry === 'object' ? (entry?.nip || '') : '';
+      if (nm && !map.has(nm)) {
+        map.set(nm, { nama: nm, nip: np, label: nm });
+      }
+    });
+    pegawaiList.forEach(p => {
+      if (p.role === 'superadmin' || !p.nama) return;
+      if (!map.has(p.nama)) {
+        map.set(p.nama, {
+          nama: p.nama,
+          nip: p.nip_baru || '',
+          label: p.jabatan_keuangan && p.jabatan_keuangan !== '-' ? `${p.nama} (${p.jabatan_keuangan})` : p.nama
+        });
+      }
+    });
+    return Array.from(map.values());
   }, [pegawaiList, spkConfig]);
 
   const showToast = (msg) => {
@@ -401,7 +442,7 @@ export default function MonitoringMitraPage() {
         tim_kerja: contractForm.tim_kerja,
         kode_akun: contractForm.kode_akun || '521213',
         pj_nama: contractForm.pj_nama,
-        pengawas_nama: spkConfig?.ppk_nama || ppkUser?.nama || 'Firmansyah',
+        pengawas_nama: resolvePpkForPeriod(periode, spkConfig, ppkUser).nama,
         tanggal_mulai: contractForm.tanggal_mulai,
         tanggal_selesai: contractForm.tanggal_selesai,
         tanggal_spk: `${periode}-02`,
@@ -422,34 +463,65 @@ export default function MonitoringMitraPage() {
     showToast(`SPK & BAST (${newContract.nomor_spk}) untuk ${mitra.nama} (${formatPeriodeBulanLabel(periode)}) berhasil dibuat.`);
   };
 
-  // Pengaturan Penomoran & Pejabat PPK
+  // Pengaturan Penomoran & Pejabat PPK Per Bulan
+  const handleApplyBulkPpkMonths = () => {
+    if (!bulkPpkNama.trim() || bulkSelectedMonths.length === 0) {
+      showErr('Pilih minimal 1 bulan dan isi nama pejabat PPK terlebih dahulu.');
+      return;
+    }
+    const candidate = ppkCandidateList.find(c => c.nama === bulkPpkNama.trim());
+    const nextByMonth = { ...(numberingForm.ppk_by_month || {}) };
+    bulkSelectedMonths.forEach(mo => {
+      const key = `${ppkYear}-${mo}`;
+      nextByMonth[key] = {
+        nama: bulkPpkNama.trim(),
+        nip: candidate?.nip || ''
+      };
+    });
+    setNumberingForm(prev => ({ ...prev, ppk_by_month: nextByMonth }));
+    showToast(`PPK "${bulkPpkNama.trim()}" diterapkan ke ${bulkSelectedMonths.length} bulan pada pratinjau. Klik Simpan untuk menyimpan & memperbarui kontrak.`);
+  };
+
   const handleSaveNumberingSettings = (applyToMonth = false) => {
+    const defaultCandidate = ppkCandidateList.find(c => c.nama === numberingForm.ppk_nama);
     const nextCfg = {
-      ppk_nama: numberingForm.ppk_nama || 'Firmansyah',
-      ppk_nip: numberingForm.ppk_nip || '',
+      ppk_nama: numberingForm.ppk_nama || 'Dhimas Yuzi Alfarizzi, S.Tr.Stat.',
+      ppk_nip: numberingForm.ppk_nip || defaultCandidate?.nip || '',
       ppk_alamat: numberingForm.ppk_alamat || 'Jalan Pembangunan, Sambas',
       kode_spk: numberingForm.kode_spk || 'SPK.6101/KP.200',
       kode_bast: numberingForm.kode_bast || 'BAST.6101/KP.200',
       default_start_seq: Number(numberingForm.default_start_seq || 1),
+      ppk_by_month: { ...(numberingForm.ppk_by_month || {}) },
       next_seq_by_month: { ...(spkConfig.next_seq_by_month || {}) }
     };
     saveSpkNumberingConfig(nextCfg);
     setSpkConfig(nextCfg);
 
+    let baseContracts = contracts;
     if (applyToMonth && numberingForm.target_bulan) {
-      const updated = applyMonthlyNumbering(
+      baseContracts = applyMonthlyNumbering(
         numberingForm.target_bulan,
         Number(numberingForm.start_seq || 1),
         numberingForm.tanggal_spk_bulan,
         numberingForm.tanggal_bast_bulan
       );
-      setContracts(updated);
       setFilterBulan(numberingForm.target_bulan);
+    }
+
+    // Sinkronkan nama PPK (pengawas_nama) pada seluruh kontrak sesuai pengaturan bulan masing-masing
+    const syncedContracts = baseContracts.map(c => {
+      const periodPpk = resolvePpkForPeriod(c.periode_bulan, nextCfg, ppkUser);
+      if (c.pengawas_nama === periodPpk.nama) return c;
+      return { ...c, pengawas_nama: periodPpk.nama };
+    });
+    setContracts(syncedContracts);
+
+    if (applyToMonth && numberingForm.target_bulan) {
       showToast(
-        `Penomoran otomatis SPK/BAST bulan ${formatPeriodeBulanLabel(numberingForm.target_bulan)} mulai urut ${String(numberingForm.start_seq).padStart(4, '0')} berhasil diterapkan!`
+        `Pengaturan PPK per bulan dan penomoran SPK/BAST bulan ${formatPeriodeBulanLabel(numberingForm.target_bulan)} mulai urut ${String(numberingForm.start_seq).padStart(4, '0')} berhasil diterapkan!`
       );
     } else {
-      showToast('Pengaturan Pejabat PPK & format penomoran SPK/BAST berhasil disimpan.');
+      showToast('Pengaturan Pejabat PPK per bulan & format penomoran SPK/BAST berhasil disimpan ke seluruh kontrak.');
     }
     setShowNumberingModal(false);
   };
@@ -523,6 +595,7 @@ export default function MonitoringMitraPage() {
         nomor_bast: formatBastNumber(newSeq, splitTargetMonth, spkConfig),
         tanggal_spk: `${splitTargetMonth}-02`,
         tanggal_bast: `${splitTargetMonth}-${String(lastDay).padStart(2, '0')}`,
+        pengawas_nama: resolvePpkForPeriod(splitTargetMonth, spkConfig, ppkUser).nama,
         status_spk: 'Menunggu TTD PPK',
         status_bast: 'Belum Serah Terima',
         status_bayar: 'Terjadwal Bulan Berikutnya',
@@ -732,12 +805,17 @@ export default function MonitoringMitraPage() {
             <button
               type="button"
               onClick={() => {
+                const activeYear = (filterBulan !== 'Semua' ? filterBulan : (availableMonths[0] || '2026-02')).slice(0, 4);
+                const targetBulanInit = filterBulan !== 'Semua' ? filterBulan : (availableMonths[0] || '2026-02');
+                setPpkYear(activeYear);
+                setBulkSelectedMonths([]);
                 setNumberingForm({
                   ...spkConfig,
-                  target_bulan: filterBulan !== 'Semua' ? filterBulan : (availableMonths[0] || '2026-02'),
-                  start_seq: Number(spkConfig?.next_seq_by_month?.[filterBulan] || 112),
-                  tanggal_spk_bulan: `${filterBulan !== 'Semua' ? filterBulan : '2026-02'}-02`,
-                  tanggal_bast_bulan: `${filterBulan !== 'Semua' ? filterBulan : '2026-02'}-27`
+                  ppk_by_month: { ...(spkConfig.ppk_by_month || {}) },
+                  target_bulan: targetBulanInit,
+                  start_seq: Number(spkConfig?.next_seq_by_month?.[targetBulanInit] || 1),
+                  tanggal_spk_bulan: `${targetBulanInit}-02`,
+                  tanggal_bast_bulan: `${targetBulanInit}-27`
                 });
                 setShowNumberingModal(true);
               }}
@@ -1034,6 +1112,9 @@ export default function MonitoringMitraPage() {
                           <div className="text-[9px] text-slate-400">
                             Tgl SPK: {c.tanggal_spk || '-'} | BAST: {c.tanggal_bast || '-'}
                           </div>
+                          <div className="text-[10px] font-sans text-purple-800 font-semibold pt-0.5 truncate" title={resolvePpkForPeriod(c.periode_bulan, spkConfig, ppkUser, c.pengawas_nama).nama}>
+                            PPK: {resolvePpkForPeriod(c.periode_bulan, spkConfig, ppkUser, c.pengawas_nama).nama}
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 align-top text-right font-mono">
                           <div className="font-extrabold text-slate-900">Rp {Number(c.honor_bruto || 0).toLocaleString('id-ID')}</div>
@@ -1209,29 +1290,57 @@ export default function MonitoringMitraPage() {
         </div>
       )}
 
-      {/* MODAL PENGATURAN PENOMORAN SPK/BAST & IDENTITAS PPK (KHUSUS PPK) */}
+      {/* MODAL PENGATURAN PENOMORAN SPK/BAST & IDENTITAS PPK PER BULAN (KHUSUS PPK) */}
       {showNumberingModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-purple-200 w-full max-w-xl p-6 space-y-4">
+          <div className="bg-white rounded-3xl shadow-2xl border border-purple-200 w-full max-w-3xl max-h-[92vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-purple-100 pb-3">
               <div>
-                <h3 className="text-base font-extrabold text-slate-900">Pengaturan Penomoran SPK/BAST &amp; PPK</h3>
-                <p className="text-[11px] text-slate-500">Format resmi: 0112/SPK.6101/KP.200/02/2026</p>
+                <h3 className="text-base font-extrabold text-slate-900">Pengaturan Penomoran SPK/BAST &amp; PPK Per Bulan</h3>
+                <p className="text-[11px] text-slate-500">Atur PPK aktif, riwayat pergantian PPK di tiap bulan (mis. Firmansyah &amp; Dhimas), serta nomor urut SPK/BAST.</p>
               </div>
               <button onClick={() => setShowNumberingModal(false)} className="p-1.5 rounded-lg hover:bg-slate-100">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <datalist id="ppk-candidates-list">
+              {ppkCandidateList.map(c => (
+                <option key={c.nama} value={c.nama}>{c.label}</option>
+              ))}
+            </datalist>
+
+            <div className="space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Nama PPK (PIHAK PERTAMA)</label>
-                  <input
-                    value={numberingForm.ppk_nama}
-                    onChange={(e) => setNumberingForm(p => ({ ...p, ppk_nama: e.target.value }))}
-                    className="w-full px-3 py-2 border border-purple-200 rounded-xl font-semibold"
-                  />
+                  <label className="font-bold text-slate-700 block mb-1">PPK Default / Aktif Sekarang (PIHAK PERTAMA)</label>
+                  <div className="flex gap-1.5">
+                    <select
+                      value={ppkCandidateList.some(c => c.nama === numberingForm.ppk_nama) ? numberingForm.ppk_nama : '__custom__'}
+                      onChange={(e) => {
+                        if (e.target.value === '__custom__') return;
+                        const found = ppkCandidateList.find(c => c.nama === e.target.value);
+                        setNumberingForm(p => ({
+                          ...p,
+                          ppk_nama: e.target.value,
+                          ppk_nip: found?.nip || p.ppk_nip || ''
+                        }));
+                      }}
+                      className="w-1/2 px-2.5 py-2 border border-purple-200 rounded-xl bg-purple-50/40 font-semibold"
+                    >
+                      {ppkCandidateList.map(c => (
+                        <option key={c.nama} value={c.nama}>{c.nama}</option>
+                      ))}
+                      <option value="__custom__">-- Ketik Manual --</option>
+                    </select>
+                    <input
+                      value={numberingForm.ppk_nama}
+                      list="ppk-candidates-list"
+                      onChange={(e) => setNumberingForm(p => ({ ...p, ppk_nama: e.target.value }))}
+                      placeholder="Nama PPK Default"
+                      className="w-1/2 px-3 py-2 border border-purple-200 rounded-xl font-semibold"
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Alamat Kantor BPS</label>
@@ -1256,6 +1365,175 @@ export default function MonitoringMitraPage() {
                     onChange={(e) => setNumberingForm(p => ({ ...p, kode_bast: e.target.value }))}
                     className="w-full px-3 py-2 border border-purple-200 rounded-xl font-mono"
                   />
+                </div>
+              </div>
+
+              {/* Pengaturan PPK Per Bulan (Untuk Pergantian Pejabat PPK) */}
+              <div className="p-4 rounded-2xl bg-purple-50/70 border border-purple-200 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-extrabold text-purple-950">Pengaturan Pejabat PPK Per Bulan (SPK &amp; BAST)</p>
+                    <p className="text-[11px] text-slate-600">
+                      Pilih bulan mana saja yang ditandatangani oleh PPK tertentu (misalnya bulan awal oleh Firmansyah, S.Si dan bulan berikutnya oleh Dhimas Yuzi Alfarizzi, S.Tr.Stat.).
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <label className="font-bold text-slate-600 text-[11px]">Tahun:</label>
+                    <select
+                      value={ppkYear}
+                      onChange={(e) => setPpkYear(e.target.value)}
+                      className="px-2.5 py-1 bg-white border border-purple-200 rounded-lg font-mono font-bold text-purple-950"
+                    >
+                      {['2025', '2026', '2027'].map(yr => (
+                        <option key={yr} value={yr}>{yr}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Bar Terapkan Massal ke Bulan Terpilih */}
+                <div className="p-3 rounded-xl bg-white border border-purple-200 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-slate-700 text-[11px]">Atur Sekaligus ke Bulan Tertentu:</span>
+                    <div className="flex flex-wrap gap-1 text-[10px]">
+                      <button
+                        type="button"
+                        onClick={() => setBulkSelectedMonths(['01', '02', '03', '04', '05'])}
+                        className="px-2 py-0.5 rounded bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold"
+                      >
+                        Jan–Mei
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBulkSelectedMonths(['06', '07', '08', '09', '10', '11', '12'])}
+                        className="px-2 py-0.5 rounded bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold"
+                      >
+                        Jun–Des
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBulkSelectedMonths(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'])}
+                        className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
+                      >
+                        Semua
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBulkSelectedMonths([])}
+                        className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold"
+                      >
+                        Batal Pilih
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+                    {NAMA_BULAN_ID.map((namaBulan, idx) => {
+                      const mo = String(idx + 1).padStart(2, '0');
+                      const isSel = bulkSelectedMonths.includes(mo);
+                      return (
+                        <button
+                          key={mo}
+                          type="button"
+                          onClick={() =>
+                            setBulkSelectedMonths(prev =>
+                              prev.includes(mo) ? prev.filter(x => x !== mo) : [...prev, mo].sort()
+                            )
+                          }
+                          className={`py-1.5 px-1 rounded-lg font-bold text-[10px] border transition ${
+                            isSel
+                              ? 'bg-purple-800 text-white border-purple-900 shadow-xs'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-purple-50'
+                          }`}
+                        >
+                          {namaBulan.slice(0, 3)}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                    <select
+                      value={ppkCandidateList.some(c => c.nama === bulkPpkNama) ? bulkPpkNama : '__custom__'}
+                      onChange={(e) => {
+                        if (e.target.value !== '__custom__') setBulkPpkNama(e.target.value);
+                      }}
+                      className="sm:w-56 px-2.5 py-1.5 border border-purple-200 rounded-lg bg-purple-50/40 font-semibold text-xs"
+                    >
+                      {ppkCandidateList.map(c => (
+                        <option key={c.nama} value={c.nama}>{c.nama}</option>
+                      ))}
+                      <option value="__custom__">-- Ketik Manual --</option>
+                    </select>
+                    <input
+                      value={bulkPpkNama}
+                      list="ppk-candidates-list"
+                      onChange={(e) => setBulkPpkNama(e.target.value)}
+                      placeholder="Nama pejabat PPK untuk bulan tercentang..."
+                      className="flex-1 px-2.5 py-1.5 border border-purple-200 rounded-lg font-semibold text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleApplyBulkPpkMonths}
+                      className="px-3.5 py-1.5 rounded-lg bg-purple-800 hover:bg-purple-900 text-white font-extrabold text-[11px] whitespace-nowrap"
+                    >
+                      Terapkan ke {bulkSelectedMonths.length} Bulan
+                    </button>
+                  </div>
+                </div>
+
+                {/* Grid 12 Bulan Individual */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {NAMA_BULAN_ID.map((namaBulan, idx) => {
+                    const mo = String(idx + 1).padStart(2, '0');
+                    const periodKey = `${ppkYear}-${mo}`;
+                    const entry = numberingForm.ppk_by_month?.[periodKey];
+                    const customNama = typeof entry === 'string' ? entry : (entry?.nama || '');
+                    const isDefault = !customNama;
+                    return (
+                      <div key={periodKey} className={`p-2 rounded-xl border ${isDefault ? 'bg-white border-slate-200' : 'bg-amber-50/70 border-amber-300'}`}>
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-extrabold text-[11px] text-slate-800">{namaBulan} {ppkYear}</span>
+                          {!isDefault && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nextMap = { ...(numberingForm.ppk_by_month || {}) };
+                                delete nextMap[periodKey];
+                                setNumberingForm(p => ({ ...p, ppk_by_month: nextMap }));
+                              }}
+                              className="text-[10px] text-rose-600 hover:underline font-bold"
+                            >
+                              Reset
+                            </button>
+                          )}
+                        </div>
+                        <select
+                          value={customNama || '__default__'}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const nextMap = { ...(numberingForm.ppk_by_month || {}) };
+                            if (val === '__default__') {
+                              delete nextMap[periodKey];
+                            } else {
+                              const found = ppkCandidateList.find(c => c.nama === val);
+                              nextMap[periodKey] = { nama: val, nip: found?.nip || '' };
+                            }
+                            setNumberingForm(p => ({ ...p, ppk_by_month: nextMap }));
+                          }}
+                          className="w-full px-2 py-1.5 border border-purple-200 rounded-lg bg-white text-[11px] font-semibold text-slate-800"
+                        >
+                          <option value="__default__">Ikut Default ({numberingForm.ppk_nama || 'PPK Aktif'})</option>
+                          {ppkCandidateList.map(c => (
+                            <option key={c.nama} value={c.nama}>{c.nama}</option>
+                          ))}
+                          {customNama && !ppkCandidateList.some(c => c.nama === customNama) && (
+                            <option value={customNama}>{customNama}</option>
+                          )}
+                        </select>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1311,14 +1589,14 @@ export default function MonitoringMitraPage() {
                   onClick={() => handleSaveNumberingSettings(false)}
                   className="px-4 py-2 rounded-xl border border-purple-200 text-purple-900 font-bold hover:bg-purple-50"
                 >
-                  Simpan Format Saja
+                  Simpan Pengaturan PPK &amp; Format
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSaveNumberingSettings(true)}
                   className="px-5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold shadow-md"
                 >
-                  Terapkan Nomor &amp; Tanggal ke Bulan {numberingForm.target_bulan}
+                  Simpan &amp; Terapkan Nomor ke Bulan {numberingForm.target_bulan}
                 </button>
               </div>
             </div>
@@ -1395,9 +1673,33 @@ export default function MonitoringMitraPage() {
                   <input
                     type="month"
                     value={editingContract.periode_bulan}
-                    onChange={(e) => setEditingContract(p => ({ ...p, periode_bulan: e.target.value }))}
+                    onChange={(e) => {
+                      const nextPeriod = e.target.value;
+                      const periodPpk = resolvePpkForPeriod(nextPeriod, spkConfig, ppkUser).nama;
+                      setEditingContract(p => ({ ...p, periode_bulan: nextPeriod, pengawas_nama: periodPpk }));
+                    }}
                     className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl font-mono font-bold"
                   />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">PPK Penandatangan SPK/BAST</label>
+                  <select
+                    value={ppkCandidateList.some(c => c.nama === editingContract.pengawas_nama) ? editingContract.pengawas_nama : '__custom__'}
+                    onChange={(e) => {
+                      if (e.target.value !== '__custom__') {
+                        setEditingContract(p => ({ ...p, pengawas_nama: e.target.value }));
+                      }
+                    }}
+                    className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl font-semibold"
+                  >
+                    {ppkCandidateList.map(c => (
+                      <option key={c.nama} value={c.nama}>{c.nama}</option>
+                    ))}
+                    {editingContract.pengawas_nama && !ppkCandidateList.some(c => c.nama === editingContract.pengawas_nama) && (
+                      <option value="__custom__">{editingContract.pengawas_nama}</option>
+                    )}
+                  </select>
                 </div>
 
                 <div>
