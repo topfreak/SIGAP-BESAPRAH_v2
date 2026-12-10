@@ -179,7 +179,7 @@ function buildSpkBodyMarkup(ctx, contract) {
   <p class="justify"><strong>PIHAK PERTAMA</strong> memberikan pekerjaan kepada <strong>PIHAK KEDUA</strong> dan <strong>PIHAK KEDUA</strong> menerima pekerjaan dari <strong>PIHAK PERTAMA</strong> sebagai Petugas Pendataan Lapangan Kegiatan Survei/Sensus Tahun ${escapeHtml(tahun)} pada Badan Pusat Statistik Kabupaten Sambas, dengan lingkup pekerjaan yang ditetapkan oleh <strong>PIHAK PERTAMA</strong>.</p>
 
   <div class="pasal-title">Pasal 2</div>
-  <p class="justify">Ruang lingkup pekerjaan dalam Perjanjian ini mengacu pada wilayah kerja dan beban kerja sebagaimana tertuang dalam lampiran Perjanjian, Pedoman Petugas Pendataan Lapangan Kegiatan Survei/Sensus Tahun ${escapeHtml(tahun)}, dan ketentuan-ketentuan lainnya yang ditetapkan oleh <strong>PIHAK PERTAMA</strong>.</p>
+  <p class="justify">Ruang lingkup pekerjaan dalam Perjanjian ini mengacu pada wilayah kerja dan beban kerja sebagaimana tertuang dalam lampiran Perjanjian. Pedoman Petugas Pendataan Lapangan Kegiatan Survei/Sensus Tahun ${escapeHtml(tahun)}, dan ketentuan-ketentuan lainnya yang ditetapkan oleh <strong>PIHAK PERTAMA</strong>.</p>
 
   <div class="pasal-title">Pasal 3</div>
   <p class="justify">Jangka Waktu Perjanjian terhitung sejak ditandatangani sampai dengan tanggal ${escapeHtml(tglAkhir.tanggalLengkap)}.</p>
@@ -246,12 +246,14 @@ function buildSpkBodyMarkup(ctx, contract) {
     <tr>
       <td>
         <strong>PIHAK KEDUA,</strong><br/>
-        <div class="meterai-box">METERAI</div><br/><br/>
+        <div style="display: inline-block; width: 120px; text-align: left; padding: 14px 0 18px 0;">
+          <div class="meterai-box">METERAI</div>
+        </div><br/>
         ${escapeHtml(mitraNama)}
       </td>
       <td>
         <strong>PIHAK PERTAMA,</strong><br/>
-        <br/><br/><br/><br/>
+        <div style="height: 54px;"></div>
         ${escapeHtml(ppkNama)}
       </td>
     </tr>
@@ -302,7 +304,7 @@ function buildSpkBodyMarkup(ctx, contract) {
           <td colspan="6" style="text-align: center; font-style: italic;">
             Terbilang : ${escapeHtml(terbilangRupiah(totalNilai))}
           </td>
-          <td style="text-align: right; font-weight: bold; white-space: nowrap;">
+          <td style="text-align: right; white-space: nowrap;">
             ${formatRupiahNoSpace(totalNilai)}
           </td>
           <td></td>
@@ -333,7 +335,7 @@ function buildBastBodyMarkup(ctx, contract) {
     Nomor : ${escapeHtml(contract?.nomor_bast || '0001/BAST.6101/KP.200/02/2026')}
   </div>
 
-  <p class="justify">Pada hari ini ${escapeHtml(tglBast.hari)}, tanggal ${escapeHtml(tglBast.tanggalKata)}, bulan ${escapeHtml(tglBast.bulan)}, tahun ${escapeHtml(tglBast.tahunKata)} bertempat di Kantor BPS Kabupaten Sambas, dengan alamat ${escapeHtml(ppkAlamat)}, yang bertanda tangan di bawah ini:</p>
+  <p class="justify indent">Pada hari ini ${escapeHtml(tglBast.hari)}, tanggal ${escapeHtml(tglBast.tanggalKata)}, bulan ${escapeHtml(tglBast.bulan)}, tahun ${escapeHtml(tglBast.tahunKata)} bertempat di Kantor BPS Kabupaten Sambas, dengan alamat ${escapeHtml(ppkAlamat)}, yang bertanda tangan di bawah ini:</p>
 
   <table class="parties-bast">
     <tr>
@@ -375,9 +377,9 @@ function buildBastBodyMarkup(ctx, contract) {
     </tr>
   </table>
 
-  <p class="justify" style="text-indent: 28px;">Berdasarkan Surat Perintah Kerja (SPK) Nomor : ${escapeHtml(contract?.nomor_spk || '-')}, tanggal ${escapeHtml(tglSpk.tanggalSingkat)}, bersama ini <strong>PIHAK KEDUA</strong> telah menyerahkan pekerjaan hasil kegiatan survei/sensus Tahun ${escapeHtml(tahun)} kepada <strong>PIHAK PERTAMA</strong>, dengan rincian sebagai berikut:</p>
+  <p class="justify indent">Berdasarkan Surat Perintah Kerja (SPK) Nomor : ${escapeHtml(contract?.nomor_spk || '-')}, tanggal ${escapeHtml(tglSpk.tanggalSingkat)}, bersama ini <strong>PIHAK KEDUA</strong> telah menyerahkan pekerjaan hasil kegiatan survei/sensus Tahun ${escapeHtml(tahun)} kepada <strong>PIHAK PERTAMA</strong>, dengan rincian sebagai berikut:</p>
 
-  <p style="margin-bottom: 6px;">a. Hasil pekerjaan:</p>
+  <p class="indent" style="margin-bottom: 6px;">a. Hasil pekerjaan:</p>
 
   <table class="grid">
     <thead>
@@ -394,53 +396,70 @@ function buildBastBodyMarkup(ctx, contract) {
     </tbody>
   </table>
 
-  <p class="justify">Demikian Berita Acara Serah Terima Pekerjaan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.</p>
+  <div class="bast-closing">
+    <table class="bast-point-b">
+      <tr>
+        <td style="width: 22px; vertical-align: top;">b.</td>
+        <td class="justify">Hasil pekerjaan sebagaimana tersebut pada huruf a telah diperiksa dan diterima kelengkapannya oleh PIHAK PERTAMA.</td>
+      </tr>
+    </table>
 
-  <table class="ttd">
-    <tr>
-      <td>
-        <strong>PIHAK KEDUA,</strong><br/>
-        Mitra Statistik<br/><br/><br/><br/>
-        <strong><u>${escapeHtml(mitraNama)}</u></strong>
-      </td>
-      <td>
-        <strong>PIHAK PERTAMA,</strong><br/>
-        Pejabat Pembuat Komitmen BPS Kab. Sambas<br/><br/><br/><br/>
-        <strong><u>${escapeHtml(ppkNama)}</u></strong>
-      </td>
-    </tr>
-  </table>`;
+    <p class="justify indent" style="margin-top: 8px;">Demikian Berita Acara ini dibuat untuk dipergunakan sebagaimana mestinya.</p>
+
+    <table class="ttd">
+      <tr>
+        <td>
+          <strong>PIHAK KEDUA,</strong><br/>
+          Petugas<br/>
+          <div style="height: 62px;"></div>
+          ${escapeHtml(mitraNama)}
+        </td>
+        <td>
+          <strong>PIHAK PERTAMA,</strong><br/>
+          Pejabat Pembuat Komitmen,<br/>
+          BPS Kabupaten Sambas<br/>
+          <div style="height: 44px;"></div>
+          ${escapeHtml(ppkNama)}
+        </td>
+      </tr>
+    </table>
+  </div>`;
 }
 
 const SHARED_DOCUMENT_STYLES = `
-  @page { size: A4 portrait; margin: 22mm 22mm 20mm 22mm; }
-  @page lampiran { size: A4 landscape; margin: 16mm 18mm 16mm 18mm; }
-  @page bast { size: A4 portrait; margin: 22mm 22mm 20mm 22mm; }
-  body { font-family: "Bookman Old Style", "Times New Roman", Times, serif; font-size: 11pt; line-height: 1.48; color: #111; margin: 0; padding: 24px 32px; background: #fff; }
-  .spk-header { text-align: center; font-weight: bold; font-size: 11.5pt; line-height: 1.35; margin-bottom: 18px; }
-  .bast-header { text-align: center; font-size: 11.5pt; line-height: 1.35; margin-bottom: 18px; border-bottom: 1px solid #111; padding-bottom: 8px; }
+  @page { size: A4 portrait; margin: 22mm 22mm 20mm 22mm; @top-center { content: "- " counter(page) " -"; font-family: "Bookman Old Style", "Times New Roman", Times, serif; font-size: 10pt; } }
+  @page :first { @top-center { content: none; } }
+  @page lampiran { size: A4 landscape; margin: 16mm 18mm 16mm 18mm; @top-center { content: none; } }
+  @page bast { size: A4 portrait; margin: 22mm 22mm 20mm 22mm; @top-center { content: none; } }
+  body { font-family: "Bookman Old Style", "Times New Roman", Times, serif; font-size: 10.5pt; line-height: 1.45; color: #111; margin: 0; padding: 24px 32px; background: #fff; }
+  .spk-header { text-align: center; font-weight: bold; font-size: 11pt; line-height: 1.35; margin-bottom: 18px; }
+  .bast-header { text-align: center; font-size: 11pt; line-height: 1.35; margin-bottom: 18px; border-bottom: 1px solid #111; padding-bottom: 6px; }
   .justify { text-align: justify; }
+  .indent { text-indent: 32px; }
   table.parties { width: 100%; border-collapse: collapse; margin: 10px 0 12px 0; }
   table.parties td { vertical-align: top; padding: 3px 4px; text-align: justify; }
-  table.parties-bast { width: 100%; border-collapse: collapse; margin: 8px 0 14px 0; }
-  table.parties-bast td { vertical-align: top; padding: 2px 4px; }
-  .pasal-title { text-align: center; font-weight: bold; margin: 16px 0 6px 0; }
+  table.parties-bast { width: calc(100% - 28px); margin: 8px 0 14px 28px; border-collapse: collapse; }
+  table.parties-bast td { vertical-align: top; padding: 2px 4px; text-align: justify; }
+  .pasal-title { text-align: center; font-weight: bold; margin: 14px 0 6px 0; page-break-after: avoid; }
   ol.ayat { margin: 0; padding-left: 22px; }
   ol.ayat li { margin-bottom: 5px; text-align: justify; padding-left: 4px; }
-  table.ttd { width: 100%; margin-top: 28px; page-break-inside: avoid; }
+  table.ttd { width: 100%; margin-top: 26px; page-break-inside: avoid; }
   table.ttd td { width: 50%; vertical-align: top; text-align: center; }
-  .meterai-box { display: inline-block; border: 1px solid #333; padding: 3px 12px; font-size: 7.5pt; letter-spacing: 0.5px; margin: 10px 0 16px 0; }
-  .lampiran-page { page: lampiran; page-break-before: always; padding-top: 8px; }
+  .meterai-box { display: inline-block; border: 1px solid #111; padding: 3px 10px; font-size: 7.5pt; letter-spacing: 0.4px; }
+  .lampiran-page { page: lampiran; page-break-before: always; padding-top: 4px; }
   .lampiran-head { font-size: 10.5pt; line-height: 1.35; margin-bottom: 12px; }
   .lampiran-title { text-align: center; font-weight: bold; font-size: 10.5pt; margin: 10px 0 12px 0; }
   table.lampiran-grid { width: 100%; border-collapse: collapse; font-size: 9.5pt; line-height: 1.35; }
   table.lampiran-grid th, table.lampiran-grid td { border: 1px solid #111; padding: 6px 7px; }
-  table.lampiran-grid th { text-align: center; font-weight: normal; background: #fafafa; }
+  table.lampiran-grid th { text-align: center; font-weight: normal; background: #fff; }
   .col-num th { font-size: 9pt; padding: 3px 6px; }
-  table.grid { width: 100%; border-collapse: collapse; margin: 10px 0 18px 0; font-size: 10.5pt; }
-  table.grid th, table.grid td { border: 1px solid #111; padding: 6px 8px; }
-  table.grid th { text-align: center; font-weight: normal; background: #fafafa; }
-  .bast-page { page: bast; page-break-before: always; padding-top: 8px; }
+  table.grid { width: calc(100% - 24px); margin: 8px 0 16px 24px; border-collapse: collapse; font-size: 10pt; }
+  table.grid th, table.grid td { border: 1px solid #111; padding: 5px 8px; }
+  table.grid th { text-align: center; font-weight: normal; background: #fff; }
+  table.bast-point-b { width: calc(100% - 24px); margin: 10px 0 6px 24px; border-collapse: collapse; }
+  .bast-closing { page-break-inside: avoid; }
+  .bast-page { page: bast; page-break-before: always; padding-top: 4px; }
+  .bast-standalone { page: bast; }
   .screen-divider { display: block; margin: 36px 0 24px 0; border-top: 2px dashed #9333ea; padding-top: 8px; font-family: system-ui, sans-serif; font-size: 10px; font-weight: 700; color: #6b21a8; text-transform: uppercase; letter-spacing: 0.06em; }
   @media print {
     body { padding: 0; }
@@ -479,7 +498,9 @@ export function buildBastDocumentHTML({ contract, mitra = {}, ppkConfig = {}, pp
   <style>${SHARED_DOCUMENT_STYLES}</style>
 </head>
 <body>
-  ${buildBastBodyMarkup(ctx, contract)}
+  <div class="bast-standalone">
+    ${buildBastBodyMarkup(ctx, contract)}
+  </div>
 </body>
 </html>`;
 }
