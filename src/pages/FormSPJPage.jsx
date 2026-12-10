@@ -1357,11 +1357,11 @@ export default function FormSPJPage() {
 
                 {/* Dropdown Tambah Mitra atau Pegawai Organik */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <select
                       value={selectedMitraAddId}
                       onChange={(e) => setSelectedMitraAddId(e.target.value)}
-                      className="flex-1 px-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl font-medium"
+                      className="flex-1 min-w-0 w-full truncate px-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl font-medium"
                     >
                       <option value="">-- Pilih Mitra Statistik BPS Sambas --</option>
                       {mitraMasterList.map(m => (
@@ -1373,18 +1373,18 @@ export default function FormSPJPage() {
                     <button
                       type="button"
                       onClick={handleAddMitraPetugas}
-                      className="px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold flex items-center gap-1 shrink-0"
+                      className="px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold flex items-center gap-1 shrink-0 whitespace-nowrap"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       <span>+ Mitra</span>
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <select
                       value={selectedPegawaiAddNip}
                       onChange={(e) => setSelectedPegawaiAddNip(e.target.value)}
-                      className="flex-1 px-3 py-2 bg-indigo-50/40 border border-indigo-200 rounded-xl font-medium"
+                      className="flex-1 min-w-0 w-full truncate px-3 py-2 bg-indigo-50/40 border border-indigo-200 rounded-xl font-medium"
                     >
                       <option value="">-- Atau Pilih Pegawai Organik BPS --</option>
                       {pegawaiList.map(p => (
@@ -1396,7 +1396,7 @@ export default function FormSPJPage() {
                     <button
                       type="button"
                       onClick={handleAddPegawaiPetugas}
-                      className="px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold flex items-center gap-1 shrink-0"
+                      className="px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold flex items-center gap-1 shrink-0 whitespace-nowrap"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       <span>+ Organik</span>
