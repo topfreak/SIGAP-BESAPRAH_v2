@@ -428,7 +428,11 @@ export async function upsertTransactionsBatchCloud(txList) {
 export async function fetchTransactionsCloud() {
   if (!isSupabaseConfigured || !supabase) return null;
   try {
-    const { data, error } = await supabase.from('pengajuan_spj').select('*').order('created_at', { ascending: false });
+    const { data, error } = await supabase
+      .from('pengajuan_spj')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .range(0, 4999);
     if (error || !Array.isArray(data)) return null;
     return data.map(rowToTx);
   } catch (e) {
@@ -483,7 +487,7 @@ export async function fetchPokCloud() {
   try {
     const [metaRes, accRes] = await Promise.all([
       supabase.from('pok_metadata').select('*').eq('id', 'active').maybeSingle(),
-      supabase.from('pok_accounts').select('*').order('id', { ascending: true })
+      supabase.from('pok_accounts').select('*').order('id', { ascending: true }).range(0, 1999)
     ]);
     if (accRes.error) return null;
     return {
@@ -499,8 +503,10 @@ export async function syncMitraListCloud(list) {
   if (!isSupabaseConfigured || !supabase || !Array.isArray(list) || list.length === 0) return { ok: true, skipped: true };
   try {
     const rows = list.map(m => ({ ...m, updated_at: new Date().toISOString() }));
-    const { error, status } = await supabase.from('mitra_statistik').upsert(rows, { onConflict: 'id' });
-    if (error || (status && status >= 400)) return { ok: false, error: error?.message || `HTTP ${status}` };
+    for (let i = 0; i < rows.length; i += 150) {
+      const { error, status } = await supabase.from('mitra_statistik').upsert(rows.slice(i, i + 150), { onConflict: 'id' });
+      if (error || (status && status >= 400)) return { ok: false, error: error?.message || `HTTP ${status}` };
+    }
     return { ok: true, count: rows.length };
   } catch (e) {
     return { ok: false, error: e.message };
@@ -511,8 +517,8 @@ export async function syncContractsCloud(list) {
   if (!isSupabaseConfigured || !supabase || !Array.isArray(list)) return { ok: true, skipped: true };
   try {
     const rows = list.map(contractToRow);
-    if (rows.length > 0) {
-      const { error, status } = await supabase.from('kontrak_mitra').upsert(rows, { onConflict: 'id' });
+    for (let i = 0; i < rows.length; i += 100) {
+      const { error, status } = await supabase.from('kontrak_mitra').upsert(rows.slice(i, i + 100), { onConflict: 'id' });
       if (error || (status && status >= 400)) return { ok: false, error: error?.message || `HTTP ${status}` };
     }
     return { ok: true, count: rows.length };
@@ -555,9 +561,9 @@ export async function fetchMitraDomainCloud() {
   if (!isSupabaseConfigured || !supabase) return null;
   try {
     const [mRes, cRes, sRes, cfgRes] = await Promise.all([
-      supabase.from('mitra_statistik').select('*'),
-      supabase.from('kontrak_mitra').select('*'),
-      supabase.from('jadwal_ppk').select('*'),
+      supabase.from('mitra_statistik').select('*').range(0, 4999),
+      supabase.from('kontrak_mitra').select('*').range(0, 4999),
+      supabase.from('jadwal_ppk').select('*').range(0, 999),
       supabase.from('app_settings').select('value').eq('key', 'spk_numbering_config').maybeSingle()
     ]);
     if (mRes.error || cRes.error) return null;
