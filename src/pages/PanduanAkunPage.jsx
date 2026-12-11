@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { BookOpenCheck, Search, ChevronDown, ChevronUp, CheckCircle2, Info } from 'lucide-react';
-import { KODE_AKUN_LIST, getSyaratDokumenByAkun, DOK_PENGADAAN_524114 } from '../lib/seedData';
+import { KODE_AKUN_LIST, getSplitSyaratDokumenByAkun, DOK_PENGADAAN_524114 } from '../lib/seedData';
 
 export default function PanduanAkunPage() {
   const [search, setSearch] = useState('');
@@ -48,7 +48,7 @@ export default function PanduanAkunPage() {
                 ? selectedSubByAkun[akun.kode]
                 : akun.subJenis[0])
             : '';
-          const activeDocs = getSyaratDokumenByAkun(akun.kode, activeSub);
+          const { initialDocs: activeDocs, archiveDocs } = getSplitSyaratDokumenByAkun(akun.kode, activeSub);
           const showDokPengadaan =
             Array.isArray(akun.dokPengadaan) &&
             (!activeSub || activeSub.includes('(Hotel)'));
@@ -119,10 +119,10 @@ export default function PanduanAkunPage() {
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                       <p className="text-[11px] font-bold text-purple-900 uppercase tracking-wider">
-                        Daftar Kelengkapan Dokumen{activeSub ? ` (${activeSub})` : ''}:
+                        Berkas Pengajuan Awal{activeSub ? ` (${activeSub})` : ''}:
                       </p>
                       <span className="text-[10px] font-semibold text-slate-500">
-                        {activeDocs.length} item wajib • SPK &amp; BAST dikecualikan
+                        {activeDocs.length} item pengajuan awal • SPK &amp; BAST dikelola terpisah
                       </span>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -134,6 +134,23 @@ export default function PanduanAkunPage() {
                       ))}
                     </div>
                   </div>
+
+                  {archiveDocs.length > 0 && (
+                    <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] font-extrabold text-amber-950 uppercase tracking-wider">
+                          Berkas Tahap Pencairan / Pengarsipan ({archiveDocs.length} Item — Terisi Setelah Selesai)
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {archiveDocs.map((s, idx) => (
+                          <span key={idx} className="px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-[11px] font-semibold text-amber-950">
+                            {s}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {showDokPengadaan && (
                     <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2">

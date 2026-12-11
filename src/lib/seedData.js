@@ -1111,26 +1111,56 @@ export function findAkunConfigByKode(kodeAkun) {
   return null;
 }
 
+export const POST_DISBURSEMENT_DOCS = [
+  "SPM",
+  "SP2D Satker",
+  "SP2D Bank",
+  "Bukti Pembayaran (Bukti Transfer)",
+  "Bukti Transfer",
+  "SSP"
+];
+
 /**
- * Mengambil daftar dokumen syarat berdasarkan Kode Akun Belanja dan Sub-Jenis opsional
+ * Menentukan apakah dokumen termasuk berkas pasca-pencairan / tahap pengarsipan
  */
-export function getSyaratDokumenByAkun(kodeAkun, subJenis = '') {
+export function isPostDisbursementDoc(docName = '') {
+  return POST_DISBURSEMENT_DOCS.includes(String(docName || '').trim());
+}
+
+/**
+ * Mengambil seluruh daftar dokumen mentah Kartu Kendali beserta pemisahan:
+ * - initialDocs: berkas pengajuan awal & verifikasi (tanpa SPM, SP2D Satker, SP2D Bank, Bukti Pembayaran, SSP)
+ * - archiveDocs: berkas pasca-pencairan / tahap pengarsipan
+ */
+export function getSplitSyaratDokumenByAkun(kodeAkun, subJenis = '') {
   const found = findAkunConfigByKode(kodeAkun);
-  if (found) {
-    if (subJenis && found.syaratBySubJenis && found.syaratBySubJenis[subJenis]) {
-      return found.syaratBySubJenis[subJenis];
-    }
-    return found.syarat || [];
-  }
-  return [
-    "SPM",
-    "SP2D Satker",
-    "SP2D Bank",
-    "KAK",
-    "Form Permintaan",
-    "Komitmen/Kontrak (Bukti Pembelian / Kuitansi / Surat Pesanan)",
-    "Bukti Prestasi (Kuitansi atau Invoice dengan Cap PPK)"
-  ];
+  const rawDocs = found
+    ? (subJenis && found.syaratBySubJenis && found.syaratBySubJenis[subJenis]
+        ? found.syaratBySubJenis[subJenis]
+        : (found.syarat || []))
+    : [
+        "SPM",
+        "SP2D Satker",
+        "SP2D Bank",
+        "KAK",
+        "Form Permintaan",
+        "Komitmen/Kontrak (Bukti Pembelian / Kuitansi / Surat Pesanan)",
+        "Bukti Prestasi (Kuitansi atau Invoice dengan Cap PPK)"
+      ];
+
+  const initialDocs = rawDocs.filter(d => !isPostDisbursementDoc(d));
+  const archiveDocs = rawDocs.filter(d => isPostDisbursementDoc(d));
+  return { initialDocs, archiveDocs, allDocs: rawDocs };
+}
+
+/**
+ * Mengambil daftar dokumen syarat berdasarkan Kode Akun Belanja dan Sub-Jenis opsional.
+ * Secara default (includePostDisbursement = false) hanya mengembalikan berkas pengajuan awal.
+ */
+export function getSyaratDokumenByAkun(kodeAkun, subJenis = '', options = {}) {
+  const { includePostDisbursement = false } = options || {};
+  const { initialDocs, allDocs } = getSplitSyaratDokumenByAkun(kodeAkun, subJenis);
+  return includePostDisbursement ? allDocs : initialDocs;
 }
 
 export const KECAMATAN_SAMBAS = [

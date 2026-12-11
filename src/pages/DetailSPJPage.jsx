@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
-import { findAkunConfigByKode, getSyaratDokumenByAkun, DOK_PENGADAAN_524114 } from '../lib/seedData';
+import { findAkunConfigByKode, getSyaratDokumenByAkun, getSplitSyaratDokumenByAkun, isPostDisbursementDoc, DOK_PENGADAAN_524114 } from '../lib/seedData';
 import { getDeskActionAuthority, computeDisbursementSchedule, formatTanggalID } from '../lib/permissions';
 import { documentVault, formatFileSize } from '../lib/documentVault';
 import DocumentViewerModal from '../components/common/DocumentViewerModal';
@@ -43,9 +43,13 @@ export default function DetailSPJPage() {
     nama: transaction?.kategori_belanja || 'Akun Belanja RKK'
   };
 
+  const isArchiveStage = ['Menunggu Pencairan', 'Selesai'].includes(transaction?.status_dokumen);
+
   const syaratList = useMemo(() => {
-    return getSyaratDokumenByAkun(transaction?.kode_akun, transaction?.sub_jenis);
-  }, [transaction?.kode_akun, transaction?.sub_jenis]);
+    return getSyaratDokumenByAkun(transaction?.kode_akun, transaction?.sub_jenis, {
+      includePostDisbursement: isArchiveStage
+    });
+  }, [transaction?.kode_akun, transaction?.sub_jenis, isArchiveStage]);
 
   const [reviewNote, setReviewNote] = useState('');
   const [successNotice, setSuccessNotice] = useState('');
@@ -78,7 +82,11 @@ export default function DetailSPJPage() {
   }, [transaction?.id, transaction?.doc_verify_status, transaction?.mekanisme_ls_gup, transaction?.no_spm_spp]);
 
   const canVerifyDocs = ['superadmin', 'ppk', 'bendahara', 'ppspm', 'kpa'].includes(currentUser?.role);
-  const canReuploadDocs = ['Draft', 'Perlu Perbaikan'].includes(transaction?.status_dokumen) || currentUser?.role === 'superadmin';
+  const canReuploadDocs =
+    ['Draft', 'Perlu Perbaikan'].includes(transaction?.status_dokumen) ||
+    (['Menunggu Pencairan', 'Selesai'].includes(transaction?.status_dokumen) &&
+      ['superadmin', 'bendahara', 'ppspm', 'ppk', 'pj_kegiatan', 'pegawai'].includes(currentUser?.role)) ||
+    currentUser?.role === 'superadmin';
   const canInputSpmNumber = currentUser?.role === 'ppspm' || currentUser?.role === 'superadmin';
   const canEditSpj =
     currentUser?.role === 'superadmin' ||
@@ -182,7 +190,11 @@ export default function DetailSPJPage() {
   };
 
   const verifiedSahCount = syaratList.filter(
-    s => docVerifyMap[s]?.status === 'sah' || checkedDocs[s] || transaction.kelengkapan_dokumen === 'LENGKAP'
+    s =>
+      docVerifyMap[s]?.status === 'sah' ||
+      checkedDocs[s] ||
+      ((transaction.status_dokumen === 'Selesai' || !isPostDisbursementDoc(s)) &&
+        transaction.kelengkapan_dokumen === 'LENGKAP')
   ).length;
   const rejectedCount = syaratList.filter(s => docVerifyMap[s]?.status === 'ditolak').length;
 
@@ -342,8 +354,20 @@ export default function DetailSPJPage() {
       return;
     }
     const todayISO = new Date().toISOString().split('T')[0];
+    const todayID = new Date().toLocaleDateString('id-ID');
     const mech = transaction.mekanisme_ls_gup === 'GUP' ? 'GUP' : 'LS';
     const sched = computeDisbursementSchedule(mech, todayISO);
+    const { allDocs } = getSplitSyaratDokumenByAkun(transaction.kode_akun, transaction.sub_jenis);
+    const nextVerifyMap = { ...docVerifyMap };
+    if (allDocs.includes('SPM') && !nextVerifyMap['SPM']) {
+      nextVerifyMap['SPM'] = {
+        status: 'sah',
+        reason: `Nomor SPM SAKTI: ${cleanNoSpm}`,
+        verifiedBy: currentUser?.nama || 'PPSPM',
+        verifiedRole: currentUser?.role || 'ppspm',
+        verifiedAt: todayID
+      };
+    }
 
     updateTransactionStatus(transaction.id, {
       no_spm_spp: cleanNoSpm,
@@ -354,6 +378,7 @@ export default function DetailSPJPage() {
       tanggal_spm: sched.tanggalSpm,
       estimasi_cair_tanggal: sched.estimasiCairTanggal,
       jadwal_cair_label: sched.labelJadwal,
+      doc_verify_status: nextVerifyMap,
       review_ppspm: reviewNote
         ? `SPM SAKTI No. ${cleanNoSpm} disetujui PPSPM (${mech}): ${reviewNote}. ${sched.keterangan}`
         : `SPM SAKTI No. ${cleanNoSpm} resmi diterbitkan PPSPM (${mech}). ${sched.keterangan}`
@@ -401,10 +426,24 @@ export default function DetailSPJPage() {
     setTimeout(() => setSuccessNotice(''), 4000);
   };
 
-  // Eksekusi Pencairan Dana di Meja Bendahara -> Selesai / SP2D Terbit
+  // Eksekusi Pencairan Dana di Meja Bendahara -> Selesai / SP2D Terbit (otomatis mengisi kelengkapan tahap pengarsipan)
   const handleExecuteDisbursement = () => {
     const todayISO = new Date().toISOString().split('T')[0];
+    const todayID = new Date().toLocaleDateString('id-ID');
     const mech = transaction.mekanisme_ls_gup || 'LS';
+    const { archiveDocs } = getSplitSyaratDokumenByAkun(transaction.kode_akun, transaction.sub_jenis);
+    const nextVerifyMap = { ...docVerifyMap };
+    archiveDocs.forEach((docName) => {
+      if (!nextVerifyMap[docName] || nextVerifyMap[docName].status !== 'ditolak') {
+        nextVerifyMap[docName] = {
+          status: 'sah',
+          reason: `Otomatis terisi saat tahap Pengarsipan / SP2D Terbit (${todayISO})`,
+          verifiedBy: currentUser?.nama || 'Bendahara / Arsip Keuangan',
+          verifiedRole: currentUser?.role || 'bendahara',
+          verifiedAt: todayID
+        };
+      }
+    });
 
     updateTransactionStatus(transaction.id, {
       status_dokumen: 'Selesai',
@@ -412,6 +451,7 @@ export default function DetailSPJPage() {
       meja_berkas: 'Meja Arsip Keuangan (Lunas / SP2D Terbit)',
       kelengkapan_dokumen: 'LENGKAP',
       tanggal_sp2d: todayISO,
+      doc_verify_status: nextVerifyMap,
       review_bdh: reviewNote
         ? `Dana dicairkan Bendahara (${mech}): ${reviewNote}`
         : `Pencairan dana (${mech}) berhasil dieksekusi pada ${todayISO}`
@@ -1057,7 +1097,12 @@ export default function DetailSPJPage() {
             {syaratList.map((syarat, idx) => {
               const uploadedMeta = transaction.uploaded_docs?.[syarat];
               const verifyEntry = docVerifyMap[syarat];
-              const isChecked = verifyEntry?.status === 'sah' || checkedDocs[syarat] || transaction.kelengkapan_dokumen === 'LENGKAP';
+              const isArchiveDoc = isPostDisbursementDoc(syarat);
+              const isChecked =
+                verifyEntry?.status === 'sah' ||
+                checkedDocs[syarat] ||
+                ((transaction.status_dokumen === 'Selesai' || !isArchiveDoc) &&
+                  transaction.kelengkapan_dokumen === 'LENGKAP');
               const isRejected = verifyEntry?.status === 'ditolak';
 
               return (
@@ -1081,6 +1126,11 @@ export default function DetailSPJPage() {
                       <div className="min-w-0">
                         <span className={`block leading-snug ${isRejected ? 'text-red-800 font-bold' : isChecked ? 'font-semibold text-purple-950' : 'text-slate-700'}`}>
                           {idx + 1}. {syarat}
+                          {isArchiveDoc && (
+                            <span className="ml-1.5 inline-block px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-800 text-[9px] font-bold align-middle">
+                              Tahap Pengarsipan
+                            </span>
+                          )}
                         </span>
                         {uploadedMeta ? (
                           <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-medium mt-0.5 truncate max-w-full">

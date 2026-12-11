@@ -23,7 +23,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import { usePok } from '../context/PokContext';
-import { TIM_KERJA_LIST, findAkunConfigByKode, getSyaratDokumenByAkun, DOK_PENGADAAN_524114 } from '../lib/seedData';
+import { TIM_KERJA_LIST, findAkunConfigByKode, getSyaratDokumenByAkun, getSplitSyaratDokumenByAkun, DOK_PENGADAAN_524114 } from '../lib/seedData';
 import { calculateTaxes, calculateHonorPetugasTaxes } from '../lib/taxEngine';
 import { documentVault, formatFileSize } from '../lib/documentVault';
 import {
@@ -301,9 +301,12 @@ export default function FormSPJPage() {
     };
   }, [formData.kode_akun, formData.sub_jenis, selectedPok]);
 
-  const activeSyaratList = useMemo(() => {
-    return getSyaratDokumenByAkun(formData.kode_akun, formData.sub_jenis);
+  const splitSyarat = useMemo(() => {
+    return getSplitSyaratDokumenByAkun(formData.kode_akun, formData.sub_jenis);
   }, [formData.kode_akun, formData.sub_jenis]);
+
+  const activeSyaratList = splitSyarat.initialDocs;
+  const archiveSyaratList = splitSyarat.archiveDocs;
 
   // Total otomatis berbasis Volume x Harga Satuan petugas (atau volume non-petugas)
   const totalEstimasiPetugas = useMemo(() => {
@@ -1925,6 +1928,11 @@ export default function FormSPJPage() {
             <p className="text-xs text-slate-500 mt-0.5">
               Daftar berkas mengikuti Kartu Kendali terbaru untuk akun <strong>{formData.kode_akun}</strong> (SPK &amp; BAST dikecualikan — dikelola terpisah di Manajemen Mitra). Jika kegiatan belum dimulai, tekan <strong>Simpan Draft Pra-Kegiatan</strong> terlebih dahulu lalu lengkapi upload berkas via <strong>Edit SPJ</strong>.
             </p>
+            {archiveSyaratList.length > 0 && (
+              <p className="text-[11px] text-purple-800 bg-purple-50 border border-purple-200 rounded-xl px-3 py-2 mt-2">
+                <strong>Catatan Tahap Pencairan / Pengarsipan:</strong> Berkas pasca-pencairan ({archiveSyaratList.join(', ')}) tidak diunggah saat pengajuan awal — baru muncul dan diisi otomatis saat berkas memasuki tahap <strong>Pencairan / Pengarsipan</strong>.
+              </p>
+            )}
           </div>
 
           {currentAccount.subJenis && currentAccount.subJenis.length > 0 && (
