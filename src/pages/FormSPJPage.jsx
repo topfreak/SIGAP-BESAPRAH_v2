@@ -34,6 +34,7 @@ import {
 import { NAMA_BULAN_SINGKAT } from '../lib/pokRpdData';
 import DocumentViewerModal from '../components/common/DocumentViewerModal';
 import SearchableMitraSelect from '../components/common/SearchableMitraSelect';
+import SearchablePegawaiSelect from '../components/common/SearchablePegawaiSelect';
 
 function parseOutputSegments(acc) {
   const parts = String(acc?.outputKode || '').split('.');
@@ -1271,18 +1272,19 @@ export default function FormSPJPage() {
                 <label className="block text-xs font-extrabold text-purple-950 mb-1.5">
                   1. Penanggung Jawab (PJ) Kegiatan *
                 </label>
-                <select
-                  name="pj_kegiatan_nip"
+                <SearchablePegawaiSelect
+                  pegawaiList={pegawaiList}
                   value={formData.pj_kegiatan_nip}
-                  onChange={handleInputChange}
-                  className="w-full px-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-semibold text-slate-800"
-                >
-                  {pegawaiList.map(p => (
-                    <option key={p.nip_baru} value={p.nip_baru}>
-                      {p.nama} ({p.tim_kerja && p.tim_kerja !== '-' ? `Tim ${p.tim_kerja}` : p.jabatan})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(newNip) => {
+                    if (!newNip) return;
+                    setFormData(prev => ({ ...prev, pj_kegiatan_nip: newNip }));
+                  }}
+                  emptyLabel="-- Cari & Pilih Penanggung Jawab --"
+                  searchPlaceholder="Cari nama, NIP, tim kerja, atau jabatan..."
+                  triggerClassName="bg-purple-50/40 border border-purple-200"
+                  accent="purple"
+                  allowClear={false}
+                />
               </div>
 
               {/* Pemisahan PML atau PPL */}
@@ -1428,18 +1430,15 @@ export default function FormSPJPage() {
                   </div>
 
                   <div className="flex items-center gap-2 min-w-0">
-                    <select
+                    <SearchablePegawaiSelect
+                      pegawaiList={pegawaiList}
                       value={selectedPegawaiAddNip}
-                      onChange={(e) => setSelectedPegawaiAddNip(e.target.value)}
-                      className="flex-1 min-w-0 w-full truncate px-3 py-2 bg-indigo-50/40 border border-indigo-200 rounded-xl font-medium"
-                    >
-                      <option value="">-- Atau Pilih Pegawai Organik BPS --</option>
-                      {pegawaiList.map(p => (
-                        <option key={p.nip_baru} value={p.nip_baru}>
-                          {p.nama} ({p.jabatan})
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(newNip) => setSelectedPegawaiAddNip(newNip)}
+                      emptyLabel="-- Cari & Pilih Pegawai Organik BPS --"
+                      searchPlaceholder="Cari nama, NIP, jabatan, atau tim kerja..."
+                      disabledIds={formData.petugas_lapangan.filter(p => !p.isMitra).map(p => p.nip)}
+                      disabledBadgeText="Sudah di SPJ"
+                    />
                     <button
                       type="button"
                       onClick={handleAddPegawaiPetugas}
