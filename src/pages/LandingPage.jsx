@@ -102,8 +102,12 @@ export default function LandingPage() {
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white max-w-4xl mx-auto leading-tight">
             SIGAP BESAPRAH
           </h1>
-          <p className="mt-2 text-base sm:text-lg font-medium text-purple-200 max-w-2xl mx-auto">
-            Sistem Integrasi dan Gerakan Administrasi Pertanggungjawaban yang Rapi dan Akuntabel
+          <p className="mt-3 text-base sm:text-lg font-medium text-purple-200 max-w-3xl mx-auto leading-relaxed">
+            Sistem Integrasi dan Gerakan Administrasi Pertanggungjawaban
+            <br />
+            <span className="text-purple-100/95">
+              Bersama, Efektif, Sistematis, Akuntabel, Profesional, Responsif, Adaptif, dan Harmonis
+            </span>
           </p>
 
           <div className="mt-4 inline-block px-5 py-2 rounded-2xl bg-amber-400/10 border border-amber-300/30 text-amber-300 font-semibold text-sm italic shadow-sm">

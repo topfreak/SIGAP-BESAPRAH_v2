@@ -1,5 +1,6 @@
 # SIGAP-BESAPRAH_v2
-### *Sistem Integrasi dan Gerakan Administrasi Pertanggungjawaban yang Rapi dan Akuntabel*
+### *Sistem Integrasi dan Gerakan Administrasi Pertanggungjawaban*  
+#### *Bersama, Efektif, Sistematis, Akuntabel, Profesional, Responsif, Adaptif, dan Harmonis*
 > **Tagline**: *“Bersaprah dalam Kerja, Sepakat dalam Akuntabilitas.”*  
 **Badan Pusat Statistik (BPS) Kabupaten Sambas, Kalimantan Barat**
 
