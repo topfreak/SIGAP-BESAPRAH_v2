@@ -24,7 +24,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import { usePok } from '../context/PokContext';
 import { TIM_KERJA_LIST, findAkunConfigByKode, getSyaratDokumenByAkun, DOK_PENGADAAN_524114 } from '../lib/seedData';
-import { calculateTaxes } from '../lib/taxEngine';
+import { calculateTaxes, calculateHonorPetugasTaxes } from '../lib/taxEngine';
 import { documentVault, formatFileSize } from '../lib/documentVault';
 import {
   loadMitraList,
@@ -329,17 +329,52 @@ export default function FormSPJPage() {
 
   const isOverBudget = selectedPok ? effectiveBruto > selectedPok.sisaSetelahKomitmen : false;
 
-  const taxResult = calculateTaxes({
-    kodeAkun: formData.kode_akun,
-    kategori: currentAccount.kategori,
-    nominal: effectiveBruto,
-    isPKP: formData.is_pkp,
-    rekananType: formData.rekanan_type,
-    penerimaPnsGol: formData.penerima_pns_gol || null,
-    isMitraNonPns: formData.is_mitra_non_pns,
-    hasNPWP: formData.has_npwp,
-    tarifPpnKhusus: formData.tarif_ppn
-  });
+  const taxResult = useMemo(() => {
+    if (
+      currentAccount.kategori === 'Honor' &&
+      formData.jenis_peran_petugas !== 'NON_PETUGAS' &&
+      formData.petugas_lapangan.length > 0
+    ) {
+      return calculateHonorPetugasTaxes({
+        petugasList: formData.petugas_lapangan,
+        pegawaiList,
+        mitraList: mitraMasterList,
+        periodeBulan: formData.periode_bulan,
+        existingTransactions: transactions,
+        excludeTxId: existingEditTx?.id || '',
+        defaultHasNPWP: formData.has_npwp,
+        overridePnsGol: formData.penerima_pns_gol || ''
+      });
+    }
+
+    return calculateTaxes({
+      kodeAkun: formData.kode_akun,
+      kategori: currentAccount.kategori,
+      nominal: effectiveBruto,
+      isPKP: formData.is_pkp,
+      rekananType: formData.rekanan_type,
+      penerimaPnsGol: formData.penerima_pns_gol || null,
+      isMitraNonPns: !formData.penerima_pns_gol,
+      hasNPWP: formData.has_npwp,
+      tarifPpnKhusus: formData.tarif_ppn
+    });
+  }, [
+    currentAccount.kategori,
+    formData.jenis_peran_petugas,
+    formData.petugas_lapangan,
+    formData.periode_bulan,
+    formData.has_npwp,
+    formData.penerima_pns_gol,
+    formData.kode_akun,
+    formData.is_pkp,
+    formData.rekanan_type,
+    formData.tarif_ppn,
+    effectiveBruto,
+    pegawaiList,
+    mitraMasterList,
+    transactions,
+    existingEditTx
+  ]);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -509,6 +544,8 @@ export default function FormSPJPage() {
           tipe_petugas: 'Organik BPS',
           nip: p.nip_baru,
           nama: p.nama,
+          pangkat_golongan: p.pangkat_golongan || '',
+          status_pegawai: p.status_pegawai || 'PNS',
           kecamatan: 'BPS Kab. Sambas',
           peran_kegiatan: peranAktif,
           uraian_tugas: baseUraian,
@@ -671,7 +708,16 @@ export default function FormSPJPage() {
         pj: { nip: formData.pj_kegiatan_nip, nama: pj?.nama || currentUser?.nama },
         pengawas: { id: formData.pj_kegiatan_nip, nama: firstPml },
         jenis_peran_petugas: peranLabel,
-        petugas_lapangan: formData.petugas_lapangan
+        petugas_lapangan: formData.petugas_lapangan.map(p => {
+          const taxDetail = taxResult.details?.find(d => d.uid === p.uid);
+          if (!taxDetail) return p;
+          return {
+            ...p,
+            tax_status: taxDetail.taxStatus,
+            pph_21: taxDetail.pph21,
+            honor_netto: taxDetail.netto
+          };
+        })
       },
       non_petugas_volume: Number(formData.non_petugas_volume || 1),
       non_petugas_satuan: formData.non_petugas_satuan || 'Paket',
@@ -1650,10 +1696,10 @@ export default function FormSPJPage() {
 
               {currentAccount.kategori === 'Honor' ? (
                 <div className="p-4 rounded-2xl bg-purple-50/50 border border-purple-150 space-y-3 text-xs">
-                  <p className="font-bold text-purple-900">Karakteristik Penerima Honor:</p>
+                  <p className="font-bold text-purple-900">Karakteristik Penerima Honor (PPh Pasal 21):</p>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                      Golongan PNS (Jika PNS / Organik):
+                      Skema Pengenaan PPh 21:
                     </label>
                     <select
                       name="penerima_pns_gol"
@@ -1661,11 +1707,26 @@ export default function FormSPJPage() {
                       onChange={handleInputChange}
                       className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl text-xs"
                     >
-                      <option value="">Non-PNS / Mitra Lapangan</option>
-                      <option value="IV">PNS Golongan IV (PPh 21 Final 15%)</option>
-                      <option value="III">PNS Golongan III (PPh 21 Final 5%)</option>
-                      <option value="II">PNS Golongan II / I (PPh 21 Final 0%)</option>
+                      {formData.petugas_lapangan.length > 0 ? (
+                        <>
+                          <option value="">Otomatis Sesuai Profil Petugas (Rekomendasi)</option>
+                          <option value="MITRA">Semua Mitra / Non-PNS (Rp 0 s.d. PTKP Rp 4,5 jt/org/bln)</option>
+                          <option value="IV">Paksa PNS Golongan IV (Langsung 15%)</option>
+                          <option value="III">Paksa PNS Golongan III (Langsung 5%)</option>
+                          <option value="II">Paksa PNS Golongan II / I (0%)</option>
+                        </>
+                      ) : (
+                        <>
+                          <option value="">Mitra / Non-PNS (Rp 0 s.d. PTKP Rp 4,5 jt/bln; &gt; PTKP 5%/6%)</option>
+                          <option value="IV">PNS Golongan IV (PPh 21 Final 15%)</option>
+                          <option value="III">PNS Golongan III (PPh 21 Final 5%)</option>
+                          <option value="II">PNS Golongan II / I (PPh 21 Final 0%)</option>
+                        </>
+                      )}
                     </select>
+                    <p className="text-[10px] text-slate-500 mt-1">
+                      Selain Mitra/Non-PNS (PNS Gol III &amp; IV) langsung dikenakan PPh 21 (5% / 15%). Mitra/Non-PNS dikenakan <strong>Rp 0</strong> selama akumulasi honor sebulan masih &le; PTKP Rp 4.500.000/orang.
+                    </p>
                   </div>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -1675,8 +1736,48 @@ export default function FormSPJPage() {
                       onChange={handleInputChange}
                       className="rounded text-purple-600"
                     />
-                    <span className="text-xs text-slate-700">Penerima memiliki NPWP / NIK Terverifikasi</span>
+                    <span className="text-xs text-slate-700">Penerima memiliki NPWP / NIK Terverifikasi (5% vs 6% bila &gt; PTKP)</span>
                   </label>
+
+                  {taxResult.details && taxResult.details.length > 0 && (
+                    <div className="pt-2 border-t border-purple-200/70 space-y-1.5">
+                      <p className="text-[11px] font-bold text-purple-900">
+                        Rincian PPh 21 Per Penerima ({taxResult.details.length} orang):
+                      </p>
+                      <div className="max-h-48 overflow-y-auto rounded-xl border border-purple-200 bg-white divide-y divide-purple-50">
+                        {taxResult.details.map((d, idx) => (
+                          <div key={d.uid || idx} className="px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-800 truncate">{d.nama}</p>
+                              <p className="text-[10px] text-slate-500">
+                                {d.tarifLabel}
+                                {d.priorBulan > 0 && ` • Kumulatif bln ini: Rp ${d.cumulativeBruto.toLocaleString('id-ID')}`}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <select
+                                value={formData.petugas_lapangan[idx]?.tax_golongan || ''}
+                                onChange={(e) => handleUpdatePetugasField(d.uid, 'tax_golongan', e.target.value)}
+                                className="px-1.5 py-1 bg-purple-50 border border-purple-200 rounded-lg text-[10px] font-semibold text-purple-900"
+                                title="Status PPh 21 individu"
+                              >
+                                <option value="">Auto ({d.taxStatus === 'MITRA' ? 'Non-PNS' : `Gol ${d.taxStatus}`})</option>
+                                <option value="MITRA">Mitra/Non-PNS (PTKP 4,5 jt)</option>
+                                <option value="IV">PNS Gol IV (15%)</option>
+                                <option value="III">PNS Gol III (5%)</option>
+                                <option value="II">PNS Gol II/I (0%)</option>
+                              </select>
+                              <div className="text-right font-mono w-24">
+                                <div className={d.pph21 > 0 ? 'font-bold text-rose-600' : 'font-semibold text-emerald-700'}>
+                                  {d.pph21 > 0 ? `- Rp ${d.pph21.toLocaleString('id-ID')}` : 'Rp 0'}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="p-4 rounded-2xl bg-purple-50/50 border border-purple-150 space-y-3 text-xs">
@@ -1766,6 +1867,13 @@ export default function FormSPJPage() {
                   <span className="font-mono text-base">Rp {taxResult.netto.toLocaleString('id-ID')}</span>
                 </div>
               </div>
+              {taxResult.notes && taxResult.notes.length > 0 && (
+                <div className="text-[10px] text-purple-200 space-y-0.5 pt-2 border-t border-purple-800/60">
+                  {taxResult.notes.map((n, i) => (
+                    <div key={i}>• {n}</div>
+                  ))}
+                </div>
+              )}
               <p className="text-[10px] text-purple-300 pt-1">
                 * Mekanisme LS/GUP ditetapkan oleh Bendahara. Nomor SPM resmi dari SAKTI diisi khusus oleh PPSPM.
               </p>

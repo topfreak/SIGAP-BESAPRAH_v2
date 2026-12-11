@@ -7,7 +7,8 @@ export default function KalkulatorPajakPage() {
   const [kategori, setKategori] = useState('Bahan');
   const [rekananType, setRekananType] = useState('toko');
   const [pnsGol, setPnsGol] = useState('');
-  const [isMitra, setIsMitra] = useState(false);
+  const [isMitra, setIsMitra] = useState(true);
+  const [jumlahPenerima, setJumlahPenerima] = useState(1);
   const [hasNPWP, setHasNPWP] = useState(true);
   const [isPKP, setIsPKP] = useState(true);
   const [tarifPpn, setTarifPpn] = useState('11');
@@ -19,9 +20,10 @@ export default function KalkulatorPajakPage() {
     isPKP,
     rekananType,
     penerimaPnsGol: pnsGol || null,
-    isMitraNonPns: isMitra,
+    isMitraNonPns: !pnsGol,
     hasNPWP,
-    tarifPpnKhusus: tarifPpn
+    tarifPpnKhusus: tarifPpn,
+    jumlahPenerima: kategori === 'Honor' && !pnsGol ? jumlahPenerima : 1
   });
 
   return (
@@ -103,24 +105,40 @@ export default function KalkulatorPajakPage() {
             )}
 
             {kategori === 'Honor' && (
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Penerima Honor
-                </label>
-                <select
-                  value={pnsGol}
-                  onChange={(e) => {
-                    setPnsGol(e.target.value);
-                    setIsMitra(!e.target.value);
-                  }}
-                  className="w-full px-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-medium"
-                >
-                  <option value="">Mitra Non-PNS (PTKP Rp 4,5 Juta/bln)</option>
-                  <option value="IV">PNS Golongan IV (Tarif 15%)</option>
-                  <option value="III">PNS Golongan III (Tarif 5%)</option>
-                  <option value="II">PNS Golongan I & II (Tarif 0%)</option>
-                </select>
-              </div>
+              <>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Penerima Honor
+                  </label>
+                  <select
+                    value={pnsGol}
+                    onChange={(e) => {
+                      setPnsGol(e.target.value);
+                      setIsMitra(!e.target.value);
+                    }}
+                    className="w-full px-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-medium"
+                  >
+                    <option value="">Mitra / Non-PNS (Rp 0 s.d. PTKP Rp 4,5 Juta/org/bln)</option>
+                    <option value="IV">Selain Mitra — PNS Golongan IV (Tarif 15%)</option>
+                    <option value="III">Selain Mitra — PNS Golongan III (Tarif 5%)</option>
+                    <option value="II">Selain Mitra — PNS Golongan I &amp; II (Tarif 0%)</option>
+                  </select>
+                </div>
+                {!pnsGol && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Jumlah Penerima Mitra (Untuk Uji Batas PTKP / Orang)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={jumlahPenerima}
+                      onChange={(e) => setJumlahPenerima(Math.max(1, Number(e.target.value) || 1))}
+                      className="w-full px-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-bold"
+                    />
+                  </div>
+                )}
+              </>
             )}
           </div>
 
