@@ -140,6 +140,20 @@ function sanitizeUser(u) {
 }
 
 export function AuthProvider({ children }) {
+  // Bersihkan cache lokal SPJ/SPK/Mitra versi lama sekali jalan agar konsisten dengan reset akhir tahun & PK SOBAT ID
+  const DATA_EPOCH = '2026-12-11-sobatpk-clean';
+  if (typeof localStorage !== 'undefined' && localStorage.getItem('sigap_data_epoch') !== DATA_EPOCH) {
+    removeStorageKeys([
+      'sigap_transactions',
+      'sigap_mitra_master_v1',
+      'sigap_mitra_contracts_v2',
+      'sigap_mitra_contracts_v1'
+    ]);
+    try {
+      localStorage.setItem('sigap_data_epoch', DATA_EPOCH);
+    } catch (e) { }
+  }
+
   // Master users list (disimpan tanpa password plaintext di sigap_users_v9)
   const [users, setUsers] = useState(() => {
     removeStorageKeys(['sigap_users', 'sigap_users_v4', 'sigap_users_v5', 'sigap_users_v6', 'sigap_users_v7', 'sigap_users_v8']);
@@ -263,11 +277,8 @@ export function AuthProvider({ children }) {
       }
 
       if (cloudTxs !== null) {
-        if (cloudTxs.length > 0) {
-          setTransactions(cloudTxs);
-        } else if (transactions.length > 0) {
-          upsertTransactionsBatchCloud(transactions);
-        }
+        // Cloud menjadi sumber kebenaran utama (termasuk saat 0 baris agar SPJ yang dihapus tidak muncul kembali)
+        setTransactions(cloudTxs);
       }
 
       if (cloudRekon !== null) {

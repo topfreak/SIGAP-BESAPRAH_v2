@@ -39,19 +39,7 @@ export const DEFAULT_SPK_NUMBERING_CONFIG = {
   kode_bast: 'BAST.6101/KP.200',
   default_start_seq: 1,
   ppk_by_month: {}, // contoh: { '2026-01': { nama: 'Firmansyah, S.Si', nip: '198507042010031003' } }
-  next_seq_by_month: {
-    '2026-01': 110,
-    '2026-02': 109,
-    '2026-03': 70,
-    '2026-04': 79,
-    '2026-05': 68,
-    '2026-06': 48,
-    '2026-07': 44,
-    '2026-08': 42,
-    '2026-09': 30,
-    '2026-10': 62,
-    '2026-11': 32
-  }
+  next_seq_by_month: {}
 };
 
 export const SATUAN_PEKERJAAN_OPTIONS = [
@@ -531,8 +519,8 @@ export async function hydrateMitraDomainFromCloud() {
       const { consolidated, removedIds } = consolidateContractsByPersonMonth(cloud.contracts, loadMitraList());
       saveMitraContracts(consolidated, removedIds.length > 0, removedIds);
     } else {
-      const localC = loadMitraContracts();
-      if (localC.length > 0) await syncContractsCloud(localC);
+      // Cloud kosong = tidak ada kontrak aktif; pastikan cache lokal ikut bersih agar data lama tidak ter-upload ulang
+      saveMitraContracts([], false);
     }
 
     if (cloud.schedules.length > 0) {
@@ -670,7 +658,7 @@ export function syncMitraAssignmentsFromSpj(spjTx) {
 
   mitraPetugas.forEach((p, idx) => {
     const { matchedMitra: matchedProfile, personKey: targetPersonKey } = resolveMitraIdentity(p, mitraMaster);
-    const mitraId = matchedProfile?.id || p.mitra_id || `mtr-${p.nama}`;
+    const mitraId = matchedProfile?.id || p.sobat_id || p.mitra_id || `mtr-${p.nama}`;
     const peranItem = p.peran_kegiatan || roleDefault || 'PPL';
     const prefixVerba = peranItem === 'PML' ? 'Pemeriksaan Lapangan' : 'Pencacahan';
     const baseJudul = spjTx.uraian_kegiatan || 'Kegiatan Statistik BPS Kabupaten Sambas';

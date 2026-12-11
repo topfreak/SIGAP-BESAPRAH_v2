@@ -59,6 +59,7 @@ import {
   downloadWordDocument
 } from '../lib/spkBastGenerator';
 import { calculateTaxes } from '../lib/taxEngine';
+import { deleteMitraCloud } from '../lib/supabaseSync';
 
 export default function MonitoringMitraPage() {
   const [searchParams] = useSearchParams();
@@ -313,20 +314,27 @@ export default function MonitoringMitraPage() {
   const handleSaveMitra = (e) => {
     e.preventDefault();
     if (!mitraForm.nama.trim()) return;
+    const cleanSobat = String(mitraForm.sobat_id || '').trim() || `610124${String(Date.now()).slice(-6)}`;
     if (editingMitra) {
-      setMitraList(prev => prev.map(m => (m.id === editingMitra.id ? { ...mitraForm, id: m.id } : m)));
+      setMitraList(prev => prev.map(m => (m.id === editingMitra.id ? { ...mitraForm, sobat_id: cleanSobat, id: m.id } : m)));
       showToast(`Profil mitra "${mitraForm.nama}" berhasil diperbarui.`);
     } else {
-      const created = { ...mitraForm, id: `mtr-${Date.now()}` };
+      if (mitraList.some(m => m.id === cleanSobat || m.sobat_id === cleanSobat)) {
+        showErr(`SOBAT ID "${cleanSobat}" sudah terdaftar di database mitra.`);
+        return;
+      }
+      const created = { ...mitraForm, sobat_id: cleanSobat, id: cleanSobat };
       setMitraList(prev => [created, ...prev]);
-      showToast(`Mitra baru "${mitraForm.nama}" berhasil ditambahkan ke database BPS Sambas.`);
+      showToast(`Mitra baru "${mitraForm.nama}" (SOBAT ID: ${cleanSobat}) berhasil ditambahkan.`);
     }
     setShowMitraModal(false);
   };
 
   const handleConfirmDeleteMitra = () => {
     if (!deleteMitraConfirm) return;
-    setMitraList(prev => prev.filter(item => item.id !== deleteMitraConfirm.id));
+    const removedId = deleteMitraConfirm.id;
+    setMitraList(prev => prev.filter(item => item.id !== removedId));
+    deleteMitraCloud(removedId);
     showToast(`Mitra "${deleteMitraConfirm.nama}" telah dihapus dari daftar.`);
     setDeleteMitraConfirm(null);
   };
@@ -731,8 +739,9 @@ export default function MonitoringMitraPage() {
           const nik = pickField(row, ['nik']);
           const kecamatan = pickField(row, ['kecamatan', 'kec']) || 'Sambas';
 
+          const finalSobat = sobatId || `610124${String(Date.now() + idx).slice(-6)}`;
           const payload = {
-            sobat_id: sobatId || `610124${String(Date.now() + idx).slice(-6)}`,
+            sobat_id: finalSobat,
             nama,
             nik,
             npwp: pickField(row, ['npwp']),
@@ -749,14 +758,14 @@ export default function MonitoringMitraPage() {
           };
 
           const existingIdx = nextList.findIndex(
-            m => (sobatId && m.sobat_id === sobatId) || (nik && m.nik === nik) || (m.nama.toLowerCase() === nama.toLowerCase() && m.kecamatan.toLowerCase() === kecamatan.toLowerCase())
+            m => (finalSobat && (m.id === finalSobat || m.sobat_id === finalSobat)) || (nik && m.nik === nik) || (m.nama.toLowerCase() === nama.toLowerCase() && m.kecamatan.toLowerCase() === kecamatan.toLowerCase())
           );
 
           if (existingIdx >= 0) {
             nextList[existingIdx] = { ...nextList[existingIdx], ...payload };
             updatedCount += 1;
           } else {
-            nextList.unshift({ id: `mtr-${Date.now()}-${idx}`, ...payload });
+            nextList.unshift({ id: finalSobat, ...payload });
             addedCount += 1;
           }
         });

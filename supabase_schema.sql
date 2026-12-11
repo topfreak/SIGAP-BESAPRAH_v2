@@ -120,9 +120,9 @@ CREATE TABLE IF NOT EXISTS public.pok_accounts (
 
 CREATE INDEX IF NOT EXISTS idx_pok_akun ON public.pok_accounts (kode_akun);
 
--- 5. TABEL DATABASE TERPUSAT MITRA STATISTIK
+-- 5. TABEL DATABASE TERPUSAT MITRA STATISTIK (Primary Key = SOBAT ID)
 CREATE TABLE IF NOT EXISTS public.mitra_statistik (
-    id TEXT PRIMARY KEY,
+    id TEXT PRIMARY KEY, -- Menggunakan SOBAT ID mitra (mis. 610123110122)
     sobat_id TEXT DEFAULT '',
     nama TEXT NOT NULL,
     nik TEXT DEFAULT '',

@@ -502,7 +502,11 @@ export async function fetchPokCloud() {
 export async function syncMitraListCloud(list) {
   if (!isSupabaseConfigured || !supabase || !Array.isArray(list) || list.length === 0) return { ok: true, skipped: true };
   try {
-    const rows = list.map(m => ({ ...m, updated_at: new Date().toISOString() }));
+    const rows = list.map(m => {
+      const sobatId = String(m.sobat_id || m.id || '').trim();
+      const pkId = sobatId || String(m.id || '').trim();
+      return { ...m, id: pkId, sobat_id: sobatId || pkId, updated_at: new Date().toISOString() };
+    });
     for (let i = 0; i < rows.length; i += 150) {
       const { error, status } = await supabase.from('mitra_statistik').upsert(rows.slice(i, i + 150), { onConflict: 'id' });
       if (error || (status && status >= 400)) return { ok: false, error: error?.message || `HTTP ${status}` };
@@ -511,6 +515,13 @@ export async function syncMitraListCloud(list) {
   } catch (e) {
     return { ok: false, error: e.message };
   }
+}
+
+export async function deleteMitraCloud(id) {
+  if (!isSupabaseConfigured || !supabase || !id) return;
+  try {
+    await supabase.from('mitra_statistik').delete().eq('id', id);
+  } catch (e) { }
 }
 
 export async function syncContractsCloud(list) {

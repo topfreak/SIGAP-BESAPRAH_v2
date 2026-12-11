@@ -1155,7 +1155,7 @@ export const KECAMATAN_SAMBAS = [
   "Paloh"
 ];
 
-// Data riil 20 transaksi awal dari SPJ Proses 2026.xlsx dengan detail Meja Berkas
+// Data awal transaksi SPJ (dikosongkan untuk pengajuan SPJ akhir tahun berjalan)
 export const INITIAL_TRANSACTIONS = INITIAL_TRANSACTIONS_DATA;
 
 // Data kekurangan berkas per petugas lapangan
