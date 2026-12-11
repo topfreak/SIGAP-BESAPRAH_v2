@@ -30,7 +30,7 @@ import DashboardCharts from '../components/dashboard/DashboardCharts';
 
 export default function DashboardPage() {
   const { currentUser, transactions, canAccess } = useAuth();
-  const { rekapSatker, metadata, rpdReminderStatus } = usePok();
+  const { pokAccounts, rekapSatker, metadata, rpdReminderStatus } = usePok();
 
   // Interaktivitas Dashboard
   const [kpiNominalMode, setKpiNominalMode] = useState('netto'); // 'netto' | 'bruto'
