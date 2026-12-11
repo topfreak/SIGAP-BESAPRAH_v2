@@ -33,6 +33,7 @@ import {
 } from '../lib/mitraData';
 import { NAMA_BULAN_SINGKAT } from '../lib/pokRpdData';
 import DocumentViewerModal from '../components/common/DocumentViewerModal';
+import SearchableMitraSelect from '../components/common/SearchableMitraSelect';
 
 function parseOutputSegments(acc) {
   const parts = String(acc?.outputKode || '').split('.');
@@ -1407,18 +1408,15 @@ export default function FormSPJPage() {
                 {/* Dropdown Tambah Mitra atau Pegawai Organik */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
-                    <select
+                    <SearchableMitraSelect
+                      mitraList={mitraMasterList}
                       value={selectedMitraAddId}
-                      onChange={(e) => setSelectedMitraAddId(e.target.value)}
-                      className="flex-1 min-w-0 w-full truncate px-3 py-2 bg-purple-50/40 border border-purple-200 rounded-xl font-medium"
-                    >
-                      <option value="">-- Pilih Mitra Statistik BPS Sambas --</option>
-                      {mitraMasterList.map(m => (
-                        <option key={m.id} value={m.id}>
-                          {m.nama} • Kec. {m.kecamatan} (Default: {m.posisi_default})
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(newId) => setSelectedMitraAddId(newId)}
+                      emptyLabel="-- Cari & Pilih Mitra Statistik BPS Sambas --"
+                      searchPlaceholder="Cari nama, SOBAT ID, desa/kecamatan..."
+                      disabledIds={formData.petugas_lapangan.filter(p => p.isMitra).map(p => p.mitra_id)}
+                      disabledBadgeText="Sudah di SPJ"
+                    />
                     <button
                       type="button"
                       onClick={handleAddMitraPetugas}

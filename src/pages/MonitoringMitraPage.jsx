@@ -60,6 +60,7 @@ import {
 } from '../lib/spkBastGenerator';
 import { calculateTaxes } from '../lib/taxEngine';
 import { deleteMitraCloud } from '../lib/supabaseSync';
+import SearchableMitraSelect from '../components/common/SearchableMitraSelect';
 
 export default function MonitoringMitraPage() {
   const [searchParams] = useSearchParams();
@@ -1640,26 +1641,23 @@ export default function MonitoringMitraPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-purple-50/60 border border-purple-200">
                 <div>
                   <label className="font-bold text-purple-950 block mb-1">Pilih / Ganti Orang (Mitra Statistik) *</label>
-                  <select
+                  <SearchableMitraSelect
+                    mitraList={mitraList}
                     value={editingContract.mitra_id}
-                    onChange={(e) => {
-                      const m = mitraList.find(x => x.id === e.target.value);
+                    onChange={(newId, m) => {
+                      if (!newId) return;
                       setEditingContract(prev => ({
                         ...prev,
-                        mitra_id: e.target.value,
+                        mitra_id: newId,
                         mitra_nama: m?.nama || prev.mitra_nama,
                         sobat_id: m?.sobat_id || prev.sobat_id,
                         kecamatan: m?.kecamatan || prev.kecamatan
                       }));
                     }}
-                    className="w-full px-3 py-2 bg-white border border-purple-300 rounded-xl font-bold"
-                  >
-                    {mitraList.map(m => (
-                      <option key={m.id} value={m.id}>
-                        {m.nama} — Kec. {m.kecamatan} ({m.sobat_id})
-                      </option>
-                    ))}
-                  </select>
+                    emptyLabel="-- Cari & Pilih Mitra Statistik --"
+                    searchPlaceholder="Cari nama, SOBAT ID, desa/kecamatan..."
+                    triggerClassName="bg-white border border-purple-300"
+                  />
                 </div>
 
                 <div>
@@ -2159,22 +2157,16 @@ export default function MonitoringMitraPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Pilih Mitra Statistik *</label>
-                  <select
-                    required
+                  <SearchableMitraSelect
+                    mitraList={mitraList}
                     value={contractForm.mitra_id}
-                    onChange={(e) => {
-                      const m = mitraList.find(x => x.id === e.target.value);
-                      setContractForm(p => ({ ...p, mitra_id: e.target.value, peran: m?.posisi_default || p.peran }));
+                    onChange={(newId, m) => {
+                      setContractForm(p => ({ ...p, mitra_id: newId, peran: m?.posisi_default || p.peran }));
                     }}
-                    className="w-full px-3 py-2 border border-purple-200 rounded-xl font-semibold"
-                  >
-                    <option value="">-- Pilih Mitra --</option>
-                    {mitraList.map(m => (
-                      <option key={m.id} value={m.id}>
-                        {m.nama} — Kec. {m.kecamatan} ({m.posisi_default})
-                      </option>
-                    ))}
-                  </select>
+                    emptyLabel="-- Cari & Pilih Mitra Statistik --"
+                    searchPlaceholder="Cari nama, SOBAT ID, desa/kecamatan..."
+                    triggerClassName="bg-white border border-purple-200"
+                  />
                 </div>
 
                 <div>
