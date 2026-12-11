@@ -15,7 +15,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 170000,
+    "pagu": 70000,
     "rpdBulanan": [
       0,
       0,
@@ -28,7 +28,7 @@
       0,
       0,
       0,
-      170000
+      70000
     ],
     "realisasiAwal": [
       0,
@@ -49,8 +49,8 @@
         "deskripsi": "transport lokal",
         "volume": 1,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 170000
+        "hargaSatuan": 70000,
+        "jumlah": 70000
       }
     ]
   },
@@ -161,73 +161,11 @@
         "satuan": "OKali",
         "hargaSatuan": 170000,
         "jumlah": 170000
-      },
-      {
-        "deskripsi": "Fasilitasi dan Pembinaan Lembaga[Base Line]",
-        "volume": 1,
-        "satuan": "Lembaga",
-        "hargaSatuan": 2530000,
-        "jumlah": 2530000
       }
     ]
   },
   {
-    "id": "2897.QDB.003-052-A-522151-3",
-    "programKode": "054.01.GG",
-    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
-    "kegiatanKode": "2897",
-    "kegiatanNama": "Diseminasi, Pemberdayaan, dan Evaluasi Penyelenggaraan Statistik",
-    "outputKode": "2897.QDB.003",
-    "outputNama": "PEMBINAAN STATISTIK SEKTORAL",
-    "komponenKode": "052",
-    "komponenNama": "PENGUMPULAN DATA",
-    "subKomponenKode": "A",
-    "subKomponen": "A - TANPA SUB KOMPONEN",
-    "timKerja": "IPDS",
-    "kodeAkun": "522151",
-    "namaAkun": "Belanja Jasa Profesi",
-    "sumberDana": "RM",
-    "pagu": 1000000,
-    "rpdBulanan": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "realisasiAwal": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "items": [
-      {
-        "deskripsi": "Honor narasumber eselon II/ ke bawah",
-        "volume": 1,
-        "satuan": "OJ",
-        "hargaSatuan": 1000000,
-        "jumlah": 1000000
-      }
-    ]
-  },
-  {
-    "id": "2897.QDB.003-052-A-524113-4",
+    "id": "2897.QDB.003-052-A-524113-3",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2897",
@@ -282,7 +220,7 @@
     ]
   },
   {
-    "id": "2898.BMA.007-005-A-521213-5",
+    "id": "2898.BMA.007-005-A-521213-4",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2898",
@@ -329,10 +267,10 @@
     "items": [
       {
         "deskripsi": "honor petugas pendataan lapangan SKLNP Triwulanan (kabkot)",
-        "volume": 24,
+        "volume": 18,
         "satuan": "Dok",
         "hargaSatuan": 91000,
-        "jumlah": 2184000
+        "jumlah": 1638000
       },
       {
         "deskripsi": "honor petugas pendataan lapangan sksppi di kab/kota",
@@ -340,11 +278,18 @@
         "satuan": "Dok",
         "hargaSatuan": 75000,
         "jumlah": 3975000
+      },
+      {
+        "deskripsi": "honor petugas pendataan lapangan SKLNP Triwulanan Tahun 2025",
+        "volume": 6,
+        "satuan": "Dok",
+        "hargaSatuan": 91000,
+        "jumlah": 546000
       }
     ]
   },
   {
-    "id": "2898.BMA.007-005-A-524113-6",
+    "id": "2898.BMA.007-005-A-524113-5",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2898",
@@ -391,36 +336,50 @@
     "items": [
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan SKLNP Triwulanan",
-        "volume": 3,
+        "volume": 2,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 510000
+        "hargaSatuan": 100000,
+        "jumlah": 200000
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan sksppi di kab/kota",
-        "volume": 6,
+        "volume": 5,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 1020000
+        "hargaSatuan": 169000,
+        "jumlah": 845000
       },
       {
         "deskripsi": "transport lokal petugas pendataan lapangan SKLNP Triwulanan",
-        "volume": 4,
+        "volume": 6,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
+        "hargaSatuan": 113334,
         "jumlah": 680000
       },
       {
         "deskripsi": "transport lokal petugas pedataan lapangan sksppi di kab/kota",
-        "volume": 14,
+        "volume": 19,
         "satuan": "OKali",
-        "hargaSatuan": 164286,
-        "jumlah": 2300000
+        "hargaSatuan": 120790,
+        "jumlah": 2295000
+      },
+      {
+        "deskripsi": "transport lokal petugas pendataan lapangan SKLNP Triwulanan Tahun 2025",
+        "volume": 2,
+        "satuan": "OKali",
+        "hargaSatuan": 125000,
+        "jumlah": 250000
+      },
+      {
+        "deskripsi": "transport lokal petugas pemeriksaan lapangan SKLNP Triwulanan Tahun 2025",
+        "volume": 2,
+        "satuan": "OKali",
+        "hargaSatuan": 120000,
+        "jumlah": 240000
       }
     ]
   },
   {
-    "id": "2898.BMA.007-051-A-521211-7",
+    "id": "2898.BMA.007-051-A-521211-6",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2898",
@@ -448,7 +407,7 @@
       1350000,
       0,
       0,
-      0
+      595000
     ],
     "realisasiAwal": [
       0,
@@ -496,7 +455,7 @@
     ]
   },
   {
-    "id": "2898.BMA.007-051-A-521213-8",
+    "id": "2898.BMA.007-051-A-521213-7",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2898",
@@ -558,62 +517,7 @@
     ]
   },
   {
-    "id": "2898.BMA.007-051-A-521811-9",
-    "programKode": "054.01.GG",
-    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
-    "kegiatanKode": "2898",
-    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Neraca Pengeluaran",
-    "outputKode": "2898.BMA.007",
-    "outputNama": "PUBLIKASI/LAPORAN STATISTIK NERACA PENGELUARAN",
-    "komponenKode": "051",
-    "komponenNama": "PERSIAPAN",
-    "subKomponenKode": "A",
-    "subKomponen": "A - TANPA SUB KOMPONEN",
-    "timKerja": "Nerwilis",
-    "kodeAkun": "521811",
-    "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
-    "sumberDana": "RM",
-    "pagu": 91000,
-    "rpdBulanan": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "realisasiAwal": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "items": [
-      {
-        "deskripsi": "pengadaan atk, kertas, dan bahan cetak",
-        "volume": 1,
-        "satuan": "Paket",
-        "hargaSatuan": 91000,
-        "jumlah": 91000
-      }
-    ]
-  },
-  {
-    "id": "2898.BMA.007-051-A-524113-10",
+    "id": "2898.BMA.007-051-A-524113-8",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2898",
@@ -675,7 +579,7 @@
     ]
   },
   {
-    "id": "2898.BMA.007-052-A-524111-11",
+    "id": "2898.BMA.007-052-A-524111-9",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2898",
@@ -730,7 +634,7 @@
     ]
   },
   {
-    "id": "2898.BMA.007-052-A-524113-12",
+    "id": "2898.BMA.007-052-A-524113-10",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2898",
@@ -785,7 +689,7 @@
     ]
   },
   {
-    "id": "2899.BMA.006-005-A-521213-13",
+    "id": "2899.BMA.006-005-A-521213-11",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2899",
@@ -854,7 +758,7 @@
     ]
   },
   {
-    "id": "2899.BMA.006-005-A-524113-14",
+    "id": "2899.BMA.006-005-A-524113-12",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2899",
@@ -901,10 +805,10 @@
     "items": [
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan survei khusus neraca produksi (SKNP)",
-        "volume": 4,
+        "volume": 1,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 680000
+        "jumlah": 170000
       },
       {
         "deskripsi": "Transport lokal petugas pemeriksaan lapangan survei SKTNP barang",
@@ -922,10 +826,10 @@
       },
       {
         "deskripsi": "transport lokal petugas pendataan lapangan SKNP",
-        "volume": 16,
+        "volume": 20,
         "satuan": "OKali",
-        "hargaSatuan": 160188,
-        "jumlah": 2563000
+        "hargaSatuan": 153650,
+        "jumlah": 3073000
       },
       {
         "deskripsi": "transport lokal petugas pendataan lapangan SKTNP",
@@ -937,7 +841,7 @@
     ]
   },
   {
-    "id": "2899.BMA.006-051-A-521211-15",
+    "id": "2899.BMA.006-051-A-521211-13",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2899",
@@ -952,7 +856,7 @@
     "kodeAkun": "521211",
     "namaAkun": "Belanja Bahan",
     "sumberDana": "RM",
-    "pagu": 1560000,
+    "pagu": 1492000,
     "rpdBulanan": [
       0,
       0,
@@ -991,15 +895,15 @@
       },
       {
         "deskripsi": "konsumsi pelatihan petugas survei-survei di neraca produksi",
-        "volume": 16,
+        "volume": 19,
         "satuan": "OK",
-        "hargaSatuan": 85000,
-        "jumlah": 1360000
+        "hargaSatuan": 68000,
+        "jumlah": 1292000
       }
     ]
   },
   {
-    "id": "2899.BMA.006-051-A-521213-16",
+    "id": "2899.BMA.006-051-A-521213-14",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2899",
@@ -1054,7 +958,7 @@
     ]
   },
   {
-    "id": "2899.BMA.006-051-A-524113-17",
+    "id": "2899.BMA.006-051-A-524113-15",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2899",
@@ -1109,7 +1013,7 @@
     ]
   },
   {
-    "id": "2899.BMA.006-052-A-524111-18",
+    "id": "2899.BMA.006-052-A-524111-16",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2899",
@@ -1164,7 +1068,7 @@
     ]
   },
   {
-    "id": "2900.BMA.005-005-A-524113-19",
+    "id": "2900.BMA.005-005-A-524113-17",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2900",
@@ -1219,7 +1123,7 @@
     ]
   },
   {
-    "id": "2900.BMA.005-052-A-524113-20",
+    "id": "2900.BMA.005-052-A-524113-18",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2900",
@@ -1270,18 +1174,11 @@
         "satuan": "OP",
         "hargaSatuan": 315000,
         "jumlah": 315000
-      },
-      {
-        "deskripsi": "Data dan Informasi Publik[Base Line]",
-        "volume": 1,
-        "satuan": "layanan, dokumen, publikasi, Wilayah, Peta, Data, Lokasi",
-        "hargaSatuan": 4924000,
-        "jumlah": 4924000
       }
     ]
   },
   {
-    "id": "2900.QMA.006-005-A-521213-21",
+    "id": "2900.QMA.006-005-A-521213-19",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2900",
@@ -1336,7 +1233,7 @@
     ]
   },
   {
-    "id": "2900.QMA.006-005-A-524113-22",
+    "id": "2900.QMA.006-005-A-524113-20",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2900",
@@ -1391,7 +1288,7 @@
     ]
   },
   {
-    "id": "2900.QMA.006-052-A-524113-23",
+    "id": "2900.QMA.006-052-A-524113-21",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2900",
@@ -1446,7 +1343,7 @@
     ]
   },
   {
-    "id": "2901.CAN.004-056-A-522119-24",
+    "id": "2901.CAN.004-056-A-522119-22",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2901",
@@ -1474,7 +1371,7 @@
       0,
       0,
       0,
-      0
+      750
     ],
     "realisasiAwal": [
       0,
@@ -1501,62 +1398,7 @@
     ]
   },
   {
-    "id": "2902.BMA.004-005-A-524113-25",
-    "programKode": "054.01.GG",
-    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
-    "kegiatanKode": "2902",
-    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Distribusi",
-    "outputKode": "2902.BMA.004",
-    "outputNama": "PUBLIKASI/LAPORAN STATISTIK DISTRIBUSI",
-    "komponenKode": "005",
-    "komponenNama": "Dukungan Penyelenggaraan Tugas dan Fungsi Unit",
-    "subKomponenKode": "A",
-    "subKomponen": "A - TANPA SUB KOMPONEN",
-    "timKerja": "Distribusi",
-    "kodeAkun": "524113",
-    "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
-    "sumberDana": "RM",
-    "pagu": 170000,
-    "rpdBulanan": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      170000
-    ],
-    "realisasiAwal": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "items": [
-      {
-        "deskripsi": "Transport lokal petugas Pendataan lapangan dokumen angkutan laut Simoppel T.II.01-06/UPT",
-        "volume": 1,
-        "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 170000
-      }
-    ]
-  },
-  {
-    "id": "2902.BMA.004-052-A-521811-26",
+    "id": "2902.BMA.004-052-A-521811-23",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -1571,7 +1413,7 @@
     "kodeAkun": "521811",
     "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
     "sumberDana": "RM",
-    "pagu": 2040000,
+    "pagu": 2210000,
     "rpdBulanan": [
       0,
       0,
@@ -1584,7 +1426,7 @@
       0,
       0,
       0,
-      0
+      2210000
     ],
     "realisasiAwal": [
       0,
@@ -1605,13 +1447,13 @@
         "deskripsi": "pengadaan atk kab/kota",
         "volume": 1,
         "satuan": "PAKET",
-        "hargaSatuan": 2040000,
-        "jumlah": 2040000
+        "hargaSatuan": 2210000,
+        "jumlah": 2210000
       }
     ]
   },
   {
-    "id": "2902.BMA.006-005-A-524113-27",
+    "id": "2902.BMA.006-005-A-524113-24",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -1626,7 +1468,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 70040000,
+    "pagu": 73170000,
     "rpdBulanan": [
       0,
       0,
@@ -1639,7 +1481,7 @@
       0,
       0,
       29530000,
-      40510000
+      43640000
     ],
     "realisasiAwal": [
       0,
@@ -1658,29 +1500,29 @@
     "items": [
       {
         "deskripsi": "Task force pendataan lengkap dan CAWI BPS Kab/Kota",
-        "volume": 40,
-        "satuan": "OK",
+        "volume": 60,
+        "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 6800000
+        "jumlah": 10200000
       },
       {
         "deskripsi": "Transport Pengawasan tim pelaksana BPS Kab/Kota",
-        "volume": 200,
-        "satuan": "OK",
-        "hargaSatuan": 170000,
-        "jumlah": 34000000
+        "volume": 199,
+        "satuan": "OKali",
+        "hargaSatuan": 169500,
+        "jumlah": 33730000
       },
       {
         "deskripsi": "Transport lokal dalam rangka PES",
         "volume": 172,
-        "satuan": "OK",
+        "satuan": "OKali",
         "hargaSatuan": 170000,
         "jumlah": 29240000
       }
     ]
   },
   {
-    "id": "2902.BMA.006-523-A-521211-28",
+    "id": "2902.BMA.006-523-A-521211-25",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -1708,7 +1550,7 @@
       544000,
       0,
       0,
-      816000
+      816980
     ],
     "realisasiAwal": [
       0,
@@ -1742,7 +1584,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-523-A-524111-29",
+    "id": "2902.BMA.006-523-A-524111-26",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -1797,7 +1639,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-523-A-524113-30",
+    "id": "2902.BMA.006-523-A-524113-27",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -1852,7 +1694,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-524-A-521211-31",
+    "id": "2902.BMA.006-524-A-521211-28",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -1914,7 +1756,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-524-A-521213-32",
+    "id": "2902.BMA.006-524-A-521213-29",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -1969,7 +1811,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-524-A-521811-33",
+    "id": "2902.BMA.006-524-A-521811-30",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2031,7 +1873,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-524-A-524113-34",
+    "id": "2902.BMA.006-524-A-524113-31",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2079,7 +1921,7 @@
       {
         "deskripsi": "Perjalanan Pengecekan Perubahan Satuan Lingkungan Setempat SE2026 Kabupaten ke Kecamatan",
         "volume": 7,
-        "satuan": "OK",
+        "satuan": "OKali",
         "hargaSatuan": 170000,
         "jumlah": 1190000
       },
@@ -2093,7 +1935,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-529-A-524113-35",
+    "id": "2902.BMA.006-529-A-524113-32",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2108,7 +1950,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 630000,
+    "pagu": 530000,
     "rpdBulanan": [
       0,
       0,
@@ -2121,7 +1963,7 @@
       0,
       0,
       0,
-      630000
+      530000
     ],
     "realisasiAwal": [
       0,
@@ -2142,13 +1984,13 @@
         "deskripsi": "Perjalanan pengawasan lapangan register usaha kabupaten/kota ke kecamatan",
         "volume": 2,
         "satuan": "O-P",
-        "hargaSatuan": 315000,
-        "jumlah": 630000
+        "hargaSatuan": 265000,
+        "jumlah": 530000
       }
     ]
   },
   {
-    "id": "2902.BMA.006-530-A-521211-36",
+    "id": "2902.BMA.006-530-A-521211-33",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2210,7 +2052,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-530-A-524113-37",
+    "id": "2902.BMA.006-530-A-524113-34",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2265,7 +2107,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-530-A-524114-38",
+    "id": "2902.BMA.006-530-A-524114-35",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2320,7 +2162,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-530-B-521211-39",
+    "id": "2902.BMA.006-530-B-521211-36",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2348,7 +2190,7 @@
       0,
       0,
       0,
-      0
+      50142
     ],
     "realisasiAwal": [
       0,
@@ -2375,7 +2217,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-530-B-521213-40",
+    "id": "2902.BMA.006-530-B-521213-37",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2421,28 +2263,28 @@
     ],
     "items": [
       {
-        "deskripsi": "Honor tim pelaksana kegiatan di Kabupaten/Kota  anggota",
+        "deskripsi": "Honor tim pelaksana kegiatan di Kabupaten/Kota anggota",
         "volume": 30,
         "satuan": "OB",
         "hargaSatuan": 300000,
         "jumlah": 9000000
       },
       {
-        "deskripsi": "Honor tim pelaksana kegiatan di Kabupaten/Kota  ketua",
+        "deskripsi": "Honor tim pelaksana kegiatan di Kabupaten/Kota ketua",
         "volume": 6,
         "satuan": "OB",
         "hargaSatuan": 400000,
         "jumlah": 2400000
       },
       {
-        "deskripsi": "Honor tim pelaksana kegiatan di Kabupaten/Kota  penanggung jawab",
+        "deskripsi": "Honor tim pelaksana kegiatan di Kabupaten/Kota penanggung jawab",
         "volume": 6,
         "satuan": "OB",
         "hargaSatuan": 450000,
         "jumlah": 2700000
       },
       {
-        "deskripsi": "Honor tim pelaksana kegiatan di Kabupaten/Kota  wakil",
+        "deskripsi": "Honor tim pelaksana kegiatan di Kabupaten/Kota wakil",
         "volume": 24,
         "satuan": "OB",
         "hargaSatuan": 350000,
@@ -2451,7 +2293,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-530-B-521219-41",
+    "id": "2902.BMA.006-530-B-521219-38",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2479,7 +2321,7 @@
       0,
       0,
       0,
-      0
+      1326
     ],
     "realisasiAwal": [
       0,
@@ -2506,7 +2348,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-530-B-521811-42",
+    "id": "2902.BMA.006-530-B-521811-39",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2521,7 +2363,7 @@
     "kodeAkun": "521811",
     "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
     "sumberDana": "RM",
-    "pagu": 46260000,
+    "pagu": 46090000,
     "rpdBulanan": [
       0,
       0,
@@ -2534,7 +2376,7 @@
       0,
       0,
       10885000,
-      1960000
+      1790000
     ],
     "realisasiAwal": [
       0,
@@ -2562,13 +2404,13 @@
         "deskripsi": "pengadaan komputer supplies kab/kota",
         "volume": 1,
         "satuan": "PAKET",
-        "hargaSatuan": 26260000,
-        "jumlah": 26260000
+        "hargaSatuan": 26090000,
+        "jumlah": 26090000
       }
     ]
   },
   {
-    "id": "2902.BMA.006-530-B-524111-43",
+    "id": "2902.BMA.006-530-B-524111-40",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2583,7 +2425,7 @@
     "kodeAkun": "524111",
     "namaAkun": "Belanja Perjalanan Dinas Biasa",
     "sumberDana": "RM",
-    "pagu": 17850000,
+    "pagu": 20670000,
     "rpdBulanan": [
       0,
       0,
@@ -2596,7 +2438,7 @@
       0,
       15789000,
       0,
-      2061000
+      4881000
     ],
     "realisasiAwal": [
       0,
@@ -2619,11 +2461,18 @@
         "satuan": "OP",
         "hargaSatuan": 2975000,
         "jumlah": 17850000
+      },
+      {
+        "deskripsi": "Perjalanan dinas konsultasi Kab/Kota ke BPS Provinsi",
+        "volume": 1,
+        "satuan": "OP",
+        "hargaSatuan": 2820000,
+        "jumlah": 2820000
       }
     ]
   },
   {
-    "id": "2902.BMA.006-530-B-524113-44",
+    "id": "2902.BMA.006-530-B-524113-41",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2638,7 +2487,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 186634000,
+    "pagu": 183334000,
     "rpdBulanan": [
       0,
       0,
@@ -2651,7 +2500,7 @@
       43825000,
       30464000,
       0,
-      24595000
+      21295000
     ],
     "realisasiAwal": [
       0,
@@ -2670,10 +2519,10 @@
     "items": [
       {
         "deskripsi": "Perjalanan Pengawasan bps kab/kota ke kecamatan (Transport Kabupaten ke Kecamatan )",
-        "volume": 18,
+        "volume": 25,
         "satuan": "OP",
-        "hargaSatuan": 315000,
-        "jumlah": 5670000
+        "hargaSatuan": 248800,
+        "jumlah": 6220000
       },
       {
         "deskripsi": "Transport Pertemuan Petugas",
@@ -2691,15 +2540,15 @@
       },
       {
         "deskripsi": "Transport Daerah Sulit",
-        "volume": 10,
+        "volume": 8,
         "satuan": "OP",
-        "hargaSatuan": 2096400,
-        "jumlah": 20964000
+        "hargaSatuan": 2139250,
+        "jumlah": 17114000
       }
     ]
   },
   {
-    "id": "2902.BMA.006-532-A-521211-45",
+    "id": "2902.BMA.006-532-A-521211-42",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2714,7 +2563,7 @@
     "kodeAkun": "521211",
     "namaAkun": "Belanja Bahan",
     "sumberDana": "RM",
-    "pagu": 4690000,
+    "pagu": 4180000,
     "rpdBulanan": [
       0,
       0,
@@ -2726,8 +2575,8 @@
       0,
       0,
       3340000,
-      900000,
-      450000
+      840000,
+      0
     ],
     "realisasiAwal": [
       0,
@@ -2760,15 +2609,15 @@
       },
       {
         "deskripsi": "Konsumsi fullday pelatihan petugas PES 2026",
-        "volume": 34,
+        "volume": 28,
         "satuan": "OK",
         "hargaSatuan": 85000,
-        "jumlah": 2890000
+        "jumlah": 2380000
       }
     ]
   },
   {
-    "id": "2902.BMA.006-532-A-521213-46",
+    "id": "2902.BMA.006-532-A-521213-43",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2823,7 +2672,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-532-A-521219-47",
+    "id": "2902.BMA.006-532-A-521219-44",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2878,7 +2727,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-532-A-521811-48",
+    "id": "2902.BMA.006-532-A-521811-45",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2893,7 +2742,7 @@
     "kodeAkun": "521811",
     "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
     "sumberDana": "RM",
-    "pagu": 4000000,
+    "pagu": 2600000,
     "rpdBulanan": [
       0,
       0,
@@ -2906,7 +2755,7 @@
       0,
       0,
       0,
-      4000000
+      2600000
     ],
     "realisasiAwal": [
       0,
@@ -2934,13 +2783,13 @@
         "deskripsi": "pengadaan komputer supplies",
         "volume": 1,
         "satuan": "PAKET",
-        "hargaSatuan": 2000000,
-        "jumlah": 2000000
+        "hargaSatuan": 600000,
+        "jumlah": 600000
       }
     ]
   },
   {
-    "id": "2902.BMA.006-532-A-524113-49",
+    "id": "2902.BMA.006-532-A-524113-46",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -2955,7 +2804,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 11165000,
+    "pagu": 10695000,
     "rpdBulanan": [
       0,
       0,
@@ -2968,7 +2817,7 @@
       0,
       0,
       2835000,
-      8330000
+      7860000
     ],
     "realisasiAwal": [
       0,
@@ -3003,67 +2852,20 @@
         "deskripsi": "Perjalanan pelatihan petugas PES 2026",
         "volume": 9,
         "satuan": "OP",
-        "hargaSatuan": 315000,
-        "jumlah": 2835000
+        "hargaSatuan": 266667,
+        "jumlah": 2400000
       },
       {
         "deskripsi": "Transport Daerah Sulit PES 2026",
         "volume": 3,
         "satuan": "OP",
-        "hargaSatuan": 1000000,
-        "jumlah": 3000000
+        "hargaSatuan": 988334,
+        "jumlah": 2965000
       }
     ]
   },
   {
-    "id": "2902.BMA.006-532-A-524114-50",
-    "programKode": "054.01.GG",
-    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
-    "kegiatanKode": "2902",
-    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Distribusi",
-    "outputKode": "2902.BMA.006",
-    "outputNama": "PUBLIKASI/LAPORAN SENSUS EKONOMI",
-    "komponenKode": "532",
-    "komponenNama": "Post Enumeration Survey (PES) SE2026",
-    "subKomponenKode": "A",
-    "subKomponen": "A - TANPA SUB KOMPONEN",
-    "timKerja": "Distribusi",
-    "kodeAkun": "524114",
-    "namaAkun": "Belanja Perjalanan Dinas Paket Meeting Dalam Kota",
-    "sumberDana": "RM",
-    "pagu": 0,
-    "rpdBulanan": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "realisasiAwal": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "items": []
-  },
-  {
-    "id": "2902.BMA.006-535-A-521811-51",
+    "id": "2902.BMA.006-535-A-521811-47",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -3091,7 +2893,7 @@
       0,
       0,
       0,
-      0
+      2425000
     ],
     "realisasiAwal": [
       0,
@@ -3118,7 +2920,7 @@
     ]
   },
   {
-    "id": "2902.BMA.006-005-A-521213-52",
+    "id": "2902.BMA.006-005-A-521213-48",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -3133,7 +2935,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 5806282000,
+    "pagu": 5801207000,
     "rpdBulanan": [
       0,
       0,
@@ -3146,7 +2948,7 @@
       3010834500,
       0,
       0,
-      31697000
+      31697500
     ],
     "realisasiAwal": [
       0,
@@ -3171,16 +2973,16 @@
         "jumlah": 4918157000
       },
       {
-        "deskripsi": "Honor  pemeriksa lapangan sensus (PML)",
-        "volume": 175,
+        "deskripsi": "Honor pemeriksa lapangan sensus (PML)",
+        "volume": 174,
         "satuan": "OB",
         "hargaSatuan": 5075000,
-        "jumlah": 888125000
+        "jumlah": 883050000
       }
     ]
   },
   {
-    "id": "2902.BMA.006-005-A-524113-53",
+    "id": "2902.BMA.006-005-A-524113-49",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -3228,14 +3030,14 @@
       {
         "deskripsi": "Task force pendataan lengkap dan CAWI BPS Kab/Kota",
         "volume": 142,
-        "satuan": "OK",
+        "satuan": "OKali",
         "hargaSatuan": 169367,
         "jumlah": 24050000
       }
     ]
   },
   {
-    "id": "2902.BMA.006-530-A-521213-54",
+    "id": "2902.BMA.006-530-A-521213-50",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -3286,18 +3088,11 @@
         "satuan": "OJP",
         "hargaSatuan": 111000,
         "jumlah": 65934000
-      },
-      {
-        "deskripsi": "Sarana Bidang Teknologi Informasi dan Komunikasi[Base Line]",
-        "volume": 1,
-        "satuan": "Unit",
-        "hargaSatuan": 45000000,
-        "jumlah": 45000000
       }
     ]
   },
   {
-    "id": "2902.CAN.004-056-A-532111-55",
+    "id": "2902.CAN.004-056-A-532111-51",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -3312,7 +3107,7 @@
     "kodeAkun": "532111",
     "namaAkun": "Belanja Modal Peralatan dan Mesin",
     "sumberDana": "RM",
-    "pagu": 45000000,
+    "pagu": 43500000,
     "rpdBulanan": [
       0,
       0,
@@ -3324,7 +3119,7 @@
       0,
       0,
       0,
-      45000000,
+      43500000,
       0
     ],
     "realisasiAwal": [
@@ -3346,20 +3141,13 @@
         "deskripsi": "Pengadaan laptop",
         "volume": 2,
         "satuan": "UNIT",
-        "hargaSatuan": 22500000,
-        "jumlah": 45000000
-      },
-      {
-        "deskripsi": "Pemenuhan Prioritas Direktif Presiden[Base Line]",
-        "volume": 1,
-        "satuan": "Paket",
-        "hargaSatuan": 1975561000,
-        "jumlah": 1975561000
+        "hargaSatuan": 21750000,
+        "jumlah": 43500000
       }
     ]
   },
   {
-    "id": "2902.FAN.ZZ1-051-A-521213-56",
+    "id": "2902.FAN.ZZ1-051-A-521213-52",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -3435,7 +3223,7 @@
     ]
   },
   {
-    "id": "2902.FAN.ZZ1-051-B-524113-57",
+    "id": "2902.FAN.ZZ1-051-B-524113-53",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -3463,7 +3251,7 @@
       0,
       0,
       0,
-      0
+      15000
     ],
     "realisasiAwal": [
       0,
@@ -3490,7 +3278,7 @@
     ]
   },
   {
-    "id": "2902.FAN.ZZ1-051-B-524114-58",
+    "id": "2902.FAN.ZZ1-051-B-524114-54",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -3518,7 +3306,7 @@
       0,
       0,
       0,
-      0
+      1000
     ],
     "realisasiAwal": [
       0,
@@ -3545,7 +3333,7 @@
     ]
   },
   {
-    "id": "2902.FAN.ZZ1-051-C-521211-59",
+    "id": "2902.FAN.ZZ1-051-C-521211-55",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -3600,7 +3388,7 @@
     ]
   },
   {
-    "id": "2902.FAN.ZZ1-051-C-521811-60",
+    "id": "2902.FAN.ZZ1-051-C-521811-56",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2902",
@@ -3628,7 +3416,7 @@
       0,
       0,
       0,
-      0
+      5572000
     ],
     "realisasiAwal": [
       0,
@@ -3655,7 +3443,7 @@
     ]
   },
   {
-    "id": "2903.BMA.007-051-A-521211-61",
+    "id": "2903.BMA.007-051-A-521211-57",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -3670,7 +3458,7 @@
     "kodeAkun": "521211",
     "namaAkun": "Belanja Bahan",
     "sumberDana": "RM",
-    "pagu": 6450000,
+    "pagu": 6222000,
     "rpdBulanan": [
       0,
       0,
@@ -3682,7 +3470,7 @@
       0,
       0,
       0,
-      6450000,
+      6222000,
       0
     ],
     "realisasiAwal": [
@@ -3702,15 +3490,22 @@
     "items": [
       {
         "deskripsi": "Perlengkapan pelatihan petugas pendataan lapangan",
-        "volume": 129,
+        "volume": 113,
         "satuan": "SET",
         "hargaSatuan": 50000,
-        "jumlah": 6450000
+        "jumlah": 5650000
+      },
+      {
+        "deskripsi": "Biaya Cetak Spanduk Pelatihan",
+        "volume": 4,
+        "satuan": "SET",
+        "hargaSatuan": 143000,
+        "jumlah": 572000
       }
     ]
   },
   {
-    "id": "2903.BMA.007-051-A-521213-62",
+    "id": "2903.BMA.007-051-A-521213-58",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -3725,7 +3520,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 7104000,
+    "pagu": 7992000,
     "rpdBulanan": [
       0,
       0,
@@ -3738,7 +3533,7 @@
       0,
       0,
       0,
-      7104000
+      7992000
     ],
     "realisasiAwal": [
       0,
@@ -3757,15 +3552,15 @@
     "items": [
       {
         "deskripsi": "Honor Pengajar Pelatihan Petugas",
-        "volume": 64,
+        "volume": 72,
         "satuan": "OJP",
         "hargaSatuan": 111000,
-        "jumlah": 7104000
+        "jumlah": 7992000
       }
     ]
   },
   {
-    "id": "2903.BMA.007-051-A-521811-63",
+    "id": "2903.BMA.007-051-A-521811-59",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -3780,7 +3575,7 @@
     "kodeAkun": "521811",
     "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
     "sumberDana": "RM",
-    "pagu": 79966000,
+    "pagu": 97003000,
     "rpdBulanan": [
       0,
       0,
@@ -3793,7 +3588,7 @@
       0,
       0,
       78066000,
-      1900000
+      18937000
     ],
     "realisasiAwal": [
       0,
@@ -3814,22 +3609,22 @@
         "deskripsi": "Pengadaan ATK, bahan cetak dan kertas kabupaten/kota",
         "volume": 1,
         "satuan": "PAKET",
-        "hargaSatuan": 500000,
-        "jumlah": 500000
+        "hargaSatuan": 494000,
+        "jumlah": 494000
       },
       {
         "deskripsi": "Pengadaan computer supplies kabupaten/kota",
-        "volume": 1,
+        "volume": 4,
         "satuan": "PAKET",
-        "hargaSatuan": 1400000,
-        "jumlah": 1400000
+        "hargaSatuan": 2650000,
+        "jumlah": 10600000
       },
       {
         "deskripsi": "Pengadaan timbangan dalam rangka kegiatan lapangan",
         "volume": 38,
         "satuan": "UNIT",
-        "hargaSatuan": 50000,
-        "jumlah": 1900000
+        "hargaSatuan": 55500,
+        "jumlah": 2109000
       },
       {
         "deskripsi": "Pengadaan papan alas tulis dalam rangka kegiatan lapangan",
@@ -3840,52 +3635,52 @@
       },
       {
         "deskripsi": "Pencetakan kuesioner VPKRT27-BL kabupaten/kota",
-        "volume": 31056,
+        "volume": 75786,
         "satuan": "LMBR",
-        "hargaSatuan": 500,
-        "jumlah": 15528000
+        "hargaSatuan": 235,
+        "jumlah": 17809000
       },
       {
         "deskripsi": "Pencetakan kuesioner VPKRT27-BLp kabupaten/kota",
-        "volume": 9900,
+        "volume": 19102,
         "satuan": "LMBR",
-        "hargaSatuan": 500,
-        "jumlah": 4950000
+        "hargaSatuan": 278,
+        "jumlah": 5310000
       },
       {
         "deskripsi": "Pencetakan kuesioner VPKRT27-HR kabupaten/kota",
-        "volume": 11256,
+        "volume": 10846,
         "satuan": "LMBR",
-        "hargaSatuan": 500,
-        "jumlah": 5628000
+        "hargaSatuan": 528,
+        "jumlah": 5726000
       },
       {
         "deskripsi": "Pencetakan kuesioner VPKRT27-HRp kabupaten/kota",
-        "volume": 3300,
+        "volume": 6526,
         "satuan": "LMBR",
-        "hargaSatuan": 500,
-        "jumlah": 1650000
+        "hargaSatuan": 278,
+        "jumlah": 1814000
       },
       {
         "deskripsi": "Pencetakan kuesioner VPKRT27-LK kabupaten/kota",
-        "volume": 28140,
+        "volume": 90272,
         "satuan": "LMBR",
-        "hargaSatuan": 500,
-        "jumlah": 14070000
+        "hargaSatuan": 217,
+        "jumlah": 19589000
       },
       {
         "deskripsi": "Pencetakan kuesioner VPKRT27-S kabupaten/kota",
-        "volume": 39400,
+        "volume": 75848,
         "satuan": "LMBR",
-        "hargaSatuan": 500,
-        "jumlah": 19700000
+        "hargaSatuan": 249,
+        "jumlah": 18886000
       },
       {
         "deskripsi": "Pencetakan kuesioner VPKRT27-KK kabupaten/kota",
-        "volume": 83,
+        "volume": 120,
         "satuan": "LMBR",
-        "hargaSatuan": 500,
-        "jumlah": 41000
+        "hargaSatuan": 560,
+        "jumlah": 67000
       },
       {
         "deskripsi": "Pengadaan alat tulis dalam rangka kegiatan lapangan",
@@ -3904,7 +3699,7 @@
     ]
   },
   {
-    "id": "2903.BMA.007-051-A-524113-64",
+    "id": "2903.BMA.007-051-A-524113-60",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -3919,7 +3714,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 12750000,
+    "pagu": 20010000,
     "rpdBulanan": [
       0,
       0,
@@ -3932,7 +3727,7 @@
       0,
       0,
       0,
-      12750000
+      20010000
     ],
     "realisasiAwal": [
       0,
@@ -3955,11 +3750,25 @@
         "satuan": "OK",
         "hargaSatuan": 170000,
         "jumlah": 12750000
+      },
+      {
+        "deskripsi": "Transport lokal SPKRT Pengawasan Lapangan",
+        "volume": 38,
+        "satuan": "OK",
+        "hargaSatuan": 170000,
+        "jumlah": 6460000
+      },
+      {
+        "deskripsi": "Transport lokal Responden Role Playing",
+        "volume": 8,
+        "satuan": "OK",
+        "hargaSatuan": 100000,
+        "jumlah": 800000
       }
     ]
   },
   {
-    "id": "2903.BMA.007-051-A-524114-65",
+    "id": "2903.BMA.007-051-A-524114-61",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -3974,7 +3783,7 @@
     "kodeAkun": "524114",
     "namaAkun": "Belanja Perjalanan Dinas Paket Meeting Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 152429000,
+    "pagu": 133231000,
     "rpdBulanan": [
       0,
       0,
@@ -3986,7 +3795,7 @@
       0,
       0,
       0,
-      152429000,
+      133231000,
       0
     ],
     "realisasiAwal": [
@@ -4006,22 +3815,22 @@
     "items": [
       {
         "deskripsi": "Pelatihan petugas pendataan lapangan",
-        "volume": 129,
+        "volume": 250,
         "satuan": "OP",
-        "hargaSatuan": 756000,
-        "jumlah": 97524000
+        "hargaSatuan": 383648,
+        "jumlah": 95912000
       },
       {
         "deskripsi": "Transport pelatihan petugas pendataan lapangan",
-        "volume": 129,
+        "volume": 250,
         "satuan": "OP",
-        "hargaSatuan": 425621,
-        "jumlah": 54905000
+        "hargaSatuan": 149276,
+        "jumlah": 37319000
       }
     ]
   },
   {
-    "id": "2903.BMA.007-052-A-524113-66",
+    "id": "2903.BMA.007-052-A-524113-62",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -4076,7 +3885,7 @@
     ]
   },
   {
-    "id": "2903.BMA.007-053-A-521211-67",
+    "id": "2903.BMA.007-053-A-521211-63",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -4091,7 +3900,7 @@
     "kodeAkun": "521211",
     "namaAkun": "Belanja Bahan",
     "sumberDana": "RM",
-    "pagu": 4000000,
+    "pagu": 3630000,
     "rpdBulanan": [
       0,
       0,
@@ -4104,7 +3913,7 @@
       0,
       0,
       0,
-      4000000
+      3630000
     ],
     "realisasiAwal": [
       0,
@@ -4123,22 +3932,22 @@
     "items": [
       {
         "deskripsi": "Perlengkapan pelatihan petugas pengolahan",
-        "volume": 29,
+        "volume": 25,
         "satuan": "SET",
         "hargaSatuan": 50000,
-        "jumlah": 1450000
+        "jumlah": 1250000
       },
       {
         "deskripsi": "Konsumsi pelatihan petugas pengolahan",
-        "volume": 30,
+        "volume": 28,
         "satuan": "OK",
         "hargaSatuan": 85000,
-        "jumlah": 2550000
+        "jumlah": 2380000
       }
     ]
   },
   {
-    "id": "2903.BMA.007-053-A-521213-68",
+    "id": "2903.BMA.007-053-A-521213-64",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -4153,7 +3962,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 888000,
+    "pagu": 999000,
     "rpdBulanan": [
       0,
       0,
@@ -4166,7 +3975,7 @@
       0,
       0,
       0,
-      888000
+      999000
     ],
     "realisasiAwal": [
       0,
@@ -4185,15 +3994,15 @@
     "items": [
       {
         "deskripsi": "Honor pengajar pelatihan petugas pengolahan",
-        "volume": 8,
+        "volume": 9,
         "satuan": "OJP",
         "hargaSatuan": 111000,
-        "jumlah": 888000
+        "jumlah": 999000
       }
     ]
   },
   {
-    "id": "2903.BMA.007-053-A-524113-69",
+    "id": "2903.BMA.007-053-A-524113-65",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -4208,7 +4017,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 4930000,
+    "pagu": 2750000,
     "rpdBulanan": [
       0,
       0,
@@ -4221,7 +4030,7 @@
       0,
       0,
       0,
-      4930000
+      2750000
     ],
     "realisasiAwal": [
       0,
@@ -4240,15 +4049,15 @@
     "items": [
       {
         "deskripsi": "Transport pelatihan petugas pengolahan",
-        "volume": 29,
+        "volume": 25,
         "satuan": "OK",
-        "hargaSatuan": 170000,
-        "jumlah": 4930000
+        "hargaSatuan": 110000,
+        "jumlah": 2750000
       }
     ]
   },
   {
-    "id": "2903.BMA.009-005-A-521213-70",
+    "id": "2903.BMA.009-005-A-521213-66",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -4263,7 +4072,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 66907000,
+    "pagu": 66738000,
     "rpdBulanan": [
       0,
       8672000,
@@ -4276,7 +4085,7 @@
       1743000,
       7716000,
       7716000,
-      12426000
+      12259000
     ],
     "realisasiAwal": [
       0,
@@ -4295,10 +4104,10 @@
     "items": [
       {
         "deskripsi": "Honor petugas pendataan lapangan Survei Harga Kemahalan Konstruksi",
-        "volume": 154,
+        "volume": 152,
         "satuan": "DOK",
         "hargaSatuan": 57000,
-        "jumlah": 8778000
+        "jumlah": 8664000
       },
       {
         "deskripsi": "Honor petugas pendataan lapangan Survei Harga Konsumen Perdesaan (HKD)",
@@ -4350,13 +4159,6 @@
         "jumlah": 1248000
       },
       {
-        "deskripsi": "Honor petugas pengolahan Survei Harga Produsen Sektor Pertanian (HPT)",
-        "volume": 5,
-        "satuan": "DOK",
-        "hargaSatuan": 11000,
-        "jumlah": 55000
-      },
-      {
         "deskripsi": "Honor petugas pendataan lapangan Survei Harga Produsen Sektor Jasa (HPJ)",
         "volume": 66,
         "satuan": "DOK",
@@ -4366,7 +4168,7 @@
     ]
   },
   {
-    "id": "2903.BMA.009-005-A-524113-71",
+    "id": "2903.BMA.009-005-A-524113-67",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -4381,7 +4183,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 11850000,
+    "pagu": 11995000,
     "rpdBulanan": [
       0,
       0,
@@ -4394,7 +4196,7 @@
       0,
       2537000,
       4091000,
-      5122000
+      5267000
     ],
     "realisasiAwal": [
       0,
@@ -4429,50 +4231,43 @@
         "deskripsi": "Transport lokal petugas pemeriksaan lapangan Survei Harga Produsen Sektor Industri Pengolahan dan Sektor Pertambangan dan Penggali",
         "volume": 2,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 340000
+        "hargaSatuan": 135000,
+        "jumlah": 270000
       },
       {
         "deskripsi": "Transport lokal petugas pemeriksaan lapangan Survei Harga Produsen Sektor Jasa Gas (HPJ)",
         "volume": 2,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 340000
+        "hargaSatuan": 110000,
+        "jumlah": 220000
       },
       {
         "deskripsi": "Transport lokal petugas pemeriksaan Survei Harga Kemahalan Konstruksi",
-        "volume": 2,
+        "volume": 1,
         "satuan": "OKali",
-        "hargaSatuan": 150000,
-        "jumlah": 300000
+        "hargaSatuan": 100000,
+        "jumlah": 100000
       },
       {
         "deskripsi": "Transport lokal petugas pemeriksaan Survei Harga Perdagangan Besar",
         "volume": 2,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 340000
+        "hargaSatuan": 162500,
+        "jumlah": 325000
       },
       {
         "deskripsi": "Transport lokal petugas pemeriksaan Survei Harga Perdagangan Besar Mingguan",
-        "volume": 2,
-        "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 340000
-      },
-      {
-        "deskripsi": "Transport lokal petugas pendataan lapangan Bill of Quantity kabupaten/kota",
         "volume": 1,
         "satuan": "OKali",
-        "hargaSatuan": 151000,
-        "jumlah": 151000
+        "hargaSatuan": 170000,
+        "jumlah": 170000
       },
       {
         "deskripsi": "Transport lokal petugas pendataan lapangan Survei Harga Produsen Perdesaan (HD)",
-        "volume": 39,
+        "volume": 46,
         "satuan": "OKali",
         "hargaSatuan": 111000,
-        "jumlah": 4329000
+        "jumlah": 5106000
       },
       {
         "deskripsi": "Transport lokal petugas pendataan lapangan Survei Harga Konsumen Perdesaan (HKD)",
@@ -4483,29 +4278,29 @@
       },
       {
         "deskripsi": "Transport lokal petugas pendataan lapangan Survei Harga Produsen Sektor Industri Pengolahan, Pertambangan, dan Penggalian (HP)",
-        "volume": 10,
+        "volume": 14,
         "satuan": "OKali",
-        "hargaSatuan": 163200,
-        "jumlah": 1632000
+        "hargaSatuan": 118000,
+        "jumlah": 1652000
       },
       {
         "deskripsi": "Transport lokal petugas pendataan lapangan Survei Harga Produsen Sektor Jasa (HPJ)",
         "volume": 3,
         "satuan": "OKali",
-        "hargaSatuan": 96000,
-        "jumlah": 288000
+        "hargaSatuan": 110000,
+        "jumlah": 330000
       },
       {
         "deskripsi": "Transport lokal petugas pendataan lapangan Survei Harga Perdagangan Besar",
         "volume": 4,
         "satuan": "OKali",
-        "hargaSatuan": 110000,
-        "jumlah": 440000
+        "hargaSatuan": 118000,
+        "jumlah": 472000
       }
     ]
   },
   {
-    "id": "2903.BMA.009-051-A-521211-72",
+    "id": "2903.BMA.009-051-A-521211-68",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -4595,7 +4390,7 @@
     ]
   },
   {
-    "id": "2903.BMA.009-051-A-521213-73",
+    "id": "2903.BMA.009-051-A-521213-69",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -4671,7 +4466,7 @@
     ]
   },
   {
-    "id": "2903.BMA.009-051-A-521811-74",
+    "id": "2903.BMA.009-051-A-521811-70",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -4699,7 +4494,7 @@
       0,
       0,
       0,
-      0
+      2579000
     ],
     "realisasiAwal": [
       0,
@@ -4733,7 +4528,7 @@
     ]
   },
   {
-    "id": "2903.BMA.009-051-A-524113-75",
+    "id": "2903.BMA.009-051-A-524113-71",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -4748,7 +4543,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 3835000,
+    "pagu": 3690000,
     "rpdBulanan": [
       1135000,
       255000,
@@ -4759,7 +4554,7 @@
       0,
       0,
       0,
-      450000,
+      305000,
       0,
       0
     ],
@@ -4789,8 +4584,8 @@
         "deskripsi": "Transport Lokal pelatihan survei harga kemahalan konstruksi",
         "volume": 3,
         "satuan": "OK",
-        "hargaSatuan": 150000,
-        "jumlah": 450000
+        "hargaSatuan": 101667,
+        "jumlah": 305000
       },
       {
         "deskripsi": "Transport pelatihan petugas SHP di kantor",
@@ -4809,7 +4604,7 @@
     ]
   },
   {
-    "id": "2903.BMA.009-052-A-524113-76",
+    "id": "2903.BMA.009-052-A-524113-72",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -4864,7 +4659,7 @@
     ]
   },
   {
-    "id": "2903.BMA.008-005-A-521213-77",
+    "id": "2903.BMA.008-005-A-521213-73",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -4933,7 +4728,7 @@
     ]
   },
   {
-    "id": "2903.BMA.008-005-A-524113-78",
+    "id": "2903.BMA.008-005-A-524113-74",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -4948,7 +4743,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 46580000,
+    "pagu": 45730000,
     "rpdBulanan": [
       0,
       0,
@@ -4961,7 +4756,7 @@
       0,
       0,
       35360000,
-      11220000
+      10370000
     ],
     "realisasiAwal": [
       0,
@@ -4987,15 +4782,15 @@
       },
       {
         "deskripsi": "Transport lokal petugas pemeriksaan lapangan SPDT NTP",
-        "volume": 66,
+        "volume": 61,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 11220000
+        "jumlah": 10370000
       }
     ]
   },
   {
-    "id": "2903.BMA.008-051-A-521211-79",
+    "id": "2903.BMA.008-051-A-521211-75",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -5050,7 +4845,7 @@
     ]
   },
   {
-    "id": "2903.BMA.008-051-A-521213-80",
+    "id": "2903.BMA.008-051-A-521213-76",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -5105,7 +4900,7 @@
     ]
   },
   {
-    "id": "2903.BMA.008-051-A-521811-81",
+    "id": "2903.BMA.008-051-A-521811-77",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -5120,7 +4915,7 @@
     "kodeAkun": "521811",
     "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
     "sumberDana": "RM",
-    "pagu": 28968000,
+    "pagu": 28899000,
     "rpdBulanan": [
       0,
       0,
@@ -5133,7 +4928,7 @@
       0,
       23955500,
       4943000,
-      0
+      500
     ],
     "realisasiAwal": [
       0,
@@ -5152,17 +4947,17 @@
     "items": [
       {
         "deskripsi": "Pencetakan Kuesioner SPDT NTP 2026",
-        "volume": 25950,
+        "volume": 25900,
         "satuan": "LBR",
         "hargaSatuan": 500,
-        "jumlah": 12975000
+        "jumlah": 12950000
       },
       {
         "deskripsi": "Pencetakan Buku Pedoman SPDT NTP 2026",
-        "volume": 22100,
+        "volume": 22012,
         "satuan": "LBR",
         "hargaSatuan": 500,
-        "jumlah": 11050000
+        "jumlah": 11006000
       },
       {
         "deskripsi": "Pengadaan Alat Tulis Kantor Kab/Kota",
@@ -5181,7 +4976,7 @@
     ]
   },
   {
-    "id": "2903.BMA.008-051-A-524114-82",
+    "id": "2903.BMA.008-051-A-524114-78",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -5243,7 +5038,7 @@
     ]
   },
   {
-    "id": "2903.BMA.008-052-A-524113-83",
+    "id": "2903.BMA.008-052-A-524113-79",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2903",
@@ -5305,7 +5100,7 @@
     ]
   },
   {
-    "id": "2904.BMA.006-005-A-521213-84",
+    "id": "2904.BMA.006-005-A-521213-80",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2904",
@@ -5320,7 +5115,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 39352000,
+    "pagu": 29136000,
     "rpdBulanan": [
       0,
       2641000,
@@ -5333,7 +5128,7 @@
       848000,
       0,
       5748000,
-      18380000
+      8535000
     ],
     "realisasiAwal": [
       0,
@@ -5365,18 +5160,11 @@
         "jumlah": 1456000
       },
       {
-        "deskripsi": "honor petugas pendataan lapangan listing survei imk tahunan",
-        "volume": 27,
-        "satuan": "DOK",
-        "hargaSatuan": 239000,
-        "jumlah": 6453000
-      },
-      {
         "deskripsi": "honor petugas pendataan lapangan survei imk tahunan",
-        "volume": 184,
+        "volume": 113,
         "satuan": "DOK",
         "hargaSatuan": 53000,
-        "jumlah": 9752000
+        "jumlah": 5989000
       },
       {
         "deskripsi": "honor petugas pendataan lapangan survei industri besar dan sedang (ibs) triwulanan",
@@ -5430,7 +5218,7 @@
     ]
   },
   {
-    "id": "2904.BMA.006-005-A-524113-85",
+    "id": "2904.BMA.006-005-A-524113-81",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2904",
@@ -5445,7 +5233,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 15810000,
+    "pagu": 9520000,
     "rpdBulanan": [
       0,
       0,
@@ -5458,7 +5246,7 @@
       450000,
       2500000,
       2600000,
-      10260000
+      3970000
     ],
     "realisasiAwal": [
       0,
@@ -5477,34 +5265,20 @@
     "items": [
       {
         "deskripsi": "transport lokal petugas pendataan lapangan survei tahunan perusahaan industri manufaktur",
-        "volume": 4,
-        "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 680000
-      },
-      {
-        "deskripsi": "transport lokal petugas pendataan lapangan survei industri besar dan sedang (ibs) triwulanan",
-        "volume": 15,
-        "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 2550000
-      },
-      {
-        "deskripsi": "transport lokal petugas pemeriksaan lapangan survei industri besar dan sedang (ibs) triwulanan",
-        "volume": 6,
-        "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 1020000
-      },
-      {
-        "deskripsi": "transport lokal petugas pemeriksaan lapangan pemutakhiran direktori perusahaan awal (dpa)",
         "volume": 1,
         "satuan": "OKali",
         "hargaSatuan": 170000,
         "jumlah": 170000
       },
       {
-        "deskripsi": "transport lokal petugas pendataan lapangan pemutakhiran direktori perusahaan awal (dpa)",
+        "deskripsi": "transport lokal petugas pendataan lapangan survei industri besar dan sedang (ibs) triwulanan",
+        "volume": 4,
+        "satuan": "OKali",
+        "hargaSatuan": 170000,
+        "jumlah": 680000
+      },
+      {
+        "deskripsi": "transport lokal petugas pemeriksaan lapangan survei industri besar dan sedang (ibs) triwulanan",
         "volume": 1,
         "satuan": "OKali",
         "hargaSatuan": 170000,
@@ -5512,10 +5286,10 @@
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan survei tahunan perusahaan industri manufaktur",
-        "volume": 2,
+        "volume": 1,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 340000
+        "jumlah": 170000
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan listing survei imk tahunan",
@@ -5526,36 +5300,36 @@
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan survei imk tahunan",
-        "volume": 8,
+        "volume": 6,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 1360000
+        "jumlah": 1020000
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan survei imk triwulanan",
-        "volume": 7,
+        "volume": 5,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 1190000
+        "jumlah": 850000
       },
       {
         "deskripsi": "transport lokal petugas pendataan lapangan survei imk tahunan",
-        "volume": 18,
+        "volume": 20,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 3060000
+        "jumlah": 3400000
       },
       {
         "deskripsi": "transport lokal petugas pendataan lapangan survei imk triwulanan",
-        "volume": 27,
+        "volume": 14,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 4590000
+        "jumlah": 2380000
       }
     ]
   },
   {
-    "id": "2904.BMA.006-051-A-521211-86",
+    "id": "2904.BMA.006-051-A-521211-82",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2904",
@@ -5570,7 +5344,7 @@
     "kodeAkun": "521211",
     "namaAkun": "Belanja Bahan",
     "sumberDana": "RM",
-    "pagu": 2380000,
+    "pagu": 1785000,
     "rpdBulanan": [
       0,
       0,
@@ -5581,9 +5355,9 @@
       0,
       0,
       0,
-      1615000,
+      1037000,
       0,
-      17000
+      0
     ],
     "realisasiAwal": [
       0,
@@ -5601,23 +5375,23 @@
     ],
     "items": [
       {
-        "deskripsi": "konsumsi pelatihan petugas survei imk triwulanan (1x makan  2x snack)",
+        "deskripsi": "konsumsi pelatihan petugas survei imk triwulanan (1x makan 2x snack)",
         "volume": 9,
         "satuan": "OK",
         "hargaSatuan": 85000,
         "jumlah": 765000
       },
       {
-        "deskripsi": "konsumsi pelatihan petugas survei imk tahunan (1x makan  2x snack)",
-        "volume": 19,
+        "deskripsi": "konsumsi pelatihan petugas survei imk tahunan (1x makan 2x snack)",
+        "volume": 12,
         "satuan": "OK",
         "hargaSatuan": 85000,
-        "jumlah": 1615000
+        "jumlah": 1020000
       }
     ]
   },
   {
-    "id": "2904.BMA.006-051-A-521213-87",
+    "id": "2904.BMA.006-051-A-521213-83",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2904",
@@ -5679,7 +5453,7 @@
     ]
   },
   {
-    "id": "2904.BMA.006-051-A-524113-88",
+    "id": "2904.BMA.006-051-A-524113-84",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2904",
@@ -5694,7 +5468,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 3378000,
+    "pagu": 2203000,
     "rpdBulanan": [
       0,
       0,
@@ -5706,8 +5480,8 @@
       0,
       0,
       0,
-      2358000,
-      40000
+      1223000,
+      0
     ],
     "realisasiAwal": [
       0,
@@ -5733,15 +5507,70 @@
       },
       {
         "deskripsi": "transport lokal pelatihan petugas survei imk tahunan",
-        "volume": 14,
+        "volume": 8,
         "satuan": "OK",
-        "hargaSatuan": 168429,
-        "jumlah": 2358000
+        "hargaSatuan": 147875,
+        "jumlah": 1183000
       }
     ]
   },
   {
-    "id": "2904.BMA.006-052-A-524113-89",
+    "id": "2904.BMA.006-052-A-524111-85",
+    "programKode": "054.01.GG",
+    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
+    "kegiatanKode": "2904",
+    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Industri",
+    "outputKode": "2904.BMA.006",
+    "outputNama": "PUBLIKASI/LAPORAN STATISTIK INDUSTRI",
+    "komponenKode": "052",
+    "komponenNama": "PENGUMPULAN DATA",
+    "subKomponenKode": "A",
+    "subKomponen": "A - TANPA SUB KOMPONEN",
+    "timKerja": "Produksi",
+    "kodeAkun": "524111",
+    "namaAkun": "Belanja Perjalanan Dinas Biasa",
+    "sumberDana": "RM",
+    "pagu": 7400000,
+    "rpdBulanan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7400000
+    ],
+    "realisasiAwal": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "items": [
+      {
+        "deskripsi": "Perjalanan dinas konsultasi Kab/Kota ke BPS Provinsi",
+        "volume": 2,
+        "satuan": "OP",
+        "hargaSatuan": 3700000,
+        "jumlah": 7400000
+      }
+    ]
+  },
+  {
+    "id": "2904.BMA.006-052-A-524113-86",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2904",
@@ -5796,7 +5625,7 @@
     ]
   },
   {
-    "id": "2905.BMA.004-005-A-521213-90",
+    "id": "2905.BMA.004-005-A-521213-87",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -5811,7 +5640,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 66920000,
+    "pagu": 57755000,
     "rpdBulanan": [
       0,
       0,
@@ -5856,25 +5685,11 @@
         "jumlah": 2784000
       },
       {
-        "deskripsi": "honor petugas pemeriksaan lapangan (Survei Angkatan Kerja Nasional agustus non organik)",
-        "volume": 400,
-        "satuan": "RUTA",
-        "hargaSatuan": 17500,
-        "jumlah": 7000000
-      },
-      {
-        "deskripsi": "honor petugas pemeriksaan lapangan updating listing BS (Survei Angkatan Kerja Nasional agustus non organik)",
-        "volume": 40,
-        "satuan": "EA",
-        "hargaSatuan": 50000,
-        "jumlah": 2000000
-      },
-      {
         "deskripsi": "honor petugas pendataan lapangan (Survei Angkatan Kerja Nasional agustus)",
-        "volume": 640,
+        "volume": 637,
         "satuan": "RUTA",
         "hargaSatuan": 55000,
-        "jumlah": 35200000
+        "jumlah": 35035000
       },
       {
         "deskripsi": "honor petugas pendataan lapangan updating listing BS (Survei Angkatan Kerja Nasional agustus)",
@@ -5886,7 +5701,7 @@
     ]
   },
   {
-    "id": "2905.BMA.004-005-A-524113-91",
+    "id": "2905.BMA.004-005-A-524113-88",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -5901,7 +5716,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 17505000,
+    "pagu": 16445000,
     "rpdBulanan": [
       0,
       0,
@@ -5912,7 +5727,7 @@
       0,
       0,
       0,
-      12720000,
+      11660000,
       0,
       0
     ],
@@ -5933,17 +5748,17 @@
     "items": [
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan updating SLS (Sakernas Agustus)",
-        "volume": 11,
+        "volume": 10,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 1870000
+        "jumlah": 1700000
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan (Sakernas Agustus)",
-        "volume": 13,
+        "volume": 10,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 2210000
+        "hargaSatuan": 153000,
+        "jumlah": 1530000
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan updating listing (Survei Angkatan Kerja Nasional februari )",
@@ -5968,15 +5783,15 @@
       },
       {
         "deskripsi": "transport lokal petugas ke SLS (Survei Angkatan Kerja Nasional agustus)",
-        "volume": 54,
+        "volume": 50,
         "satuan": "OKali",
-        "hargaSatuan": 160000,
-        "jumlah": 8640000
+        "hargaSatuan": 168600,
+        "jumlah": 8430000
       }
     ]
   },
   {
-    "id": "2905.BMA.004-051-A-521211-92",
+    "id": "2905.BMA.004-051-A-521211-89",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -6004,7 +5819,7 @@
       0,
       0,
       0,
-      0
+      500
     ],
     "realisasiAwal": [
       2110000,
@@ -6059,7 +5874,7 @@
     ]
   },
   {
-    "id": "2905.BMA.004-051-A-521213-93",
+    "id": "2905.BMA.004-051-A-521213-90",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -6121,7 +5936,7 @@
     ]
   },
   {
-    "id": "2905.BMA.004-051-A-521811-94",
+    "id": "2905.BMA.004-051-A-521811-91",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -6136,7 +5951,7 @@
     "kodeAkun": "521811",
     "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
     "sumberDana": "RM",
-    "pagu": 1776000,
+    "pagu": 10765000,
     "rpdBulanan": [
       0,
       755000,
@@ -6149,7 +5964,7 @@
       0,
       0,
       0,
-      0
+      10010000
     ],
     "realisasiAwal": [
       0,
@@ -6167,30 +5982,23 @@
     ],
     "items": [
       {
-        "deskripsi": "pencetakan dokumen pelatihan petugas Survei Angkatan Kerja Nasional agustus",
-        "volume": 352,
-        "satuan": "LMBR",
-        "hargaSatuan": 500,
-        "jumlah": 176000
-      },
-      {
         "deskripsi": "pengadaan ATK kabupaten/kota",
-        "volume": 4,
+        "volume": 22,
         "satuan": "PAKET",
         "hargaSatuan": 250000,
-        "jumlah": 1000000
+        "jumlah": 5500000
       },
       {
         "deskripsi": "pengadaan computer supllies kabupaten/kota",
-        "volume": 4,
+        "volume": 30,
         "satuan": "PAKET",
-        "hargaSatuan": 150000,
-        "jumlah": 600000
+        "hargaSatuan": 175500,
+        "jumlah": 5265000
       }
     ]
   },
   {
-    "id": "2905.BMA.004-051-A-524113-95",
+    "id": "2905.BMA.004-051-A-524113-92",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -6245,7 +6053,7 @@
     ]
   },
   {
-    "id": "2905.BMA.004-051-A-524114-96",
+    "id": "2905.BMA.004-051-A-524114-93",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -6307,7 +6115,7 @@
     ]
   },
   {
-    "id": "2905.BMA.004-052-A-521211-97",
+    "id": "2905.BMA.004-052-A-521211-94",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -6322,7 +6130,7 @@
     "kodeAkun": "521211",
     "namaAkun": "Belanja Bahan",
     "sumberDana": "RM",
-    "pagu": 1925000,
+    "pagu": 1875000,
     "rpdBulanan": [
       0,
       0,
@@ -6354,10 +6162,10 @@
     "items": [
       {
         "deskripsi": "paket data pengumpulan data Survei Angkatan Kerja Nasional agustus",
-        "volume": 28,
+        "volume": 27,
         "satuan": "OB",
         "hargaSatuan": 50000,
-        "jumlah": 1400000
+        "jumlah": 1350000
       },
       {
         "deskripsi": "paket data pengumpulan data Survei Angkatan Kerja Nasional februari",
@@ -6369,7 +6177,62 @@
     ]
   },
   {
-    "id": "2905.BMA.004-052-A-524113-98",
+    "id": "2905.BMA.004-052-A-524111-95",
+    "programKode": "054.01.GG",
+    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
+    "kegiatanKode": "2905",
+    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Kependudukan dan Ketenagakerjaan",
+    "outputKode": "2905.BMA.004",
+    "outputNama": "PUBLIKASI/LAPORAN SURVEI ANGKATAN KERJA NASIONAL",
+    "komponenKode": "052",
+    "komponenNama": "PENGUMPULAN DATA",
+    "subKomponenKode": "A",
+    "subKomponen": "A - TANPA SUB KOMPONEN",
+    "timKerja": "Sosial",
+    "kodeAkun": "524111",
+    "namaAkun": "Belanja Perjalanan Dinas Biasa",
+    "sumberDana": "RM",
+    "pagu": 4734000,
+    "rpdBulanan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      4734000
+    ],
+    "realisasiAwal": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "items": [
+      {
+        "deskripsi": "Perjalanan dinas konsultasi Kab/Kota ke BPS Provinsi",
+        "volume": 2,
+        "satuan": "OP",
+        "hargaSatuan": 2367000,
+        "jumlah": 4734000
+      }
+    ]
+  },
+  {
+    "id": "2905.BMA.004-052-A-524113-96",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -6431,62 +6294,7 @@
     ]
   },
   {
-    "id": "2905.BMA.004-052-A-524111-99",
-    "programKode": "054.01.GG",
-    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
-    "kegiatanKode": "2905",
-    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Kependudukan dan Ketenagakerjaan",
-    "outputKode": "2905.BMA.004",
-    "outputNama": "PUBLIKASI/LAPORAN SURVEI ANGKATAN KERJA NASIONAL",
-    "komponenKode": "052",
-    "komponenNama": "PENGUMPULAN DATA",
-    "subKomponenKode": "A",
-    "subKomponen": "A - TANPA SUB KOMPONEN",
-    "timKerja": "Sosial",
-    "kodeAkun": "524111",
-    "namaAkun": "Belanja Perjalanan DInas BIasa",
-    "sumberDana": "RM",
-    "pagu": 3674000,
-    "rpdBulanan": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      3674000
-    ],
-    "realisasiAwal": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "items": [
-      {
-        "deskripsi": "Perjalanan dinas konsultasi Kab/Kota ke BPS Provinsi",
-        "volume": 1,
-        "satuan": "OP",
-        "hargaSatuan": 3674000,
-        "jumlah": 3674000
-      }
-    ]
-  },
-  {
-    "id": "2905.BMA.004-005-B-521213-100",
+    "id": "2905.BMA.004-005-B-521213-97",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -6501,7 +6309,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 14650000,
+    "pagu": 14620000,
     "rpdBulanan": [
       0,
       0,
@@ -6542,8 +6350,8 @@
         "deskripsi": "honor petugas pemeriksaan updating SLS (Sakernas Mei)",
         "volume": 10,
         "satuan": "Dok",
-        "hargaSatuan": 26600,
-        "jumlah": 266000
+        "hargaSatuan": 23600,
+        "jumlah": 236000
       },
       {
         "deskripsi": "honor petugas pendataan lapangan (Sakernas Mei)",
@@ -6562,7 +6370,7 @@
     ]
   },
   {
-    "id": "2905.BMA.004-005-B-524113-101",
+    "id": "2905.BMA.004-005-B-524113-98",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -6638,7 +6446,7 @@
     ]
   },
   {
-    "id": "2905.BMA.004-005-C-521213-102",
+    "id": "2905.BMA.004-005-C-521213-99",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -6693,7 +6501,7 @@
     ]
   },
   {
-    "id": "2905.BMA.004-005-C-524113-103",
+    "id": "2905.BMA.004-005-C-524113-100",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -6755,117 +6563,7 @@
     ]
   },
   {
-    "id": "2905.BMA.004-051-B-521211-104",
-    "programKode": "054.01.GG",
-    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
-    "kegiatanKode": "2905",
-    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Kependudukan dan Ketenagakerjaan",
-    "outputKode": "2905.BMA.004",
-    "outputNama": "PUBLIKASI/LAPORAN SURVEI ANGKATAN KERJA NASIONAL",
-    "komponenKode": "051",
-    "komponenNama": "PERSIAPAN",
-    "subKomponenKode": "B",
-    "subKomponen": "B - SAKERNAS MEI",
-    "timKerja": "Sosial",
-    "kodeAkun": "521211",
-    "namaAkun": "Belanja Bahan",
-    "sumberDana": "RM",
-    "pagu": 2835000,
-    "rpdBulanan": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "realisasiAwal": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "items": [
-      {
-        "deskripsi": "Konsumsi briefing petugas",
-        "volume": 27,
-        "satuan": "OK",
-        "hargaSatuan": 105000,
-        "jumlah": 2835000
-      }
-    ]
-  },
-  {
-    "id": "2905.BMA.004-051-B-521811-105",
-    "programKode": "054.01.GG",
-    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
-    "kegiatanKode": "2905",
-    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Kependudukan dan Ketenagakerjaan",
-    "outputKode": "2905.BMA.004",
-    "outputNama": "PUBLIKASI/LAPORAN SURVEI ANGKATAN KERJA NASIONAL",
-    "komponenKode": "051",
-    "komponenNama": "PERSIAPAN",
-    "subKomponenKode": "B",
-    "subKomponen": "B - SAKERNAS MEI",
-    "timKerja": "Sosial",
-    "kodeAkun": "521811",
-    "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
-    "sumberDana": "RM",
-    "pagu": 580000,
-    "rpdBulanan": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "realisasiAwal": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "items": [
-      {
-        "deskripsi": "Pencetakan dokumen untuk petugas (Sakernas Mei)",
-        "volume": 1160,
-        "satuan": "LBR",
-        "hargaSatuan": 500,
-        "jumlah": 580000
-      }
-    ]
-  },
-  {
-    "id": "2905.BMA.004-051-B-524113-106",
+    "id": "2905.BMA.004-051-B-524113-101",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -6920,7 +6618,7 @@
     ]
   },
   {
-    "id": "2905.BMA.004-051-C-521211-107",
+    "id": "2905.BMA.004-051-C-521211-102",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -6935,7 +6633,7 @@
     "kodeAkun": "521211",
     "namaAkun": "Belanja Bahan",
     "sumberDana": "RM",
-    "pagu": 2940000,
+    "pagu": 1360000,
     "rpdBulanan": [
       0,
       0,
@@ -6947,7 +6645,7 @@
       0,
       0,
       0,
-      2940000,
+      1360000,
       0
     ],
     "realisasiAwal": [
@@ -6966,16 +6664,16 @@
     ],
     "items": [
       {
-        "deskripsi": "Konsumsi briefing petugas",
-        "volume": 28,
+        "deskripsi": "Konsumsi rapat persiapan Sakernas November",
+        "volume": 16,
         "satuan": "OK",
-        "hargaSatuan": 105000,
-        "jumlah": 2940000
+        "hargaSatuan": 85000,
+        "jumlah": 1360000
       }
     ]
   },
   {
-    "id": "2905.BMA.004-051-C-521811-108",
+    "id": "2905.BMA.004-051-C-521811-103",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -6990,7 +6688,7 @@
     "kodeAkun": "521811",
     "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
     "sumberDana": "RM",
-    "pagu": 5100000,
+    "pagu": 3108000,
     "rpdBulanan": [
       0,
       0,
@@ -7002,7 +6700,7 @@
       0,
       0,
       0,
-      5100000,
+      3108000,
       0
     ],
     "realisasiAwal": [
@@ -7022,15 +6720,15 @@
     "items": [
       {
         "deskripsi": "Pencetakan buku pedoman petugas (Sakernas November)",
-        "volume": 10200,
+        "volume": 6216,
         "satuan": "LBR",
         "hargaSatuan": 500,
-        "jumlah": 5100000
+        "jumlah": 3108000
       }
     ]
   },
   {
-    "id": "2905.BMA.004-051-C-524113-109",
+    "id": "2905.BMA.004-051-C-524113-104",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -7045,7 +6743,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 4760000,
+    "pagu": 1475000,
     "rpdBulanan": [
       0,
       0,
@@ -7057,7 +6755,7 @@
       0,
       0,
       0,
-      4760000,
+      1475000,
       0
     ],
     "realisasiAwal": [
@@ -7076,16 +6774,16 @@
     ],
     "items": [
       {
-        "deskripsi": "Transport briefing petugas",
-        "volume": 28,
+        "deskripsi": "Transport rapat persiapan Sakernas November",
+        "volume": 10,
         "satuan": "OK",
-        "hargaSatuan": 170000,
-        "jumlah": 4760000
+        "hargaSatuan": 147500,
+        "jumlah": 1475000
       }
     ]
   },
   {
-    "id": "2905.BMA.004-052-B-521211-110",
+    "id": "2905.BMA.004-052-B-521211-105",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -7100,7 +6798,7 @@
     "kodeAkun": "521211",
     "namaAkun": "Belanja Bahan",
     "sumberDana": "RM",
-    "pagu": 1200000,
+    "pagu": 600000,
     "rpdBulanan": [
       0,
       0,
@@ -7134,13 +6832,13 @@
         "deskripsi": "Biaya paket data dan komunikasi pendataan lapangan sakernas mei",
         "volume": 12,
         "satuan": "OB",
-        "hargaSatuan": 100000,
-        "jumlah": 1200000
+        "hargaSatuan": 50000,
+        "jumlah": 600000
       }
     ]
   },
   {
-    "id": "2905.BMA.004-052-B-524113-111",
+    "id": "2905.BMA.004-052-B-524113-106",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -7202,7 +6900,7 @@
     ]
   },
   {
-    "id": "2905.BMA.004-052-C-521211-112",
+    "id": "2905.BMA.004-052-C-521211-107",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -7217,7 +6915,7 @@
     "kodeAkun": "521211",
     "namaAkun": "Belanja Bahan",
     "sumberDana": "RM",
-    "pagu": 1200000,
+    "pagu": 450000,
     "rpdBulanan": [
       0,
       0,
@@ -7229,7 +6927,7 @@
       0,
       0,
       0,
-      1200000,
+      450000,
       0
     ],
     "realisasiAwal": [
@@ -7249,15 +6947,15 @@
     "items": [
       {
         "deskripsi": "Biaya paket data dan komunikasi pendataan lapangan sakernas November",
-        "volume": 12,
+        "volume": 9,
         "satuan": "OB",
-        "hargaSatuan": 100000,
-        "jumlah": 1200000
+        "hargaSatuan": 50000,
+        "jumlah": 450000
       }
     ]
   },
   {
-    "id": "2905.BMA.004-052-C-524113-113",
+    "id": "2905.BMA.004-052-C-524113-108",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2905",
@@ -7319,7 +7017,7 @@
     ]
   },
   {
-    "id": "2906.BMA.005-052-A-524113-114",
+    "id": "2906.BMA.005-052-A-524113-109",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2906",
@@ -7381,7 +7079,7 @@
     ]
   },
   {
-    "id": "2906.BMA.006-005-A-521213-115",
+    "id": "2906.BMA.006-005-A-521213-110",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2906",
@@ -7396,7 +7094,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 247923000,
+    "pagu": 247454000,
     "rpdBulanan": [
       0,
       0,
@@ -7484,31 +7182,31 @@
       },
       {
         "deskripsi": "honor petugas pendataan lapangan Survei Sosial Ekonomi Nasional (susenas september)",
-        "volume": 160,
+        "volume": 159,
         "satuan": "RUTA",
         "hargaSatuan": 128000,
-        "jumlah": 20480000
+        "jumlah": 20352000
       },
       {
         "deskripsi": "honor petugas pengolahan Survei Sosial Ekonomi Nasional (susenas september)",
-        "volume": 160,
+        "volume": 159,
         "satuan": "RUTA",
         "hargaSatuan": 26000,
-        "jumlah": 4160000
+        "jumlah": 4134000
       },
       {
         "deskripsi": "honor petugas pendataan lapangan Survei Ekonomi Rumah Tangga Triwulanan (Seruti) terintegrasi Susenas",
-        "volume": 320,
+        "volume": 317,
         "satuan": "RUTA",
         "hargaSatuan": 87000,
-        "jumlah": 27840000
+        "jumlah": 27579000
       },
       {
         "deskripsi": "honor petugas pengolahan Survei Ekonomi Rumah Tangga Triwulanan (Seruti) terintegrasi Susenas",
-        "volume": 320,
+        "volume": 317,
         "satuan": "RUTA",
         "hargaSatuan": 18000,
-        "jumlah": 5760000
+        "jumlah": 5706000
       },
       {
         "deskripsi": "honor petugas pendataan lapangan Survei Ekonomi Rumah Tangga Triwulanan (Seruti)",
@@ -7527,7 +7225,7 @@
     ]
   },
   {
-    "id": "2906.BMA.006-005-A-524113-116",
+    "id": "2906.BMA.006-005-A-524113-111",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2906",
@@ -7542,7 +7240,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 58056000,
+    "pagu": 57100000,
     "rpdBulanan": [
       0,
       0,
@@ -7555,7 +7253,7 @@
       0,
       6460000,
       3810000,
-      6906000
+      5950000
     ],
     "realisasiAwal": [
       0,
@@ -7588,17 +7286,17 @@
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan (seruti triwulan 1 dan 3)",
-        "volume": 16,
+        "volume": 5,
         "satuan": "OKali",
-        "hargaSatuan": 134125,
-        "jumlah": 2146000
+        "hargaSatuan": 146000,
+        "jumlah": 730000
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan (seruti triwulan 2 dan 4)",
-        "volume": 26,
+        "volume": 25,
         "satuan": "OKali",
-        "hargaSatuan": 168077,
-        "jumlah": 4370000
+        "hargaSatuan": 155600,
+        "jumlah": 3890000
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan (susenas maret organik)",
@@ -7623,10 +7321,10 @@
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan updating listing (susenas september organik)",
-        "volume": 12,
+        "volume": 16,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 2040000
+        "hargaSatuan": 121250,
+        "jumlah": 1940000
       },
       {
         "deskripsi": "transport lokal petugas pendataan lapangan (susenas maret)",
@@ -7637,10 +7335,10 @@
       },
       {
         "deskripsi": "transport lokal petugas pendataan susenas september",
-        "volume": 30,
+        "volume": 32,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 5100000
+        "hargaSatuan": 130000,
+        "jumlah": 4160000
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan updating listing (susenas maret non organik)",
@@ -7665,15 +7363,15 @@
       },
       {
         "deskripsi": "transport lokal petugas pendataan seruti triwulan 4",
-        "volume": 12,
+        "volume": 25,
         "satuan": "OKali",
-        "hargaSatuan": 137500,
-        "jumlah": 1650000
+        "hargaSatuan": 145200,
+        "jumlah": 3630000
       }
     ]
   },
   {
-    "id": "2906.BMA.006-051-A-521211-117",
+    "id": "2906.BMA.006-051-A-521211-112",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2906",
@@ -7688,7 +7386,7 @@
     "kodeAkun": "521211",
     "namaAkun": "Belanja Bahan",
     "sumberDana": "RM",
-    "pagu": 8976000,
+    "pagu": 10132000,
     "rpdBulanan": [
       2743000,
       2517750,
@@ -7701,7 +7399,7 @@
       1743000,
       0,
       408000,
-      0
+      1156250
     ],
     "realisasiAwal": [
       2743000,
@@ -7769,15 +7467,15 @@
       },
       {
         "deskripsi": "Konsumsi rapat persiapan Seruti Triwulan 4",
-        "volume": 6,
+        "volume": 23,
         "satuan": "OK",
         "hargaSatuan": 68000,
-        "jumlah": 408000
+        "jumlah": 1564000
       }
     ]
   },
   {
-    "id": "2906.BMA.006-051-A-521213-118",
+    "id": "2906.BMA.006-051-A-521213-113",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2906",
@@ -7839,7 +7537,7 @@
     ]
   },
   {
-    "id": "2906.BMA.006-051-A-521811-119",
+    "id": "2906.BMA.006-051-A-521811-114",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2906",
@@ -7854,7 +7552,7 @@
     "kodeAkun": "521811",
     "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
     "sumberDana": "RM",
-    "pagu": 33424000,
+    "pagu": 34146000,
     "rpdBulanan": [
       0,
       1776000,
@@ -7867,7 +7565,7 @@
       0,
       0,
       3387056,
-      21471344
+      22193344
     ],
     "realisasiAwal": [
       0,
@@ -7885,79 +7583,65 @@
     ],
     "items": [
       {
-        "deskripsi": "pencetakan kuesioner pelatihan petugas Susenas maret 2027",
-        "volume": 1940,
-        "satuan": "LMBR",
-        "hargaSatuan": 500,
-        "jumlah": 970000
-      },
-      {
         "deskripsi": "pencetakan buku pedoman Susenas maret 2027",
-        "volume": 13260,
+        "volume": 35925,
         "satuan": "LMBR",
         "hargaSatuan": 200,
-        "jumlah": 2652000
+        "jumlah": 7185000
       },
       {
         "deskripsi": "pencetakan kuesioner lapangan Susenas maret 2027",
-        "volume": 28874,
+        "volume": 33588,
         "satuan": "LMBR",
         "hargaSatuan": 500,
-        "jumlah": 14437000
+        "jumlah": 16794000
       },
       {
         "deskripsi": "pencetakan kuesioner lapangan Susenas september",
-        "volume": 12420,
+        "volume": 12378,
         "satuan": "LMBR",
         "hargaSatuan": 500,
-        "jumlah": 6210000
+        "jumlah": 6189000
       },
       {
         "deskripsi": "pencetakan vseruti26.inti (pelaksanaan lapangan seruti triwulan 2, 3, dan 4)",
-        "volume": 2344,
+        "volume": 1202,
         "satuan": "LMBR",
         "hargaSatuan": 500,
-        "jumlah": 1172000
-      },
-      {
-        "deskripsi": "pencetakan vseruti26.mak (pelaksanaan lapangan seruti triwulan 2 dan 4)",
-        "volume": 5632,
-        "satuan": "LMBR",
-        "hargaSatuan": 500,
-        "jumlah": 2816000
+        "jumlah": 601000
       },
       {
         "deskripsi": "pencetakan vseruti27.inti (pelaksanaan lapangan seruti triwulan 1)",
-        "volume": 704,
+        "volume": 1184,
         "satuan": "LMBR",
         "hargaSatuan": 500,
-        "jumlah": 352000
+        "jumlah": 592000
       },
       {
         "deskripsi": "pencetakan buku pedoman seruti (pelatihan petugas susenas maret)",
-        "volume": 1200,
+        "volume": 1158,
         "satuan": "LMBR",
         "hargaSatuan": 500,
-        "jumlah": 600000
+        "jumlah": 579000
       },
       {
         "deskripsi": "pengadaan atk di kab/kota",
         "volume": 4,
         "satuan": "PAKET",
-        "hargaSatuan": 738000,
-        "jumlah": 2952000
+        "hargaSatuan": 444000,
+        "jumlah": 1776000
       },
       {
         "deskripsi": "pengadaan komputer supplies di kab/kota",
         "volume": 2,
         "satuan": "PAKET",
-        "hargaSatuan": 631500,
-        "jumlah": 1263000
+        "hargaSatuan": 215000,
+        "jumlah": 430000
       }
     ]
   },
   {
-    "id": "2906.BMA.006-051-A-524113-120",
+    "id": "2906.BMA.006-051-A-524113-115",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2906",
@@ -7972,7 +7656,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 6378000,
+    "pagu": 6218000,
     "rpdBulanan": [
       800000,
       0,
@@ -7984,8 +7668,8 @@
       0,
       0,
       440000,
-      2553000,
-      70000
+      2463000,
+      0
     ],
     "realisasiAwal": [
       800000,
@@ -8025,15 +7709,15 @@
       },
       {
         "deskripsi": "transport rapat persiapan Seruti Triwulan 4",
-        "volume": 16,
+        "volume": 20,
         "satuan": "OK",
-        "hargaSatuan": 159563,
-        "jumlah": 2553000
+        "hargaSatuan": 119650,
+        "jumlah": 2393000
       }
     ]
   },
   {
-    "id": "2906.BMA.006-051-A-524114-121",
+    "id": "2906.BMA.006-051-A-524114-116",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2906",
@@ -8101,84 +7785,15 @@
       },
       {
         "deskripsi": "perjalanan petugas susenas september",
-        "volume": 42,
+        "volume": 25,
         "satuan": "OP",
-        "hargaSatuan": 230000,
+        "hargaSatuan": 242000,
         "jumlah": 6050000
       }
     ]
   },
   {
-    "id": "2906.BMA.006-052-A-524113-122",
-    "programKode": "054.01.GG",
-    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
-    "kegiatanKode": "2906",
-    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Kesejahteraan Rakyat",
-    "outputKode": "2906.BMA.006",
-    "outputNama": "PUBLIKASI/LAPORAN SURVEI SOSIAL EKONOMI NASIONAL",
-    "komponenKode": "052",
-    "komponenNama": "PENGUMPULAN DATA",
-    "subKomponenKode": "A",
-    "subKomponen": "A - TANPA SUB KOMPONEN",
-    "timKerja": "Sosial",
-    "kodeAkun": "524113",
-    "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
-    "sumberDana": "RM",
-    "pagu": 2190000,
-    "rpdBulanan": [
-      0,
-      0,
-      740000,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      1450000
-    ],
-    "realisasiAwal": [
-      0,
-      0,
-      740000,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "items": [
-      {
-        "deskripsi": "pengawasan kab/kota ke kecamatan dalam rangka seruti",
-        "volume": 2,
-        "satuan": "OP",
-        "hargaSatuan": 315000,
-        "jumlah": 630000
-      },
-      {
-        "deskripsi": "pengawasan kab/kota ke kecamatan dalam rangka susenas maret",
-        "volume": 2,
-        "satuan": "OP",
-        "hargaSatuan": 370000,
-        "jumlah": 740000
-      },
-      {
-        "deskripsi": "transport pencacahan daerah sulit susenas",
-        "volume": 1,
-        "satuan": "OP",
-        "hargaSatuan": 820000,
-        "jumlah": 820000
-      }
-    ]
-  },
-  {
-    "id": "2906.BMA.006-052-A-524111-123",
+    "id": "2906.BMA.006-052-A-524111-117",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2906",
@@ -8233,7 +7848,76 @@
     ]
   },
   {
-    "id": "2907.BMA.006-051-A-521811-124",
+    "id": "2906.BMA.006-052-A-524113-118",
+    "programKode": "054.01.GG",
+    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
+    "kegiatanKode": "2906",
+    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Kesejahteraan Rakyat",
+    "outputKode": "2906.BMA.006",
+    "outputNama": "PUBLIKASI/LAPORAN SURVEI SOSIAL EKONOMI NASIONAL",
+    "komponenKode": "052",
+    "komponenNama": "PENGUMPULAN DATA",
+    "subKomponenKode": "A",
+    "subKomponen": "A - TANPA SUB KOMPONEN",
+    "timKerja": "Sosial",
+    "kodeAkun": "524113",
+    "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
+    "sumberDana": "RM",
+    "pagu": 1890000,
+    "rpdBulanan": [
+      0,
+      0,
+      740000,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1150000
+    ],
+    "realisasiAwal": [
+      0,
+      0,
+      740000,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "items": [
+      {
+        "deskripsi": "pengawasan kab/kota ke kecamatan dalam rangka seruti",
+        "volume": 2,
+        "satuan": "OP",
+        "hargaSatuan": 165000,
+        "jumlah": 330000
+      },
+      {
+        "deskripsi": "pengawasan kab/kota ke kecamatan dalam rangka susenas maret",
+        "volume": 2,
+        "satuan": "OP",
+        "hargaSatuan": 370000,
+        "jumlah": 740000
+      },
+      {
+        "deskripsi": "transport pencacahan daerah sulit susenas",
+        "volume": 1,
+        "satuan": "OP",
+        "hargaSatuan": 820000,
+        "jumlah": 820000
+      }
+    ]
+  },
+  {
+    "id": "2907.BMA.006-051-A-521811-119",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2907",
@@ -8261,7 +7945,7 @@
       0,
       0,
       0,
-      0
+      125000
     ],
     "realisasiAwal": [
       0,
@@ -8288,7 +7972,7 @@
     ]
   },
   {
-    "id": "2907.BMA.008-005-A-521213-125",
+    "id": "2907.BMA.008-005-A-521213-120",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2907",
@@ -8343,7 +8027,7 @@
     ]
   },
   {
-    "id": "2907.BMA.008-005-A-524113-126",
+    "id": "2907.BMA.008-005-A-524113-121",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2907",
@@ -8405,7 +8089,7 @@
     ]
   },
   {
-    "id": "2907.BMA.008-051-A-521211-127",
+    "id": "2907.BMA.008-051-A-521211-122",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2907",
@@ -8467,7 +8151,7 @@
     ]
   },
   {
-    "id": "2907.BMA.008-051-A-521213-128",
+    "id": "2907.BMA.008-051-A-521213-123",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2907",
@@ -8522,7 +8206,7 @@
     ]
   },
   {
-    "id": "2907.BMA.008-051-A-521811-129",
+    "id": "2907.BMA.008-051-A-521811-124",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2907",
@@ -8577,7 +8261,7 @@
     ]
   },
   {
-    "id": "2907.BMA.008-051-A-524114-130",
+    "id": "2907.BMA.008-051-A-524114-125",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2907",
@@ -8639,7 +8323,7 @@
     ]
   },
   {
-    "id": "2907.BMA.008-052-A-521211-131",
+    "id": "2907.BMA.008-052-A-521211-126",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2907",
@@ -8694,7 +8378,7 @@
     ]
   },
   {
-    "id": "2907.BMA.008-052-A-524113-132",
+    "id": "2907.BMA.008-052-A-524113-127",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2907",
@@ -8745,18 +8429,11 @@
         "satuan": "OP",
         "hargaSatuan": 850000,
         "jumlah": 850000
-      },
-      {
-        "deskripsi": "Fasilitasi dan Pembinaan Pemerintah Desa[Base Line]",
-        "volume": 3,
-        "satuan": "Desa, DesaKelurahan",
-        "hargaSatuan": 8247000,
-        "jumlah": 8247000
       }
     ]
   },
   {
-    "id": "2907.UBB.006-051-A-521211-133",
+    "id": "2907.UBB.006-051-A-521211-128",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2907",
@@ -8818,7 +8495,7 @@
     ]
   },
   {
-    "id": "2907.UBB.006-054-A-524111-134",
+    "id": "2907.UBB.006-054-A-524111-129",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2907",
@@ -8864,16 +8541,16 @@
     ],
     "items": [
       {
-        "deskripsi": "Perjalanan peserta dalam rangka evaluasi desa cantik",
-        "volume": 24,
+        "deskripsi": "Perjalanan dinas konsultasi Kab/Kota ke BPS Provinsi",
+        "volume": 1,
         "satuan": "OP",
-        "hargaSatuan": 170000,
+        "hargaSatuan": 4080000,
         "jumlah": 4080000
       }
     ]
   },
   {
-    "id": "2908.BMA.004-005-A-521213-135",
+    "id": "2908.BMA.004-005-A-521213-130",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2908",
@@ -8888,7 +8565,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 53215000,
+    "pagu": 52903000,
     "rpdBulanan": [
       0,
       3357000,
@@ -8901,7 +8578,7 @@
       1667000,
       3185000,
       3132000,
-      9459000
+      9327000
     ],
     "realisasiAwal": [
       0,
@@ -8933,18 +8610,11 @@
         "jumlah": 900000
       },
       {
-        "deskripsi": "Honor Petugas Pengolahan Survei Lembaga Keuangan - Koperasi Simpan Pinjam",
-        "volume": 12,
-        "satuan": "Dok",
-        "hargaSatuan": 15000,
-        "jumlah": 180000
-      },
-      {
         "deskripsi": "Honor Petugas Pendataan Lapangan Survei Usaha/Perusahaan Penyedia Jasa Akomodasi Bulanan",
-        "volume": 397,
+        "volume": 395,
         "satuan": "Dok",
         "hargaSatuan": 66000,
-        "jumlah": 26202000
+        "jumlah": 26070000
       },
       {
         "deskripsi": "Honor Petugas Pendataan Lapangan Survei Usaha/Perusahaan Penyedia Jasa Akomodasi Tahunan",
@@ -8998,7 +8668,7 @@
     ]
   },
   {
-    "id": "2908.BMA.004-005-A-524113-136",
+    "id": "2908.BMA.004-005-A-524113-131",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2908",
@@ -9013,7 +8683,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 9810000,
+    "pagu": 9590000,
     "rpdBulanan": [
       0,
       0,
@@ -9026,7 +8696,7 @@
       0,
       2660000,
       1470000,
-      1955000
+      1735000
     ],
     "realisasiAwal": [
       0,
@@ -9047,29 +8717,29 @@
         "deskripsi": "Transport Lokal Petugas Pemeriksaan Lapangan Survei Usaha/Perusahaan Penyedia Jasa Akomodasi Bulanan",
         "volume": 1,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 170000
+        "hargaSatuan": 165000,
+        "jumlah": 165000
       },
       {
         "deskripsi": "Transport Lokal Petugas Pemeriksaan Lapangan Survei Usaha/Perusahaan Penyedia Jasa Akomodasi Tahunan",
         "volume": 2,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 340000
+        "hargaSatuan": 152500,
+        "jumlah": 305000
       },
       {
         "deskripsi": "Transport Lokal Petugas Pemeriksaan Lapangan Survei Perusahaan/Usaha Penyedia Makan Minum UMK",
         "volume": 4,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 680000
+        "hargaSatuan": 147500,
+        "jumlah": 590000
       },
       {
         "deskripsi": "Transport Lokal Petugas Pemeriksaan Lapangan Survei Statistik Keuangan Keuangan Pemerintah Desa - K3",
         "volume": 3,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 510000
+        "hargaSatuan": 165000,
+        "jumlah": 495000
       },
       {
         "deskripsi": "Transport Lokal Petugas Pendataan Lapangan Passenger Exit Survey (PES)",
@@ -9082,13 +8752,13 @@
         "deskripsi": "Transport Lokal Petugas Pendataan Lapangan Survei Usaha/Perusahaan Penyedia Jasa Akomodasi Bulanan",
         "volume": 31,
         "satuan": "OKali",
-        "hargaSatuan": 130000,
-        "jumlah": 4030000
+        "hargaSatuan": 127581,
+        "jumlah": 3955000
       }
     ]
   },
   {
-    "id": "2908.BMA.004-051-A-521211-137",
+    "id": "2908.BMA.004-051-A-521211-132",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2908",
@@ -9164,7 +8834,7 @@
     ]
   },
   {
-    "id": "2908.BMA.004-051-A-521213-138",
+    "id": "2908.BMA.004-051-A-521213-133",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2908",
@@ -9226,7 +8896,7 @@
     ]
   },
   {
-    "id": "2908.BMA.004-051-A-521811-139",
+    "id": "2908.BMA.004-051-A-521811-134",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2908",
@@ -9241,7 +8911,7 @@
     "kodeAkun": "521811",
     "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
     "sumberDana": "RM",
-    "pagu": 1129000,
+    "pagu": 1829000,
     "rpdBulanan": [
       0,
       0,
@@ -9254,7 +8924,7 @@
       0,
       0,
       0,
-      0
+      1829000
     ],
     "realisasiAwal": [
       0,
@@ -9273,22 +8943,22 @@
     "items": [
       {
         "deskripsi": "pengadaan atk kab/kota",
-        "volume": 2,
+        "volume": 1,
         "satuan": "PAKET",
-        "hargaSatuan": 298500,
+        "hargaSatuan": 597000,
         "jumlah": 597000
       },
       {
         "deskripsi": "Pengadaan komputer supplies Kab/Kota",
-        "volume": 2,
+        "volume": 1,
         "satuan": "PAKET",
-        "hargaSatuan": 266000,
-        "jumlah": 532000
+        "hargaSatuan": 1232000,
+        "jumlah": 1232000
       }
     ]
   },
   {
-    "id": "2908.BMA.004-051-A-524113-140",
+    "id": "2908.BMA.004-051-A-524113-135",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2908",
@@ -9303,7 +8973,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 2255000,
+    "pagu": 1775000,
     "rpdBulanan": [
       0,
       0,
@@ -9316,7 +8986,7 @@
       0,
       0,
       0,
-      680000
+      200000
     ],
     "realisasiAwal": [
       0,
@@ -9335,10 +9005,10 @@
     "items": [
       {
         "deskripsi": "Perjalanan Pelatihan Petugas PES 2027",
-        "volume": 4,
+        "volume": 2,
         "satuan": "OP",
-        "hargaSatuan": 170000,
-        "jumlah": 680000
+        "hargaSatuan": 100000,
+        "jumlah": 200000
       },
       {
         "deskripsi": "Transport Lokal Pelatihan Petugas Survei Bidang Jasa Pariwisata 2026",
@@ -9350,7 +9020,7 @@
     ]
   },
   {
-    "id": "2908.BMA.004-052-A-521211-141",
+    "id": "2908.BMA.004-052-A-521211-136",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2908",
@@ -9405,7 +9075,7 @@
     ]
   },
   {
-    "id": "2909.BMA.005-005-A-521213-142",
+    "id": "2909.BMA.005-005-A-521213-137",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2909",
@@ -9460,7 +9130,7 @@
     ]
   },
   {
-    "id": "2909.BMA.006-005-B-521213-143",
+    "id": "2909.BMA.006-005-B-521213-138",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2909",
@@ -9529,7 +9199,7 @@
     ]
   },
   {
-    "id": "2909.BMA.006-005-B-524113-144",
+    "id": "2909.BMA.006-005-B-524113-139",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2909",
@@ -9544,7 +9214,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 14624000,
+    "pagu": 14114000,
     "rpdBulanan": [
       0,
       0,
@@ -9557,7 +9227,7 @@
       0,
       0,
       0,
-      14624000
+      14114000
     ],
     "realisasiAwal": [
       0,
@@ -9576,50 +9246,50 @@
     "items": [
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan survei pertanian terintegrasi (sampel upb)",
-        "volume": 3,
-        "satuan": "OK",
+        "volume": 4,
+        "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 510000
+        "jumlah": 680000
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan survei pertanian terintegrasi (sampel utl)",
         "volume": 1,
-        "satuan": "OK",
+        "satuan": "OKali",
         "hargaSatuan": 170000,
         "jumlah": 170000
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan survei pertanian terintegrasi (sampel utp)",
-        "volume": 15,
-        "satuan": "OK",
+        "volume": 11,
+        "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 2550000
+        "jumlah": 1870000
       },
       {
-        "deskripsi": "transport lokal petugas pendataan lapangan survei pertanian terintegrasi (sampel utp)",
+        "deskripsi": "Transport lokal petugas pendataan lapangan survei pertanian terintegrasi (sampel utp)",
         "volume": 53,
-        "satuan": "OK",
+        "satuan": "OKali",
         "hargaSatuan": 166868,
         "jumlah": 8844000
       },
       {
-        "deskripsi": "transport lokal petugas pendataan lapangan survei pertanian terintegrasi (sampel utl)",
+        "deskripsi": "Transport lokal petugas pendataan lapangan survei pertanian terintegrasi (sampel utl)",
         "volume": 5,
-        "satuan": "OK",
+        "satuan": "OKali",
         "hargaSatuan": 170000,
         "jumlah": 850000
       },
       {
-        "deskripsi": "transport lokal petugas pendataan lapangan survei pertanian terintegrasi (sampel upb)",
+        "deskripsi": "Transport lokal petugas pendataan lapangan survei pertanian terintegrasi (sampel upb)",
         "volume": 10,
-        "satuan": "OK",
+        "satuan": "OKali",
         "hargaSatuan": 170000,
         "jumlah": 1700000
       }
     ]
   },
   {
-    "id": "2909.BMA.006-051-B-521211-145",
+    "id": "2909.BMA.006-051-B-521211-140",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2909",
@@ -9672,23 +9342,16 @@
         "jumlah": 1000000
       },
       {
-        "deskripsi": "biaya paket data pelatihan petugas lapangan sitasi2026",
-        "volume": 0,
-        "satuan": "OB",
-        "hargaSatuan": 50000,
-        "jumlah": 0
-      },
-      {
-        "deskripsi": "konsumsi pelatihan petugas sitasi2026",
+        "deskripsi": "Konsumsi Fullday Pelatihan Petugas sitasi2026",
         "volume": 44,
         "satuan": "OK",
-        "hargaSatuan": 50000,
+        "hargaSatuan": 85000,
         "jumlah": 3740000
       }
     ]
   },
   {
-    "id": "2909.BMA.006-051-B-521213-146",
+    "id": "2909.BMA.006-051-B-521213-141",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2909",
@@ -9743,69 +9406,7 @@
     ]
   },
   {
-    "id": "2909.BMA.006-051-B-524114-147",
-    "programKode": "054.01.GG",
-    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
-    "kegiatanKode": "2909",
-    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Peternakan, Perikanan, dan Kehutanan",
-    "outputKode": "2909.BMA.006",
-    "outputNama": "PUBLIKASI/LAPORAN SURVEI PERTANIAN TERINTEGRASI",
-    "komponenKode": "051",
-    "komponenNama": "PERSIAPAN",
-    "subKomponenKode": "B",
-    "subKomponen": "B - Survei Pertanian Terintegrasi",
-    "timKerja": "Produksi",
-    "kodeAkun": "524114",
-    "namaAkun": "Belanja Perjalanan Dinas Paket Meeting Dalam Kota",
-    "sumberDana": "RM",
-    "pagu": 0,
-    "rpdBulanan": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "realisasiAwal": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "items": [
-      {
-        "deskripsi": "paket meeting fullday pelatihan petugas sitasi2026 di kab/kota",
-        "volume": 0,
-        "satuan": "OP",
-        "hargaSatuan": 255000,
-        "jumlah": 0
-      },
-      {
-        "deskripsi": "perjalanan paket meeting fullday pelatihan petugas sitasi2026 di kab/kota",
-        "volume": 0,
-        "satuan": "OP",
-        "hargaSatuan": 331667,
-        "jumlah": 0
-      }
-    ]
-  },
-  {
-    "id": "2909.BMA.006-051-B-524113-148",
+    "id": "2909.BMA.006-051-B-524113-142",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2909",
@@ -9851,7 +9452,7 @@
     ],
     "items": [
       {
-        "deskripsi": "transport pelatihan petugas sitasi2026",
+        "deskripsi": "Transport pelatihan petugas sitasi2026",
         "volume": 30,
         "satuan": "OK",
         "hargaSatuan": 170000,
@@ -9860,7 +9461,7 @@
     ]
   },
   {
-    "id": "2909.BMA.006-052-B-524113-149",
+    "id": "2909.BMA.006-052-B-524113-143",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2909",
@@ -9875,7 +9476,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 312000,
+    "pagu": 172000,
     "rpdBulanan": [
       0,
       0,
@@ -9888,7 +9489,7 @@
       0,
       0,
       0,
-      312000
+      172000
     ],
     "realisasiAwal": [
       0,
@@ -9909,13 +9510,13 @@
         "deskripsi": "pengawasan dari kabupaten ke kecamatan",
         "volume": 1,
         "satuan": "OP",
-        "hargaSatuan": 312000,
-        "jumlah": 312000
+        "hargaSatuan": 172000,
+        "jumlah": 172000
       }
     ]
   },
   {
-    "id": "2910.BMA.007-005-A-521213-150",
+    "id": "2910.BMA.007-005-A-521213-144",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -9998,7 +9599,7 @@
     ]
   },
   {
-    "id": "2910.BMA.007-005-A-524113-151",
+    "id": "2910.BMA.007-005-A-524113-145",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -10081,7 +9682,7 @@
     ]
   },
   {
-    "id": "2910.BMA.007-051-A-521211-152",
+    "id": "2910.BMA.007-051-A-521211-146",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -10127,7 +9728,7 @@
     ],
     "items": [
       {
-        "deskripsi": "konsumsi pelatihan petugas pendataan ksa dan ubinan (1x makan  2x snack)",
+        "deskripsi": "konsumsi pelatihan petugas pendataan ksa dan ubinan (1x makan 2x snack)",
         "volume": 50,
         "satuan": "OKali",
         "hargaSatuan": 85000,
@@ -10143,7 +9744,7 @@
     ]
   },
   {
-    "id": "2910.BMA.007-051-A-521213-153",
+    "id": "2910.BMA.007-051-A-521213-147",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -10198,7 +9799,7 @@
     ]
   },
   {
-    "id": "2910.BMA.007-051-A-524113-154",
+    "id": "2910.BMA.007-051-A-524113-148",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -10253,7 +9854,7 @@
     ]
   },
   {
-    "id": "2910.BMA.007-052-A-521211-155",
+    "id": "2910.BMA.007-052-A-521211-149",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -10315,7 +9916,7 @@
     ]
   },
   {
-    "id": "2910.BMA.007-052-A-521219-156",
+    "id": "2910.BMA.007-052-A-521219-150",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -10377,7 +9978,7 @@
     ]
   },
   {
-    "id": "2910.BMA.008-005-A-521213-157",
+    "id": "2910.BMA.008-005-A-521213-151",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -10467,7 +10068,7 @@
     ]
   },
   {
-    "id": "2910.BMA.008-005-A-524113-158",
+    "id": "2910.BMA.008-005-A-524113-152",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -10550,7 +10151,7 @@
     ]
   },
   {
-    "id": "2910.BMA.008-051-A-521211-159",
+    "id": "2910.BMA.008-051-A-521211-153",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -10565,7 +10166,7 @@
     "kodeAkun": "521211",
     "namaAkun": "Belanja Bahan",
     "sumberDana": "RM",
-    "pagu": 6350000,
+    "pagu": 6231000,
     "rpdBulanan": [
       0,
       756000,
@@ -10578,7 +10179,7 @@
       0,
       0,
       0,
-      0
+      9000
     ],
     "realisasiAwal": [
       0,
@@ -10596,25 +10197,25 @@
     ],
     "items": [
       {
-        "deskripsi": "konsumsi pelatihan petugas survei indeks produksi hortikultura (2 snack  1 makan)",
-        "volume": 15,
+        "deskripsi": "konsumsi pelatihan petugas survei indeks produksi hortikultura (2 snack 1 makan)",
+        "volume": 18,
         "satuan": "OK",
-        "hargaSatuan": 85000,
-        "jumlah": 1275000
+        "hargaSatuan": 68000,
+        "jumlah": 1224000
       },
       {
-        "deskripsi": "konsumsi pelatihan petugas pendataan SEDAPP Online dan survei perkebunan tahunan (2 snack  1 makan)",
+        "deskripsi": "konsumsi pelatihan petugas pendataan SEDAPP Online dan survei perkebunan tahunan (2 snack 1 makan)",
         "volume": 9,
         "satuan": "OK",
         "hargaSatuan": 85000,
         "jumlah": 765000
       },
       {
-        "deskripsi": "konsumsi pelatihan petugas pendataan lapangan rumah tangga indeks komstrat (2 snack  1 makan)",
-        "volume": 36,
+        "deskripsi": "konsumsi pelatihan petugas pendataan lapangan rumah tangga indeks komstrat (2 snack 1 makan)",
+        "volume": 44,
         "satuan": "OK",
-        "hargaSatuan": 85000,
-        "jumlah": 3060000
+        "hargaSatuan": 68000,
+        "jumlah": 2992000
       },
       {
         "deskripsi": "perlengkapan pelatihan petugas survei indeks produksi hortikultura",
@@ -10633,7 +10234,7 @@
     ]
   },
   {
-    "id": "2910.BMA.008-051-A-521213-160",
+    "id": "2910.BMA.008-051-A-521213-154",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -10702,7 +10303,7 @@
     ]
   },
   {
-    "id": "2910.BMA.008-051-A-524113-161",
+    "id": "2910.BMA.008-051-A-524113-155",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -10764,7 +10365,7 @@
     ]
   },
   {
-    "id": "2910.BMA.007-005-B-521213-162",
+    "id": "2910.BMA.007-005-B-521213-156",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -10779,7 +10380,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 6975000,
+    "pagu": 5166000,
     "rpdBulanan": [
       0,
       0,
@@ -10811,17 +10412,17 @@
     "items": [
       {
         "deskripsi": "honor petugas pendataan lapangan SKGB -Kering",
-        "volume": 40,
+        "volume": 36,
         "satuan": "Dok",
         "hargaSatuan": 81000,
-        "jumlah": 3240000
+        "jumlah": 2916000
       },
       {
         "deskripsi": "Honor petugas pemeriksa lapangan SKGB - Kering",
-        "volume": 65,
+        "volume": 10,
         "satuan": "Dok",
         "hargaSatuan": 27000,
-        "jumlah": 1755000
+        "jumlah": 270000
       },
       {
         "deskripsi": "honor petugas pendataan lapangan SKGB - Giling",
@@ -10833,7 +10434,7 @@
     ]
   },
   {
-    "id": "2910.BMA.007-005-B-524113-163",
+    "id": "2910.BMA.007-005-B-524113-157",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -10848,7 +10449,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 15130000,
+    "pagu": 14625000,
     "rpdBulanan": [
       0,
       0,
@@ -10861,7 +10462,7 @@
       0,
       2270000,
       340000,
-      10820000
+      10315000
     ],
     "realisasiAwal": [
       0,
@@ -10894,84 +10495,22 @@
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan SKGB-Kering",
-        "volume": 14,
+        "volume": 12,
         "satuan": "OK",
-        "hargaSatuan": 170000,
-        "jumlah": 2380000
+        "hargaSatuan": 165000,
+        "jumlah": 1980000
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan SKGB-Giling",
         "volume": 3,
         "satuan": "OK",
-        "hargaSatuan": 170000,
-        "jumlah": 510000
+        "hargaSatuan": 135000,
+        "jumlah": 405000
       }
     ]
   },
   {
-    "id": "2910.BMA.007-051-B-521811-164",
-    "programKode": "054.01.GG",
-    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
-    "kegiatanKode": "2910",
-    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Tanaman Pangan, Hortikultura, dan Perkebunan",
-    "outputKode": "2910.BMA.007",
-    "outputNama": "PUBLIKASI/ LAPORAN STATISTIK TANAMAN PANGAN",
-    "komponenKode": "051",
-    "komponenNama": "Persiapan",
-    "subKomponenKode": "B",
-    "subKomponen": "B - Survei Konversi Gabah ke Beras",
-    "timKerja": "Produksi",
-    "kodeAkun": "521811",
-    "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
-    "sumberDana": "RM",
-    "pagu": 2043000,
-    "rpdBulanan": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "realisasiAwal": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "items": [
-      {
-        "deskripsi": "Pengadaan ATK",
-        "volume": 1,
-        "satuan": "Paket",
-        "hargaSatuan": 1043000,
-        "jumlah": 1043000
-      },
-      {
-        "deskripsi": "Pengadaan Computer Supplies",
-        "volume": 1,
-        "satuan": "Paket",
-        "hargaSatuan": 1000000,
-        "jumlah": 1000000
-      }
-    ]
-  },
-  {
-    "id": "2910.BMA.007-052-B-521219-165",
+    "id": "2910.BMA.007-052-B-521219-158",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -10986,7 +10525,7 @@
     "kodeAkun": "521219",
     "namaAkun": "Belanja Barang Non Operasional Lainnya",
     "sumberDana": "RM",
-    "pagu": 8380000,
+    "pagu": 7900000,
     "rpdBulanan": [
       0,
       0,
@@ -10999,7 +10538,7 @@
       5200000,
       0,
       0,
-      480000
+      0
     ],
     "realisasiAwal": [
       0,
@@ -11018,10 +10557,10 @@
     "items": [
       {
         "deskripsi": "Biaya Penggantian Responden SKGB - Kering",
-        "volume": 71,
+        "volume": 65,
         "satuan": "kali",
         "hargaSatuan": 80000,
-        "jumlah": 5680000
+        "jumlah": 5200000
       },
       {
         "deskripsi": "Biaya Penggantian Responden SKGB - Giling",
@@ -11033,7 +10572,7 @@
     ]
   },
   {
-    "id": "2910.BMA.007-052-B-524113-166",
+    "id": "2910.BMA.007-052-B-524113-159",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "2910",
@@ -11102,7 +10641,7 @@
     ]
   },
   {
-    "id": "8130.BMA.005-005-A-521213-167",
+    "id": "8130.BMA.005-005-A-521213-160",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -11117,7 +10656,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 20460000,
+    "pagu": 19711000,
     "rpdBulanan": [
       0,
       0,
@@ -11130,7 +10669,7 @@
       0,
       18555000,
       992000,
-      913000
+      164000
     ],
     "realisasiAwal": [
       0,
@@ -11148,13 +10687,6 @@
     ],
     "items": [
       {
-        "deskripsi": "honor petugas pendataan lapangan survei perusahaan kehutanan",
-        "volume": 1,
-        "satuan": "DOK",
-        "hargaSatuan": 75000,
-        "jumlah": 75000
-      },
-      {
         "deskripsi": "honor petugas pendataan lapangan laporan tahunan perusahaan budidaya ikan",
         "volume": 3,
         "satuan": "DOK",
@@ -11163,24 +10695,17 @@
       },
       {
         "deskripsi": "honor petugas pendataan lapangan laporan tahunan perusahaan penangkapan ikan",
-        "volume": 6,
+        "volume": 4,
         "satuan": "DOK",
         "hargaSatuan": 66000,
-        "jumlah": 396000
+        "jumlah": 264000
       },
       {
         "deskripsi": "honor petugas pendataan lapangan laporan triwulanan pelabuhan perikanan dan tempat pelelangan ikan",
-        "volume": 21,
+        "volume": 14,
         "satuan": "DOK",
         "hargaSatuan": 53000,
-        "jumlah": 1113000
-      },
-      {
-        "deskripsi": "honor petugas pendataan lapangan laporan pemotongan ternak bulanan",
-        "volume": 3,
-        "satuan": "DOK",
-        "hargaSatuan": 57000,
-        "jumlah": 171000
+        "jumlah": 742000
       },
       {
         "deskripsi": "honor petugas pendataan lapangan survei kesejahteraan petani (skp)",
@@ -11192,7 +10717,7 @@
     ]
   },
   {
-    "id": "8130.BMA.005-005-A-524113-168",
+    "id": "8130.BMA.005-005-A-524113-161",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -11303,7 +10828,7 @@
     ]
   },
   {
-    "id": "8130.BMA.005-051-A-521211-169",
+    "id": "8130.BMA.005-051-A-521211-162",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -11358,7 +10883,7 @@
     ]
   },
   {
-    "id": "8130.BMA.005-051-A-521213-170",
+    "id": "8130.BMA.005-051-A-521213-163",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -11413,7 +10938,7 @@
     ]
   },
   {
-    "id": "8130.BMA.005-051-A-524113-171",
+    "id": "8130.BMA.005-051-A-524113-164",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -11468,7 +10993,7 @@
     ]
   },
   {
-    "id": "8130.BMA.005-052-A-524113-172",
+    "id": "8130.BMA.005-052-A-524113-165",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -11523,7 +11048,7 @@
     ]
   },
   {
-    "id": "8130.BMA.007-005-A-521213-173",
+    "id": "8130.BMA.007-005-A-521213-166",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -11538,7 +11063,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 147411000,
+    "pagu": 148381000,
     "rpdBulanan": [
       0,
       0,
@@ -11551,7 +11076,7 @@
       26842000,
       16960000,
       16960000,
-      50056000
+      51026000
     ],
     "realisasiAwal": [
       0,
@@ -11584,10 +11109,10 @@
       },
       {
         "deskripsi": "honor petugas pendataan lapangan survei pertanian tanaman pangan/ubinan padi",
-        "volume": 252,
+        "volume": 272,
         "satuan": "DOK",
         "hargaSatuan": 81000,
-        "jumlah": 20412000
+        "jumlah": 22032000
       },
       {
         "deskripsi": "honor petugas pendataan lapangan survei pertanian tanaman pangan/ubinan palawija",
@@ -11605,22 +11130,15 @@
       },
       {
         "deskripsi": "honor petugas pendataan lapangan SKJG",
-        "volume": 14,
+        "volume": 10,
         "satuan": "DOK",
         "hargaSatuan": 75000,
-        "jumlah": 1050000
-      },
-      {
-        "deskripsi": "honor petugas pemeriksa lapangan SKJG",
-        "volume": 14,
-        "satuan": "DOK",
-        "hargaSatuan": 25000,
-        "jumlah": 350000
+        "jumlah": 750000
       }
     ]
   },
   {
-    "id": "8130.BMA.007-005-A-524113-174",
+    "id": "8130.BMA.007-005-A-524113-167",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -11635,7 +11153,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 35700000,
+    "pagu": 28050000,
     "rpdBulanan": [
       0,
       0,
@@ -11648,7 +11166,7 @@
       0,
       12480000,
       0,
-      22970000
+      15320000
     ],
     "realisasiAwal": [
       0,
@@ -11674,31 +11192,31 @@
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan survei pertanian tanaman pangan/ubinan padi",
-        "volume": 15,
+        "volume": 8,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 2550000
+        "jumlah": 1360000
       },
       {
         "deskripsi": "transport lokal petugas pendataan lapangan survei pertanian tanaman pangan/ubinan padi",
-        "volume": 53,
+        "volume": 50,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 9010000
+        "jumlah": 8500000
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan survei pertanian tanaman pangan/ubinan palawija",
         "volume": 3,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 510000
+        "hargaSatuan": 153334,
+        "jumlah": 460000
       },
       {
         "deskripsi": "transport lokal petugas pendataan lapangan updating listing survei pertanian tanaman pangan/ubinan palawija",
-        "volume": 6,
+        "volume": 5,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 1020000
+        "jumlah": 850000
       },
       {
         "deskripsi": "transport lokal petugas pendataan lapangan survei pertanian tanaman pangan/ubinan palawija",
@@ -11723,17 +11241,17 @@
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan kerangka sampel area (ksa) padi",
-        "volume": 24,
+        "volume": 6,
         "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 4080000
+        "hargaSatuan": 150000,
+        "jumlah": 900000
       },
       {
         "deskripsi": "transport lokal petugas pendataan lapangan kerangka sampel area (ksa) padi",
-        "volume": 90,
+        "volume": 75,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 15300000
+        "jumlah": 12750000
       },
       {
         "deskripsi": "transport lokal petugas pendataan lapangan kerangka sampel area (ksa) jagung",
@@ -11752,7 +11270,7 @@
     ]
   },
   {
-    "id": "8130.BMA.007-051-A-521211-175",
+    "id": "8130.BMA.007-051-A-521211-168",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -11767,7 +11285,7 @@
     "kodeAkun": "521211",
     "namaAkun": "Belanja Bahan",
     "sumberDana": "RM",
-    "pagu": 642000,
+    "pagu": 630000,
     "rpdBulanan": [
       0,
       0,
@@ -11805,30 +11323,16 @@
         "jumlah": 510000
       },
       {
-        "deskripsi": "Biaya Paket Data Pelatihan Petugas",
-        "volume": 0,
-        "satuan": "OB",
-        "hargaSatuan": 50000,
-        "jumlah": 0
-      },
-      {
-        "deskripsi": "Pengadaan perlengkapan petugas SKJG",
-        "volume": 0,
-        "satuan": "SET",
-        "hargaSatuan": 50000,
-        "jumlah": 0
-      },
-      {
         "deskripsi": "Pengadaan perlengkapan pendataan (karung)",
         "volume": 8,
         "satuan": "SET",
-        "hargaSatuan": 16500,
-        "jumlah": 132000
+        "hargaSatuan": 15000,
+        "jumlah": 120000
       }
     ]
   },
   {
-    "id": "8130.BMA.007-051-A-521213-176",
+    "id": "8130.BMA.007-051-A-521213-169",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -11843,7 +11347,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 1824000,
+    "pagu": 1776000,
     "rpdBulanan": [
       0,
       0,
@@ -11854,7 +11358,7 @@
       0,
       0,
       0,
-      1824000,
+      1776000,
       0,
       0
     ],
@@ -11877,75 +11381,13 @@
         "deskripsi": "Honor pengajar petugas SKJG",
         "volume": 16,
         "satuan": "OJP",
-        "hargaSatuan": 114000,
-        "jumlah": 1824000
+        "hargaSatuan": 111000,
+        "jumlah": 1776000
       }
     ]
   },
   {
-    "id": "8130.BMA.007-051-A-521811-177",
-    "programKode": "054.01.GG",
-    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
-    "kegiatanKode": "8130",
-    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Sumber Daya Hayati",
-    "outputKode": "8130.BMA.007",
-    "outputNama": "PUBLIKASI/ LAPORAN STATISTIK TANAMAN PANGAN",
-    "komponenKode": "051",
-    "komponenNama": "Persiapan",
-    "subKomponenKode": "A",
-    "subKomponen": "A - TANPA SUB KOMPONEN",
-    "timKerja": "Produksi",
-    "kodeAkun": "521811",
-    "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
-    "sumberDana": "RM",
-    "pagu": 1123000,
-    "rpdBulanan": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      1123000
-    ],
-    "realisasiAwal": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "items": [
-      {
-        "deskripsi": "pengadaan atk di kab/kota",
-        "volume": 1,
-        "satuan": "PAKET",
-        "hargaSatuan": 623000,
-        "jumlah": 623000
-      },
-      {
-        "deskripsi": "pengadaan komputer supplies di kab/kota",
-        "volume": 1,
-        "satuan": "PAKET",
-        "hargaSatuan": 500000,
-        "jumlah": 500000
-      }
-    ]
-  },
-  {
-    "id": "8130.BMA.007-051-A-524113-178",
+    "id": "8130.BMA.007-051-A-524113-170",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -12000,7 +11442,7 @@
     ]
   },
   {
-    "id": "8130.BMA.007-052-A-521211-179",
+    "id": "8130.BMA.007-052-A-521211-171",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -12015,7 +11457,7 @@
     "kodeAkun": "521211",
     "namaAkun": "Belanja Bahan",
     "sumberDana": "RM",
-    "pagu": 5350000,
+    "pagu": 6300000,
     "rpdBulanan": [
       0,
       0,
@@ -12028,7 +11470,7 @@
       450000,
       990000,
       990000,
-      1980000
+      3017000
     ],
     "realisasiAwal": [
       0,
@@ -12047,29 +11489,22 @@
     "items": [
       {
         "deskripsi": "biaya paket data pengumpulan data kerangka sampel area (ksa) jagung",
-        "volume": 20,
+        "volume": 24,
         "satuan": "OB",
         "hargaSatuan": 50000,
-        "jumlah": 1000000
+        "jumlah": 1200000
       },
       {
         "deskripsi": "biaya paket data pengumpulan data kerangka sampel area (ksa) padi",
-        "volume": 87,
+        "volume": 102,
         "satuan": "OB",
         "hargaSatuan": 50000,
-        "jumlah": 4350000
-      },
-      {
-        "deskripsi": "Biaya Paket Data Petugas SKJG",
-        "volume": 0,
-        "satuan": "OB",
-        "hargaSatuan": 50000,
-        "jumlah": 0
+        "jumlah": 5100000
       }
     ]
   },
   {
-    "id": "8130.BMA.007-052-A-521219-180",
+    "id": "8130.BMA.007-052-A-521219-172",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -12084,7 +11519,7 @@
     "kodeAkun": "521219",
     "namaAkun": "Belanja Barang Non Operasional Lainnya",
     "sumberDana": "RM",
-    "pagu": 16933000,
+    "pagu": 18526000,
     "rpdBulanan": [
       0,
       0,
@@ -12097,7 +11532,7 @@
       8201000,
       0,
       0,
-      8673000
+      10266000
     ],
     "realisasiAwal": [
       0,
@@ -12116,29 +11551,22 @@
     "items": [
       {
         "deskripsi": "biaya penggantian biaya responden survei pertanian tanaman pangan/ubinan padi",
-        "volume": 227,
+        "volume": 247,
         "satuan": "RESP",
         "hargaSatuan": 59000,
-        "jumlah": 13393000
+        "jumlah": 14573000
       },
       {
         "deskripsi": "biaya penggantian biaya responden survei pertanian tanaman pangan/ubinan palawija",
-        "volume": 56,
+        "volume": 67,
         "satuan": "RESP",
         "hargaSatuan": 59000,
-        "jumlah": 3304000
-      },
-      {
-        "deskripsi": "biaya penggantian biaya responden survei konversi jagung",
-        "volume": 4,
-        "satuan": "RESP",
-        "hargaSatuan": 59000,
-        "jumlah": 236000
+        "jumlah": 3953000
       }
     ]
   },
   {
-    "id": "8130.BMA.007-052-A-524113-181",
+    "id": "8130.BMA.007-052-A-524111-173",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -12150,10 +11578,10 @@
     "subKomponenKode": "A",
     "subKomponen": "A - TANPA SUB KOMPONEN",
     "timKerja": "Produksi",
-    "kodeAkun": "524113",
-    "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
+    "kodeAkun": "524111",
+    "namaAkun": "Belanja Perjalanan Dinas Biasa",
     "sumberDana": "RM",
-    "pagu": 3706000,
+    "pagu": 7400000,
     "rpdBulanan": [
       0,
       0,
@@ -12166,7 +11594,7 @@
       0,
       0,
       0,
-      3706000
+      7400000
     ],
     "realisasiAwal": [
       0,
@@ -12184,30 +11612,71 @@
     ],
     "items": [
       {
-        "deskripsi": "pengawasan dari kabupaten ke kecamatan",
-        "volume": 4,
+        "deskripsi": "Perjalanan dinas konsultasi Kab/Kota ke BPS Provinsi",
+        "volume": 2,
         "satuan": "OP",
-        "hargaSatuan": 315000,
-        "jumlah": 1260000
-      },
+        "hargaSatuan": 3700000,
+        "jumlah": 7400000
+      }
+    ]
+  },
+  {
+    "id": "8130.BMA.007-052-A-524113-174",
+    "programKode": "054.01.GG",
+    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
+    "kegiatanKode": "8130",
+    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Sumber Daya Hayati",
+    "outputKode": "8130.BMA.007",
+    "outputNama": "PUBLIKASI/ LAPORAN STATISTIK TANAMAN PANGAN",
+    "komponenKode": "052",
+    "komponenNama": "Pengumpulan Data",
+    "subKomponenKode": "A",
+    "subKomponen": "A - TANPA SUB KOMPONEN",
+    "timKerja": "Produksi",
+    "kodeAkun": "524113",
+    "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
+    "sumberDana": "RM",
+    "pagu": 315000,
+    "rpdBulanan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      315000
+    ],
+    "realisasiAwal": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "items": [
       {
         "deskripsi": "pengawasan lapangan kab/kota SKJG",
         "volume": 1,
         "satuan": "OP",
         "hargaSatuan": 315000,
         "jumlah": 315000
-      },
-      {
-        "deskripsi": "transport daerah sulit survei pertanian tanaman pangan/ubinan padi dan palawija",
-        "volume": 2,
-        "satuan": "OP",
-        "hargaSatuan": 1065500,
-        "jumlah": 2131000
       }
     ]
   },
   {
-    "id": "8130.BMA.008-005-A-521213-182",
+    "id": "8130.BMA.008-005-A-521213-175",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -12222,7 +11691,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 30725000,
+    "pagu": 29417000,
     "rpdBulanan": [
       0,
       0,
@@ -12235,7 +11704,7 @@
       0,
       2970000,
       16410000,
-      7068000
+      5760000
     ],
     "realisasiAwal": [
       0,
@@ -12275,10 +11744,10 @@
       },
       {
         "deskripsi": "honor petugas pendataan lapangan survei produksi hortikultura (utp)",
-        "volume": 21,
+        "volume": 20,
         "satuan": "DOK",
         "hargaSatuan": 44000,
-        "jumlah": 924000
+        "jumlah": 880000
       },
       {
         "deskripsi": "honor petugas pendataan lapangan survei produksi hortikultura (UTL)",
@@ -12296,10 +11765,10 @@
       },
       {
         "deskripsi": "honor petugas pendataan lapangan survei perusahaan perkebunan tahunan",
-        "volume": 28,
+        "volume": 24,
         "satuan": "DOK",
         "hargaSatuan": 85000,
-        "jumlah": 2380000
+        "jumlah": 2040000
       },
       {
         "deskripsi": "honor petugas pendataan lapangan survei perusahaan perkebunan bulanan",
@@ -12310,15 +11779,15 @@
       },
       {
         "deskripsi": "honor petugas pendataan lapangan updating direktori perusahaan pertanian (dpp) dan direktori usaha pertanian lainnya (dutl)",
-        "volume": 45,
+        "volume": 31,
         "satuan": "DOK",
         "hargaSatuan": 66000,
-        "jumlah": 2970000
+        "jumlah": 2046000
       }
     ]
   },
   {
-    "id": "8130.BMA.008-005-A-524113-183",
+    "id": "8130.BMA.008-005-A-524113-176",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -12333,7 +11802,7 @@
     "kodeAkun": "524113",
     "namaAkun": "Belanja Perjalanan Dinas Dalam Kota",
     "sumberDana": "RM",
-    "pagu": 31960000,
+    "pagu": 28220000,
     "rpdBulanan": [
       0,
       0,
@@ -12346,7 +11815,7 @@
       0,
       1700000,
       9928000,
-      16282000
+      12542000
     ],
     "realisasiAwal": [
       0,
@@ -12406,13 +11875,6 @@
         "jumlah": 1360000
       },
       {
-        "deskripsi": "transport lokal petugas pendataan lapangan survei perusahaan perkebunan tahunan",
-        "volume": 14,
-        "satuan": "OKali",
-        "hargaSatuan": 170000,
-        "jumlah": 2380000
-      },
-      {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan survei perusahaan perkebunan tahunan",
         "volume": 4,
         "satuan": "OKali",
@@ -12421,10 +11883,10 @@
       },
       {
         "deskripsi": "transport lokal petugas pendataan lapangan survei perusahaan perkebunan bulanan",
-        "volume": 40,
+        "volume": 35,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 6800000
+        "jumlah": 5950000
       },
       {
         "deskripsi": "transport lokal petugas pemeriksaan lapangan survei perusahaan perkebunan bulanan",
@@ -12435,17 +11897,24 @@
       },
       {
         "deskripsi": "transport petugas pendataan lapangan rumah tangga indeks komstrat",
-        "volume": 45,
+        "volume": 42,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 7650000
+        "jumlah": 7140000
       },
       {
         "deskripsi": "transport petugas pendataan lapangan survei indek produksi hortikultura (UTP)",
-        "volume": 15,
+        "volume": 14,
         "satuan": "OKali",
         "hargaSatuan": 170000,
-        "jumlah": 2550000
+        "jumlah": 2380000
+      },
+      {
+        "deskripsi": "transport petugas pendataan lapangan survei indek produksi hortikultura (UTL)",
+        "volume": 1,
+        "satuan": "OKali",
+        "hargaSatuan": 170000,
+        "jumlah": 170000
       },
       {
         "deskripsi": "transport lokal petugas pendataan lapangan updating direktori perusahaan pertanian (dpp) dan direktori usaha pertanian lainnya (du",
@@ -12464,7 +11933,7 @@
     ]
   },
   {
-    "id": "8130.BMA.008-051-A-521211-184",
+    "id": "8130.BMA.008-051-A-521211-177",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -12510,7 +11979,7 @@
     ],
     "items": [
       {
-        "deskripsi": "konsumsi pelatihan petugas updating direktori upb dan utl (2 snack  1 makan)",
+        "deskripsi": "konsumsi pelatihan petugas updating direktori upb dan utl (2 snack 1 makan)",
         "volume": 10,
         "satuan": "OK",
         "hargaSatuan": 85000,
@@ -12519,124 +11988,7 @@
     ]
   },
   {
-    "id": "8130.BMA.008-051-A-521213-185",
-    "programKode": "054.01.GG",
-    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
-    "kegiatanKode": "8130",
-    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Sumber Daya Hayati",
-    "outputKode": "8130.BMA.008",
-    "outputNama": "PUBLIKASI/LAPORAN STATISTIK HORTIKULTURA DAN PERKEBUNAN",
-    "komponenKode": "051",
-    "komponenNama": "Persiapan",
-    "subKomponenKode": "A",
-    "subKomponen": "A - TANPA SUB KOMPONEN",
-    "timKerja": "Produksi",
-    "kodeAkun": "521213",
-    "namaAkun": "Belanja Honor Output Kegiatan",
-    "sumberDana": "RM",
-    "pagu": 888000,
-    "rpdBulanan": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      888000
-    ],
-    "realisasiAwal": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "items": [
-      {
-        "deskripsi": "honor pengajar pelatihan petugas updating direktori upb dan utl",
-        "volume": 8,
-        "satuan": "OJP",
-        "hargaSatuan": 111000,
-        "jumlah": 888000
-      }
-    ]
-  },
-  {
-    "id": "8130.BMA.008-051-A-521811-186",
-    "programKode": "054.01.GG",
-    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
-    "kegiatanKode": "8130",
-    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Sumber Daya Hayati",
-    "outputKode": "8130.BMA.008",
-    "outputNama": "PUBLIKASI/LAPORAN STATISTIK HORTIKULTURA DAN PERKEBUNAN",
-    "komponenKode": "051",
-    "komponenNama": "Persiapan",
-    "subKomponenKode": "A",
-    "subKomponen": "A - TANPA SUB KOMPONEN",
-    "timKerja": "Produksi",
-    "kodeAkun": "521811",
-    "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
-    "sumberDana": "RM",
-    "pagu": 1042000,
-    "rpdBulanan": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "realisasiAwal": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "items": [
-      {
-        "deskripsi": "pengadaan atk di kab/kota",
-        "volume": 1,
-        "satuan": "PAKET",
-        "hargaSatuan": 542000,
-        "jumlah": 542000
-      },
-      {
-        "deskripsi": "pengadaan komputer supplies di kab/kota",
-        "volume": 1,
-        "satuan": "PAKET",
-        "hargaSatuan": 500000,
-        "jumlah": 500000
-      }
-    ]
-  },
-  {
-    "id": "8130.BMA.008-051-A-524113-187",
+    "id": "8130.BMA.008-051-A-524113-178",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -12705,7 +12057,62 @@
     ]
   },
   {
-    "id": "8130.BMA.008-052-A-524113-188",
+    "id": "8130.BMA.008-052-A-524111-179",
+    "programKode": "054.01.GG",
+    "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
+    "kegiatanKode": "8130",
+    "kegiatanNama": "Penyediaan dan Pengembangan Statistik Sumber Daya Hayati",
+    "outputKode": "8130.BMA.008",
+    "outputNama": "PUBLIKASI/LAPORAN STATISTIK HORTIKULTURA DAN PERKEBUNAN",
+    "komponenKode": "052",
+    "komponenNama": "Pengumpulan Data",
+    "subKomponenKode": "A",
+    "subKomponen": "A - TANPA SUB KOMPONEN",
+    "timKerja": "Produksi",
+    "kodeAkun": "524111",
+    "namaAkun": "Belanja Perjalanan Dinas Biasa",
+    "sumberDana": "RM",
+    "pagu": 3700000,
+    "rpdBulanan": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3700000
+    ],
+    "realisasiAwal": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "items": [
+      {
+        "deskripsi": "Perjalanan dinas konsultasi Kab/Kota ke BPS Provinsi",
+        "volume": 1,
+        "satuan": "OP",
+        "hargaSatuan": 3700000,
+        "jumlah": 3700000
+      }
+    ]
+  },
+  {
+    "id": "8130.BMA.008-052-A-524113-180",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8130",
@@ -12760,13 +12167,13 @@
     ]
   },
   {
-    "id": "8131.BMA.005-005-A-521213-189",
+    "id": "8131.BMA.005-005-A-521213-181",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8131",
     "kegiatanNama": "Penyediaan dan Pengembangan Statistik Sumber Daya Mineral dan Konstruksi",
     "outputKode": "8131.BMA.005",
-    "outputNama": "PUBLIKASI/LAPORAN STATISTIK  SUMBER DAYA MINERAL DAN KONSTRUKSI",
+    "outputNama": "PUBLIKASI/LAPORAN STATISTIK SUMBER DAYA MINERAL DAN KONSTRUKSI",
     "komponenKode": "005",
     "komponenNama": "Dukungan Penyelenggaraan Tugas dan Fungsi Unit",
     "subKomponenKode": "A",
@@ -12775,7 +12182,7 @@
     "kodeAkun": "521213",
     "namaAkun": "Belanja Honor Output Kegiatan",
     "sumberDana": "RM",
-    "pagu": 7593000,
+    "pagu": 7254000,
     "rpdBulanan": [
       0,
       0,
@@ -12788,7 +12195,7 @@
       0,
       0,
       4029000,
-      3564000
+      3225000
     ],
     "realisasiAwal": [
       0,
@@ -12814,10 +12221,10 @@
       },
       {
         "deskripsi": "honor petugas pendataan lapangan survei perusahaan konstruksi triwulanan",
-        "volume": 10,
+        "volume": 5,
         "satuan": "DOK",
         "hargaSatuan": 66000,
-        "jumlah": 660000
+        "jumlah": 330000
       },
       {
         "deskripsi": "honor petugas pendataan lapangan survei captive power",
@@ -12828,10 +12235,10 @@
       },
       {
         "deskripsi": "honor petugas pendataan lapangan survei tahunan usaha penggalian bahan industri dan konstruksi",
-        "volume": 22,
+        "volume": 23,
         "satuan": "DOK",
         "hargaSatuan": 66000,
-        "jumlah": 1452000
+        "jumlah": 1518000
       },
       {
         "deskripsi": "honor petugas pendataan lapangan survei triwulanan perusahaan penggalian bahan industri dan konstruksi",
@@ -12842,21 +12249,21 @@
       },
       {
         "deskripsi": "honor petugas pendataan lapangan survei tahunan perusahaan penggalian bahan industri dan konstruksi",
-        "volume": 16,
+        "volume": 15,
         "satuan": "DOK",
         "hargaSatuan": 75000,
-        "jumlah": 1200000
+        "jumlah": 1125000
       }
     ]
   },
   {
-    "id": "8131.BMA.005-005-A-524113-190",
+    "id": "8131.BMA.005-005-A-524113-182",
     "programKode": "054.01.GG",
     "programNama": "Program Penyediaan dan Pelayanan Informasi Statistik",
     "kegiatanKode": "8131",
     "kegiatanNama": "Penyediaan dan Pengembangan Statistik Sumber Daya Mineral dan Konstruksi",
     "outputKode": "8131.BMA.005",
-    "outputNama": "PUBLIKASI/LAPORAN STATISTIK  SUMBER DAYA MINERAL DAN KONSTRUKSI",
+    "outputNama": "PUBLIKASI/LAPORAN STATISTIK SUMBER DAYA MINERAL DAN KONSTRUKSI",
     "komponenKode": "005",
     "komponenNama": "Dukungan Penyelenggaraan Tugas dan Fungsi Unit",
     "subKomponenKode": "A",
@@ -12989,7 +12396,7 @@
     ]
   },
   {
-    "id": "2886.EBA.956-051-A-524111-191",
+    "id": "2886.EBA.956-051-A-524111-183",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13044,7 +12451,7 @@
     ]
   },
   {
-    "id": "2886.EBA.962-051-A-521211-192",
+    "id": "2886.EBA.962-051-A-521211-184",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13072,7 +12479,7 @@
       3570000,
       0,
       0,
-      0
+      15000
     ],
     "realisasiAwal": [
       0,
@@ -13099,7 +12506,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511111-193",
+    "id": "2886.EBA.994-001-A-511111-185",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13114,7 +12521,7 @@
     "kodeAkun": "511111",
     "namaAkun": "Belanja Gaji Pokok PNS",
     "sumberDana": "RM",
-    "pagu": 1110680000,
+    "pagu": 1109680000,
     "rpdBulanan": [
       78131980,
       78926920,
@@ -13127,7 +12534,7 @@
       77375760,
       77626360,
       75631760,
-      75531760
+      75470460
     ],
     "realisasiAwal": [
       78131980,
@@ -13148,14 +12555,14 @@
         "deskripsi": "Belanja Gaji Pokok PNS",
         "volume": 1,
         "satuan": "THN",
-        "hargaSatuan": 958500000,
-        "jumlah": 950000000
+        "hargaSatuan": 949000000,
+        "jumlah": 949000000
       },
       {
         "deskripsi": "Belanja Gaji Pokok PNS (13)",
         "volume": 1,
         "satuan": "BLN",
-        "hargaSatuan": 81568000,
+        "hargaSatuan": 81750000,
         "jumlah": 81750000
       },
       {
@@ -13168,7 +12575,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511119-194",
+    "id": "2886.EBA.994-001-A-511119-186",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13237,7 +12644,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511121-195",
+    "id": "2886.EBA.994-001-A-511121-187",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13265,7 +12672,7 @@
       3950960,
       3950960,
       3721500,
-      3724570
+      3938820
     ],
     "realisasiAwal": [
       4407480,
@@ -13286,14 +12693,14 @@
         "deskripsi": "Tunj.Suami/Istri PNS",
         "volume": 1,
         "satuan": "THN",
-        "hargaSatuan": 51000000,
+        "hargaSatuan": 50500000,
         "jumlah": 50500000
       },
       {
         "deskripsi": "Tunj.Suami/Istri PNS (13)",
         "volume": 1,
         "satuan": "BLN",
-        "hargaSatuan": 4420000,
+        "hargaSatuan": 4440000,
         "jumlah": 4440000
       },
       {
@@ -13306,7 +12713,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511122-196",
+    "id": "2886.EBA.994-001-A-511122-188",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13334,7 +12741,7 @@
       871862,
       871862,
       830004,
-      830004
+      923728
     ],
     "realisasiAwal": [
       971094,
@@ -13362,7 +12769,7 @@
         "deskripsi": "Tunj. Anak PNS (13)",
         "volume": 1,
         "satuan": "BLN",
-        "hargaSatuan": 1180000,
+        "hargaSatuan": 980000,
         "jumlah": 980000
       },
       {
@@ -13375,7 +12782,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511123-197",
+    "id": "2886.EBA.994-001-A-511123-189",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13390,7 +12797,7 @@
     "kodeAkun": "511123",
     "namaAkun": "Belanja Tunj. Struktural PNS",
     "sumberDana": "RM",
-    "pagu": 25497000,
+    "pagu": 26497000,
     "rpdBulanan": [
       1800000,
       1800000,
@@ -13403,7 +12810,7 @@
       1800000,
       2097000,
       1800000,
-      1800000
+      2800000
     ],
     "realisasiAwal": [
       1800000,
@@ -13424,8 +12831,8 @@
         "deskripsi": "Tunj.Struktural PNS",
         "volume": 1,
         "satuan": "THN",
-        "hargaSatuan": 21600000,
-        "jumlah": 21897000
+        "hargaSatuan": 22897000,
+        "jumlah": 22897000
       },
       {
         "deskripsi": "Tunj.Struktural PNS (13)",
@@ -13444,7 +12851,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511124-198",
+    "id": "2886.EBA.994-001-A-511124-190",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13493,7 +12900,7 @@
         "deskripsi": "Tunj.Fungsional PNS",
         "volume": 1,
         "satuan": "THN",
-        "hargaSatuan": 144540000,
+        "hargaSatuan": 143820000,
         "jumlah": 143820000
       },
       {
@@ -13513,7 +12920,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511125-199",
+    "id": "2886.EBA.994-001-A-511125-191",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13541,7 +12948,7 @@
       4131927,
       4073360,
       4073360,
-      4073360
+      4426280
     ],
     "realisasiAwal": [
       4030914,
@@ -13562,7 +12969,7 @@
         "deskripsi": "Tunj. PPh PNS",
         "volume": 1,
         "satuan": "THN",
-        "hargaSatuan": 64600000,
+        "hargaSatuan": 68500000,
         "jumlah": 68500000
       },
       {
@@ -13582,7 +12989,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511126-200",
+    "id": "2886.EBA.994-001-A-511126-192",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13631,13 +13038,13 @@
         "deskripsi": "Tunj. Beras PNS",
         "volume": 1,
         "satuan": "THN",
-        "hargaSatuan": 46350000,
+        "hargaSatuan": 45950000,
         "jumlah": 45950000
       }
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511129-201",
+    "id": "2886.EBA.994-001-A-511129-193",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13652,7 +13059,7 @@
     "kodeAkun": "511129",
     "namaAkun": "Belanja Uang Makan PNS",
     "sumberDana": "RM",
-    "pagu": 194990000,
+    "pagu": 193990000,
     "rpdBulanan": [
       13364000,
       13933000,
@@ -13665,7 +13072,7 @@
       15067000,
       17754000,
       16000000,
-      32670000
+      31670000
     ],
     "realisasiAwal": [
       13364000,
@@ -13686,13 +13093,13 @@
         "deskripsi": "Uang Makan PNS",
         "volume": 1,
         "satuan": "THN",
-        "hargaSatuan": 175000000,
-        "jumlah": 194990000
+        "hargaSatuan": 193990000,
+        "jumlah": 193990000
       }
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511151-202",
+    "id": "2886.EBA.994-001-A-511151-194",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13761,7 +13168,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511611-203",
+    "id": "2886.EBA.994-001-A-511611-195",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13789,7 +13196,7 @@
       8226600,
       8305800,
       8305800,
-      8319000
+      8346852
     ],
     "realisasiAwal": [
       8226600,
@@ -13810,7 +13217,7 @@
         "deskripsi": "Belanja Gaji Pokok PPPK",
         "volume": 1,
         "satuan": "THN",
-        "hargaSatuan": 98720000,
+        "hargaSatuan": 98970000,
         "jumlah": 98970000
       },
       {
@@ -13830,7 +13237,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511619-204",
+    "id": "2886.EBA.994-001-A-511619-196",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13858,7 +13265,7 @@
       114,
       101,
       101,
-      101
+      14547
     ],
     "realisasiAwal": [
       114,
@@ -13899,7 +13306,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511621-205",
+    "id": "2886.EBA.994-001-A-511621-197",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13948,7 +13355,7 @@
         "deskripsi": "Belanja Tunjangan Suami/Istri PPPK",
         "volume": 1,
         "satuan": "THN",
-        "hargaSatuan": 6860000,
+        "hargaSatuan": 6870000,
         "jumlah": 6870000
       },
       {
@@ -13968,7 +13375,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511622-206",
+    "id": "2886.EBA.994-001-A-511622-198",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -13996,7 +13403,7 @@
       178374,
       179166,
       179166,
-      179166
+      188065
     ],
     "realisasiAwal": [
       178374,
@@ -14037,7 +13444,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511625-207",
+    "id": "2886.EBA.994-001-A-511625-199",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14065,7 +13472,7 @@
       579360,
       579360,
       579360,
-      579360
+      579400
     ],
     "realisasiAwal": [
       579360,
@@ -14092,7 +13499,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511628-208",
+    "id": "2886.EBA.994-001-A-511628-200",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14107,7 +13514,7 @@
     "kodeAkun": "511628",
     "namaAkun": "Belanja Uang Makan PPPK",
     "sumberDana": "RM",
-    "pagu": 25573000,
+    "pagu": 27855000,
     "rpdBulanan": [
       2247000,
       2140000,
@@ -14120,7 +13527,7 @@
       2033000,
       2354000,
       2354000,
-      2354000
+      4708000
     ],
     "realisasiAwal": [
       2247000,
@@ -14141,13 +13548,13 @@
         "deskripsi": "Belanja Uang Makan PPPK",
         "volume": 1,
         "satuan": "THN",
-        "hargaSatuan": 25573000,
-        "jumlah": 25573000
+        "hargaSatuan": 27855000,
+        "jumlah": 27855000
       }
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-511633-209",
+    "id": "2886.EBA.994-001-A-511633-201",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14175,7 +13582,7 @@
       545000,
       545000,
       545000,
-      545000
+      546584
     ],
     "realisasiAwal": [
       545000,
@@ -14216,7 +13623,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-512211-210",
+    "id": "2886.EBA.994-001-A-512211-202",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14231,7 +13638,7 @@
     "kodeAkun": "512211",
     "namaAkun": "Belanja Uang Lembur",
     "sumberDana": "RM",
-    "pagu": 102095000,
+    "pagu": 98525000,
     "rpdBulanan": [
       0,
       971000,
@@ -14265,13 +13672,13 @@
         "deskripsi": "Belanja Uang Lembur",
         "volume": 1,
         "satuan": "THN",
-        "hargaSatuan": 90000000,
+        "hargaSatuan": 98525000,
         "jumlah": 98525000
       }
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-512411-211",
+    "id": "2886.EBA.994-001-A-512411-203",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14286,7 +13693,7 @@
     "kodeAkun": "512411",
     "namaAkun": "Belanja Pegawai (Tunjangan Khusus/Kegiatan/Kinerja)",
     "sumberDana": "RM",
-    "pagu": 1482000000,
+    "pagu": 1480718000,
     "rpdBulanan": [
       103679904,
       104669176,
@@ -14299,7 +13706,7 @@
       108008205,
       106503130,
       106261394,
-      106503130
+      105221130
     ],
     "realisasiAwal": [
       103679904,
@@ -14320,13 +13727,13 @@
         "deskripsi": "Tunjangan Kinerja",
         "volume": 1,
         "satuan": "THN",
-        "hargaSatuan": 1504854000,
-        "jumlah": 1482000000
+        "hargaSatuan": 1480718000,
+        "jumlah": 1480718000
       }
     ]
   },
   {
-    "id": "2886.EBA.994-001-A-512414-212",
+    "id": "2886.EBA.994-001-A-512414-204",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14354,7 +13761,7 @@
       9801972,
       9910260,
       9910260,
-      9910260
+      9964262
     ],
     "realisasiAwal": [
       9776338,
@@ -14381,7 +13788,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-002-A-521111-213",
+    "id": "2886.EBA.994-002-A-521111-205",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14396,7 +13803,7 @@
     "kodeAkun": "521111",
     "namaAkun": "Belanja Keperluan Perkantoran",
     "sumberDana": "RM",
-    "pagu": 37668000,
+    "pagu": 37908000,
     "rpdBulanan": [
       6573000,
       3631800,
@@ -14409,7 +13816,7 @@
       730000,
       5000000,
       5000000,
-      6051000
+      8598200
     ],
     "realisasiAwal": [
       6573000,
@@ -14451,15 +13858,15 @@
         "deskripsi": "Keperluan sehari-hari perkantoran",
         "volume": 1,
         "satuan": "OT",
-        "hargaSatuan": 37741000,
+        "hargaSatuan": 26741000,
         "jumlah": 26741000
       },
       {
         "deskripsi": "Pengiriman Surat Dinas",
         "volume": 1,
         "satuan": "Paket",
-        "hargaSatuan": 260000,
-        "jumlah": 260000
+        "hargaSatuan": 500000,
+        "jumlah": 500000
       },
       {
         "deskripsi": "Langganan Google Drive",
@@ -14478,7 +13885,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-002-A-521115-214",
+    "id": "2886.EBA.994-002-A-521115-206",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14617,7 +14024,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-002-A-521119-215",
+    "id": "2886.EBA.994-002-A-521119-207",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14630,7 +14037,7 @@
     "subKomponen": "A - TANPA SUB KOMPONEN",
     "timKerja": "Umum",
     "kodeAkun": "521119",
-    "namaAkun": "Belanja Barang Operasional",
+    "namaAkun": "Belanja Barang Operasional Lainnya",
     "sumberDana": "RM",
     "pagu": 30000000,
     "rpdBulanan": [
@@ -14672,7 +14079,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-002-A-521211-216",
+    "id": "2886.EBA.994-002-A-521211-208",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14687,7 +14094,7 @@
     "kodeAkun": "521211",
     "namaAkun": "Belanja Bahan",
     "sumberDana": "RM",
-    "pagu": 16550000,
+    "pagu": 11620000,
     "rpdBulanan": [
       0,
       3128000,
@@ -14700,7 +14107,7 @@
       0,
       143000,
       3060000,
-      9491000
+      4561000
     ],
     "realisasiAwal": [
       0,
@@ -14719,10 +14126,10 @@
     "items": [
       {
         "deskripsi": "Konsumsi Rapat Dengan Stakeholder",
-        "volume": 180,
+        "volume": 122,
         "satuan": "OK",
         "hargaSatuan": 85000,
-        "jumlah": 15300000
+        "jumlah": 10370000
       },
       {
         "deskripsi": "Biaya Cetak Spanduk",
@@ -14734,7 +14141,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-002-A-521252-217",
+    "id": "2886.EBA.994-002-A-521252-209",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14749,7 +14156,7 @@
     "kodeAkun": "521252",
     "namaAkun": "Belanja Peralatan dan Mesin - Ekstrakomptabel",
     "sumberDana": "RM",
-    "pagu": 22080000,
+    "pagu": 26980000,
     "rpdBulanan": [
       0,
       0,
@@ -14762,7 +14169,7 @@
       0,
       0,
       22080000,
-      0
+      4900000
     ],
     "realisasiAwal": [
       0,
@@ -14782,21 +14189,28 @@
       {
         "deskripsi": "Dispenser air minum",
         "volume": 3,
-        "satuan": "Unit",
+        "satuan": "UNIT",
         "hargaSatuan": 990000,
         "jumlah": 2970000
       },
       {
         "deskripsi": "Kursi kerja",
         "volume": 20,
-        "satuan": "Unit",
+        "satuan": "UNIT",
         "hargaSatuan": 955500,
         "jumlah": 19110000
+      },
+      {
+        "deskripsi": "Box Container",
+        "volume": 20,
+        "satuan": "UNIT",
+        "hargaSatuan": 245000,
+        "jumlah": 4900000
       }
     ]
   },
   {
-    "id": "2886.EBA.994-002-A-521811-218",
+    "id": "2886.EBA.994-002-A-521811-210",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14811,7 +14225,7 @@
     "kodeAkun": "521811",
     "namaAkun": "Belanja Barang Persediaan Barang Konsumsi",
     "sumberDana": "RM",
-    "pagu": 36225000,
+    "pagu": 41155000,
     "rpdBulanan": [
       0,
       3005000,
@@ -14824,7 +14238,7 @@
       0,
       7300000,
       7300000,
-      9620000
+      14550000
     ],
     "realisasiAwal": [
       0,
@@ -14845,20 +14259,20 @@
         "deskripsi": "Pengadaan ATK",
         "volume": 1,
         "satuan": "PAKET",
-        "hargaSatuan": 13970000,
-        "jumlah": 16470000
+        "hargaSatuan": 19400000,
+        "jumlah": 19400000
       },
       {
         "deskripsi": "Pengadaan Computer Supplies",
         "volume": 1,
         "satuan": "PAKET",
-        "hargaSatuan": 17255000,
-        "jumlah": 19755000
+        "hargaSatuan": 21755000,
+        "jumlah": 21755000
       }
     ]
   },
   {
-    "id": "2886.EBA.994-002-A-522111-219",
+    "id": "2886.EBA.994-002-A-522111-211",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14873,7 +14287,7 @@
     "kodeAkun": "522111",
     "namaAkun": "Belanja Langganan Listrik",
     "sumberDana": "RM",
-    "pagu": 53751000,
+    "pagu": 51751000,
     "rpdBulanan": [
       3337877,
       3657389,
@@ -14886,7 +14300,7 @@
       4923538,
       5000000,
       7000000,
-      6689893
+      4689893
     ],
     "realisasiAwal": [
       3337877,
@@ -14907,13 +14321,13 @@
         "deskripsi": "Biaya langganan listrik",
         "volume": 1,
         "satuan": "THN",
-        "hargaSatuan": 48741000,
-        "jumlah": 53751000
+        "hargaSatuan": 51751000,
+        "jumlah": 51751000
       }
     ]
   },
   {
-    "id": "2886.EBA.994-002-A-522112-220",
+    "id": "2886.EBA.994-002-A-522112-212",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14968,7 +14382,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-002-A-522113-221",
+    "id": "2886.EBA.994-002-A-522113-213",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -14983,7 +14397,7 @@
     "kodeAkun": "522113",
     "namaAkun": "Belanja Langganan Air",
     "sumberDana": "RM",
-    "pagu": 2315000,
+    "pagu": 3000000,
     "rpdBulanan": [
       195710,
       128930,
@@ -14996,7 +14410,7 @@
       188290,
       210000,
       210000,
-      439285
+      1124285
     ],
     "realisasiAwal": [
       195710,
@@ -15017,13 +14431,13 @@
         "deskripsi": "Biaya langganan air",
         "volume": 1,
         "satuan": "THN",
-        "hargaSatuan": 2315000,
-        "jumlah": 2315000
+        "hargaSatuan": 3000000,
+        "jumlah": 3000000
       }
     ]
   },
   {
-    "id": "2886.EBA.994-002-A-522119-222",
+    "id": "2886.EBA.994-002-A-522119-214",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -15051,7 +14465,7 @@
       3746250,
       3746250,
       3746250,
-      3746250
+      6780250
     ],
     "realisasiAwal": [
       3746250,
@@ -15078,7 +14492,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-002-A-522191-223",
+    "id": "2886.EBA.994-002-A-522191-215",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -15093,7 +14507,7 @@
     "kodeAkun": "522191",
     "namaAkun": "Belanja Jasa Lainnya",
     "sumberDana": "RM",
-    "pagu": 147451000,
+    "pagu": 147155000,
     "rpdBulanan": [
       0,
       8668523,
@@ -15106,7 +14520,7 @@
       8668523,
       8668523,
       33043523,
-      8668523
+      17967325
     ],
     "realisasiAwal": [
       0,
@@ -15127,8 +14541,8 @@
         "deskripsi": "Biaya Jasa Manajemen Building",
         "volume": 1,
         "satuan": "Paket",
-        "hargaSatuan": 123076000,
-        "jumlah": 123076000
+        "hargaSatuan": 122780000,
+        "jumlah": 122780000
       },
       {
         "deskripsi": "Medical Check Up",
@@ -15140,7 +14554,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-002-A-523111-224",
+    "id": "2886.EBA.994-002-A-523111-216",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -15168,7 +14582,7 @@
       0,
       0,
       25000000,
-      4768000
+      27356000
     ],
     "realisasiAwal": [
       22715600,
@@ -15202,7 +14616,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-002-A-523121-225",
+    "id": "2886.EBA.994-002-A-523121-217",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -15217,7 +14631,7 @@
     "kodeAkun": "523121",
     "namaAkun": "Belanja Pemeliharaan Peralatan dan Mesin",
     "sumberDana": "RM",
-    "pagu": 89079000,
+    "pagu": 85550000,
     "rpdBulanan": [
       0,
       2400000,
@@ -15230,7 +14644,7 @@
       15116806,
       7390000,
       9187000,
-      13969000
+      32162680
     ],
     "realisasiAwal": [
       0,
@@ -15265,15 +14679,15 @@
         "deskripsi": "Pemeliharaan Air conditioner/AC",
         "volume": 17,
         "satuan": "U/THN",
-        "hargaSatuan": 804471,
-        "jumlah": 13676000
+        "hargaSatuan": 900000,
+        "jumlah": 15300000
       },
       {
         "deskripsi": "Pemeliharaan kendaraan operasional eselon iii/Operasional",
         "volume": 2,
         "satuan": "U/THN",
-        "hargaSatuan": 27510000,
-        "jumlah": 55020000
+        "hargaSatuan": 26355500,
+        "jumlah": 52711000
       },
       {
         "deskripsi": "Pemeliharaan PC/laptop/notebook",
@@ -15293,8 +14707,8 @@
         "deskripsi": "Pemeliharaan UPS",
         "volume": 18,
         "satuan": "Unit",
-        "hargaSatuan": 358000,
-        "jumlah": 6444000
+        "hargaSatuan": 200000,
+        "jumlah": 3600000
       },
       {
         "deskripsi": "Pemeliharaan genset",
@@ -15306,7 +14720,7 @@
     ]
   },
   {
-    "id": "2886.EBA.994-002-A-524111-226",
+    "id": "2886.EBA.994-002-A-524111-218",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -15353,10 +14767,10 @@
     "items": [
       {
         "deskripsi": "Konsultasi kab/kota ke propinsi (Transport Perjalanan)",
-        "volume": 13,
+        "volume": 8,
         "satuan": "O-P",
-        "hargaSatuan": 2088000,
-        "jumlah": 27144000
+        "hargaSatuan": 3518000,
+        "jumlah": 28144000
       },
       {
         "deskripsi": "Perjalanan ke DJPB",
@@ -15366,16 +14780,16 @@
         "jumlah": 1446000
       },
       {
-        "deskripsi": "Layanan Manajemen Kinerja Internal[Base Line]",
-        "volume": 2,
-        "satuan": "Dokumen, Layanan, Laporan, Rekomendasi",
-        "hargaSatuan": 11592000,
-        "jumlah": 11592000
+        "deskripsi": "Perjalanan pengelola keuangan ke KPPN",
+        "volume": 1,
+        "satuan": "O-P",
+        "hargaSatuan": 446000,
+        "jumlah": 446000
       }
     ]
   },
   {
-    "id": "2886.EBD.955-051-A-521115-227",
+    "id": "2886.EBD.955-051-A-521115-219",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -15444,7 +14858,7 @@
     ]
   },
   {
-    "id": "2886.EBD.955-051-A-524111-228",
+    "id": "2886.EBD.955-051-A-524111-220",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -15488,10 +14902,18 @@
       0,
       0
     ],
-    "items": []
+    "items": [
+      {
+        "deskripsi": "Perjalanan pengelola keuangan ke KPPN",
+        "volume": 1,
+        "satuan": "O-P",
+        "hargaSatuan": 1446000,
+        "jumlah": 1446000
+      }
+    ]
   },
   {
-    "id": "2886.EBD.961-051-A-522151-229",
+    "id": "2886.EBD.961-051-A-522151-221",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",
@@ -15546,7 +14968,7 @@
     ]
   },
   {
-    "id": "2886.EBD.961-051-A-524111-230",
+    "id": "2886.EBD.961-051-A-524111-222",
     "programKode": "054.01.WA",
     "programNama": "Program Dukungan Manajemen",
     "kegiatanKode": "2886",

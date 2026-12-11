@@ -1,8 +1,8 @@
 /**
  * SIGAP BESAPRAH - Dataset Resmi Lengkap RKK SAKTI & RPD BPS Kabupaten Sambas T.A. 2026
  * Satker: (428392) BADAN PUSAT STATISTIK KAB. SAMBAS
- * Total Akun Belanja: 231 akun (Januari - Desember 2026)
- * Total Pagu: Rp 15.198.121.000
+ * Total Akun Belanja: 223 akun (Januari - Desember 2026)
+ * Total Pagu: Rp 15.154.593.000
  */
 
 import INITIAL_POK_ACCOUNTS_DATA from './data/initialPokAccounts.json';
@@ -27,8 +27,8 @@ export const INITIAL_RKK_METADATA = {
   kppn: 'KPPN.093-Singkawang',
   kpa_nama: 'SOLIKHIN',
   kpa_nip: '197908271999121001',
-  sumber_import: 'RPD Januari-Desember 2026.xlsx (231 Akun Terkini)',
-  tanggal_import: '2026-12-10'
+  sumber_import: 'RINCIAN KERTAS KERJA SATKER T.A. 2026 (223 Akun, 30 Nov 2026)',
+  tanggal_import: '2026-12-11'
 };
 
 export const INITIAL_POK_ACCOUNTS = INITIAL_POK_ACCOUNTS_DATA;

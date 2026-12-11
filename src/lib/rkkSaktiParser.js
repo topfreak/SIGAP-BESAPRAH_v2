@@ -199,8 +199,8 @@ export async function parseRkkExcel(file) {
       }
     }
 
-    // Ambil pagu
-    let rowPagu = parseNum(row[paguCol]);
+    // Ambil pagu (termasuk fallback jika kolom Jumlah Biaya bergeser ke col 10 di halaman akhir SAKTI)
+    let rowPagu = parseNum(row[paguCol]) || parseNum(row[paguCol + 1]);
     if (rowPagu === 0 && paguCol === 9) {
       // Coba cari nilai angka besar di kolom 7..11
       for (let c = 5; c < Math.min(12, row.length); c++) {
@@ -279,7 +279,7 @@ export async function parseRkkExcel(file) {
       const itemDesc = String(row[4] || '').trim() || (col3 !== '-' ? col3 : '');
       const volRaw = String(row[6] || '').trim();
       const harga = parseNum(row[7]);
-      const jumlah = parseNum(row[9] || row[8]);
+      const jumlah = parseNum(row[paguCol]) || parseNum(row[paguCol + 1]) || parseNum(row[8]);
 
       if (itemDesc && !itemDesc.toLowerCase().includes('kppn') && !itemDesc.toLowerCase().includes('lokasi') && (jumlah > 0 || harga > 0)) {
         const volMatch = volRaw.match(/^([\d.,]+)\s*(.*)$/);

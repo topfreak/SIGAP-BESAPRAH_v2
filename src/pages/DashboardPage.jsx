@@ -195,7 +195,7 @@ export default function DashboardPage() {
             <p className="text-xs text-purple-200/90 max-w-2xl leading-relaxed">
               Hak Akses: <strong className="text-amber-300 uppercase tracking-wide">{currentUser?.role}</strong>
               {currentUser?.jabatan ? ` — ${currentUser.jabatan}` : isSuperadmin ? ' — Administrator Sistem' : ''}.
-              Dasbor memisahkan secara jelas <strong>Realisasi SPJ di Aplikasi SIGAP</strong> dan <strong>Total Serapan DIPA 231 Akun RKK SAKTI</strong>.
+              Dasbor memisahkan secara jelas <strong>Realisasi SPJ di Aplikasi SIGAP</strong> dan <strong>Total Serapan DIPA {pokAccounts?.length || 0} Akun RKK SAKTI</strong>.
             </p>
           </div>
 
@@ -387,7 +387,7 @@ export default function DashboardPage() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-                    Total Serapan DIPA Satker Keseluruhan (231 Akun RKK SAKTI + SPJ)
+                    Total Serapan DIPA Satker Keseluruhan ({pokAccounts?.length || 0} Akun RKK SAKTI + SPJ)
                   </h3>
                   <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${
                     rekapSatker.avgDeviasiIkpa <= 5
@@ -410,7 +410,7 @@ export default function DashboardPage() {
                   )}
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
-                  Angka DIPA menggabungkan <strong>Gaji & Belanja SAKTI/BOS (231 Akun, nilai Bruto)</strong> ditambah <strong>SPJ baru SIGAP yang sudah cair SP2D</strong>.
+                  Angka DIPA menggabungkan <strong>Gaji & Belanja SAKTI/BOS ({pokAccounts?.length || 0} Akun, nilai Bruto)</strong> ditambah <strong>SPJ baru SIGAP yang sudah cair SP2D</strong>.
                 </p>
               </div>
             </div>
@@ -881,7 +881,7 @@ export default function DashboardPage() {
 
               <div className="p-4 rounded-2xl bg-purple-50/70 border border-purple-200 space-y-1">
                 <p className="font-extrabold text-purple-950">
-                  2. Kartu "Total Serapan DIPA Keseluruhan (231 Akun)" — {formatIDR(rekapSatker?.totalRealisasi)} ({String(rekapSatker?.persenSerapan).replace('.', ',')}%)
+                  2. Kartu "Total Serapan DIPA Keseluruhan ({pokAccounts?.length || 0} Akun)" — {formatIDR(rekapSatker?.totalRealisasi)} ({String(rekapSatker?.persenSerapan).replace('.', ',')}%)
                 </p>
                 <p className="text-slate-700 leading-relaxed">
                   Menggabungkan seluruh realisasi bruto anggaran BPS Kab. Sambas dari <strong>Baseline SAKTI/BOS ({formatIDR(dipaBreakdown.baseline)})</strong>—termasuk belanja gaji PNS (51xxxx), langganan daya/jasa, dan transaksi sebelumnya di SAKTI—<strong>ditambah</strong> SPJ SIGAP yang baru cair ({formatIDR(dipaBreakdown.spjCair)} bruto).
