@@ -726,7 +726,15 @@ export default function DetailSPJPage() {
               <tbody className="divide-y divide-purple-50">
                 {personel.petugas_lapangan.map((p, i) => (
                   <tr key={p.uid || i}>
-                    <td className="py-1.5 px-3 font-bold text-slate-800">{p.nama}</td>
+                    <td className="py-1.5 px-3 font-bold text-slate-800">
+                      <div>{p.nama}</div>
+                      {(p.tanggal_perjalanan || p.tujuan_perjalanan) && (
+                        <div className="text-[10px] font-normal text-indigo-700">
+                          {p.tanggal_perjalanan || ''}
+                          {p.tujuan_perjalanan ? ` • ${p.tujuan_perjalanan}` : ''}
+                        </div>
+                      )}
+                    </td>
                     <td className="py-1.5 px-3">
                       <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
                         p.isMitra ? 'bg-purple-100 text-purple-900' : 'bg-indigo-100 text-indigo-900'

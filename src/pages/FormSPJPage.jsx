@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import {
   FilePlus2,
@@ -6,6 +6,8 @@ import {
   ArrowRight,
   CheckCircle2,
   UploadCloud,
+  FileText,
+  Loader2,
   AlertTriangle,
   Save,
   Eye,
@@ -16,6 +18,7 @@ import {
   X,
   Search,
   Calendar,
+  CalendarPlus,
   Calculator,
   ClipboardCheck,
   Briefcase
@@ -35,6 +38,8 @@ import { NAMA_BULAN_SINGKAT } from '../lib/pokRpdData';
 import DocumentViewerModal from '../components/common/DocumentViewerModal';
 import SearchableMitraSelect from '../components/common/SearchableMitraSelect';
 import SearchablePegawaiSelect from '../components/common/SearchablePegawaiSelect';
+import PdfMitraImportModal from '../components/common/PdfMitraImportModal';
+import { parseFormPermintaanPdf } from '../lib/formPermintaanPdfParser';
 
 function parseOutputSegments(acc) {
   const parts = String(acc?.outputKode || '').split('.');
@@ -123,6 +128,17 @@ export default function FormSPJPage() {
   // Uploaded real files metadata keyed by docName
   const [uploadedDocs, setUploadedDocs] = useState({});
   const [previewDoc, setPreviewDoc] = useState(null);
+
+  // Import daftar mitra dari PDF Form Honor / Form Translok
+  const pdfImportInputRef = useRef(null);
+  const [isParsingPdf, setIsParsingPdf] = useState(false);
+  const [pdfImportModalData, setPdfImportModalData] = useState(null);
+  const [allowMultiTanggal, setAllowMultiTanggal] = useState(false);
+
+  const isMultiTanggalMode =
+    allowMultiTanggal ||
+    /^524/.test(String(formData.kode_akun || '')) ||
+    formData.petugas_lapangan.some(p => Boolean(p.tanggal_perjalanan));
 
   // Pre-fill saat masuk Mode Edit (?edit=<id>)
   useEffect(() => {
@@ -316,7 +332,7 @@ export default function FormSPJPage() {
       return Number(formData.non_petugas_volume || 0) * Number(formData.non_petugas_harga_satuan || 0);
     }
     return formData.petugas_lapangan.reduce(
-      (sum, p) => sum + (Number(p.volume || 0) * Number(p.harga_satuan || 0)),
+      (sum, p) => sum + Number(p.nominal_honor != null ? p.nominal_honor : (Number(p.volume || 0) * Number(p.harga_satuan || 0))),
       0
     );
   }, [formData.jenis_peran_petugas, formData.petugas_lapangan, formData.non_petugas_volume, formData.non_petugas_harga_satuan]);
@@ -393,6 +409,9 @@ export default function FormSPJPage() {
       }
       return updated;
     });
+    if (name === 'kode_akun' && /^524/.test(String(value || ''))) {
+      setBulkVolume(1);
+    }
   };
 
   // Ubah pemisahan PML / PPL -> semua petugas yang sudah ditambahkan mengikuti peran SPJ tersebut
@@ -454,11 +473,20 @@ export default function FormSPJPage() {
         ? (/pengawas|pml|pemeriksa/i.test(detailDesk) ? 'PML' : 'PPL')
         : formData.jenis_peran_petugas;
 
+    const isTransportAkun =
+      /^524/.test(String(acc.kodeAkun || '')) ||
+      /translok|transport|perjadin|perjalanan\s*dinas/i.test(textHint);
+
+    if (isTransportAkun) {
+      setBulkVolume(1);
+    }
     if (itemDetail?.hargaSatuan) {
       setBulkHargaSatuan(Number(itemDetail.hargaSatuan));
     }
     if (itemDetail?.satuan) {
-      setBulkSatuan(itemDetail.satuan);
+      setBulkSatuan(isTransportAkun && /^OK$/i.test(itemDetail.satuan) ? 'O-H' : itemDetail.satuan);
+    } else if (isTransportAkun) {
+      setBulkSatuan('O-H');
     }
 
     setFormData(prev => ({
@@ -485,11 +513,18 @@ export default function FormSPJPage() {
     if (!selectedMitraAddId) return;
     const m = mitraMasterList.find(x => x.id === selectedMitraAddId);
     if (!m) return;
-    const uid = `mitra-${m.id}`;
-    if (formData.petugas_lapangan.some(p => p.uid === uid)) {
-      setFormBanner({ type: 'warning', text: `Mitra "${m.nama}" sudah ada di dalam daftar petugas SPJ ini.` });
+    const baseUid = `mitra-${m.id}`;
+    if (!isMultiTanggalMode && formData.petugas_lapangan.some(p => p.uid === baseUid)) {
+      setFormBanner({
+        type: 'warning',
+        text: `Mitra "${m.nama}" sudah ada di daftar petugas SPJ ini. Aktifkan "Input Per Tanggal / Multi-Perjalanan" atau klik tombol + Tgl pada barisnya untuk menambah tanggal perjalanan lain.`
+      });
       return;
     }
+
+    const uid = formData.petugas_lapangan.some(p => p.uid === baseUid)
+      ? `${baseUid}-${Date.now()}-${formData.petugas_lapangan.length}`
+      : baseUid;
 
     const peranAktif = formData.jenis_peran_petugas === 'PML' ? 'PML' : 'PPL';
     const vol = Number(bulkVolume || 1);
@@ -509,6 +544,7 @@ export default function FormSPJPage() {
           sobat_id: m.sobat_id,
           nama: m.nama,
           kecamatan: m.kecamatan,
+          tanggal_perjalanan: isMultiTanggalMode ? (formData.tanggal_mulai_kegiatan || todayIso) : '',
           peran_kegiatan: peranAktif,
           uraian_tugas: /^(Pencacahan|Pemeriksaan)/i.test(baseUraian) ? baseUraian : `${prefix} ${baseUraian}`,
           volume: vol,
@@ -528,11 +564,18 @@ export default function FormSPJPage() {
     if (!selectedPegawaiAddNip) return;
     const p = pegawaiList.find(x => x.nip_baru === selectedPegawaiAddNip);
     if (!p) return;
-    const uid = `peg-${p.nip_baru}`;
-    if (formData.petugas_lapangan.some(x => x.uid === uid)) {
-      setFormBanner({ type: 'warning', text: `Pegawai "${p.nama}" sudah ada di dalam daftar petugas SPJ ini.` });
+    const baseUid = `peg-${p.nip_baru}`;
+    if (!isMultiTanggalMode && formData.petugas_lapangan.some(x => x.uid === baseUid)) {
+      setFormBanner({
+        type: 'warning',
+        text: `Pegawai "${p.nama}" sudah ada di daftar petugas SPJ ini. Aktifkan "Input Per Tanggal / Multi-Perjalanan" atau klik tombol + Tgl pada barisnya untuk menambah tanggal lain.`
+      });
       return;
     }
+
+    const uid = formData.petugas_lapangan.some(x => x.uid === baseUid)
+      ? `${baseUid}-${Date.now()}-${formData.petugas_lapangan.length}`
+      : baseUid;
 
     const peranAktif = formData.jenis_peran_petugas === 'PML' ? 'PML' : 'PPL';
     const vol = Number(bulkVolume || 1);
@@ -552,6 +595,7 @@ export default function FormSPJPage() {
           pangkat_golongan: p.pangkat_golongan || '',
           status_pegawai: p.status_pegawai || 'PNS',
           kecamatan: 'BPS Kab. Sambas',
+          tanggal_perjalanan: isMultiTanggalMode ? (formData.tanggal_mulai_kegiatan || todayIso) : '',
           peran_kegiatan: peranAktif,
           uraian_tugas: baseUraian,
           volume: vol,
@@ -564,6 +608,26 @@ export default function FormSPJPage() {
     }));
     setSelectedPegawaiAddNip('');
     setFormBanner(null);
+  };
+
+  // Gandakan baris petugas untuk menambah perjalanan di tanggal/tarif berbeda
+  const handleDuplicatePetugasTanggal = (sourceRow) => {
+    const newUid = `${sourceRow.isMitra ? `mitra-${sourceRow.mitra_id}` : `peg-${sourceRow.nip}`}-${Date.now()}-${formData.petugas_lapangan.length}`;
+    setAllowMultiTanggal(true);
+    setFormData(prev => {
+      const idx = prev.petugas_lapangan.findIndex(x => x.uid === sourceRow.uid);
+      const clone = {
+        ...sourceRow,
+        uid: newUid,
+        tanggal_perjalanan: sourceRow.tanggal_perjalanan || prev.tanggal_mulai_kegiatan || todayIso,
+        volume: 1,
+        nominal_honor: Number(sourceRow.harga_satuan || sourceRow.nominal_honor || 0),
+        target_volume: `1 ${sourceRow.satuan || 'O-H'}`
+      };
+      const next = [...prev.petugas_lapangan];
+      next.splice(idx >= 0 ? idx + 1 : next.length, 0, clone);
+      return { ...prev, petugas_lapangan: next };
+    });
   };
 
   const handleRemovePetugas = (uid) => {
@@ -580,8 +644,12 @@ export default function FormSPJPage() {
         if (p.uid !== uid) return p;
         const updated = { ...p, [field]: value };
         const vol = Number(updated.volume || 0);
-        const hrg = Number(updated.harga_satuan || 0);
-        if (field === 'volume' || field === 'harga_satuan' || field === 'satuan') {
+        if (field === 'nominal_honor') {
+          const directSub = Math.max(0, Number(value || 0));
+          updated.nominal_honor = directSub;
+          updated.harga_satuan = vol > 0 ? Math.round(directSub / vol) : directSub;
+        } else if (field === 'volume' || field === 'harga_satuan' || field === 'satuan') {
+          const hrg = Number(updated.harga_satuan || 0);
           updated.nominal_honor = vol * hrg;
           updated.target_volume = `${vol} ${updated.satuan || 'Dokumen'}`;
         }
@@ -606,6 +674,142 @@ export default function FormSPJPage() {
       }))
     }));
     setFormBanner({ type: 'success', text: `Berhasil menerapkan ${vol} ${sat} × Rp ${hrg.toLocaleString('id-ID')} ke seluruh ${formData.petugas_lapangan.length} petugas.` });
+  };
+
+  // Baca PDF Form Honor / Form Translok dan tampilkan pratinjau sebelum impor
+  const handleSelectPdfForImport = async (e) => {
+    const file = e.target.files?.[0];
+    if (pdfImportInputRef.current) pdfImportInputRef.current.value = '';
+    if (!file) return;
+
+    setIsParsingPdf(true);
+    setFormBanner(null);
+    try {
+      const result = await parseFormPermintaanPdf(file, {
+        mitraList: mitraMasterList,
+        pegawaiList,
+        defaultRate: Number(bulkHargaSatuan || 0)
+      });
+      setPdfImportModalData(result);
+    } catch (err) {
+      setFormBanner({
+        type: 'error',
+        text: err?.message || 'Gagal membaca file PDF Formulir Permintaan.'
+      });
+    } finally {
+      setIsParsingPdf(false);
+    }
+  };
+
+  // Terapkan peserta hasil parsing PDF ke daftar petugas_lapangan SPJ
+  const handleConfirmPdfImport = (selectedRows, metadata, mode = 'append') => {
+    const defaultPeran = formData.jenis_peran_petugas === 'PML' ? 'PML' : 'PPL';
+    const baseUraian =
+      metadata?.itemKegiatan ||
+      formData.uraian_kegiatan ||
+      formData.pok_item_deskripsi ||
+      'Kegiatan Statistik BPS Sambas';
+
+    const isPerTripImport =
+      metadata?.formType === 'TRANSLOK' && (metadata?.translokGranularity || 'per_trip') === 'per_trip';
+
+    const mappedItems = selectedRows.map((r, idx) => {
+      const peranAktif = r.peran || defaultPeran;
+      const prefix = peranAktif === 'PML' ? 'Pemeriksaan Lapangan' : 'Pencacahan';
+      const vol = Number(r.volume || 1);
+      const hrg = Number(r.harga_satuan || 0);
+      const subtotal = Number(r.jumlah != null ? r.jumlah : vol * hrg);
+      const sat = r.satuan || 'Dokumen';
+      const defaultUraianTugas = /^(Pencacahan|Pemeriksaan)/i.test(baseUraian)
+        ? baseUraian
+        : `${prefix} ${baseUraian}`;
+
+      const common = {
+        peran_kegiatan: peranAktif,
+        uraian_tugas: r.customUraian || defaultUraianTugas,
+        tanggal_perjalanan: r.tanggalMulai || '',
+        tanggal_perjalanan_selesai: r.tanggalSelesai || r.tanggalMulai || '',
+        tujuan_perjalanan: r.tujuanKecamatan || '',
+        volume: vol,
+        satuan: sat,
+        harga_satuan: hrg,
+        nominal_honor: subtotal,
+        target_volume: `${vol} ${sat}`
+      };
+
+      const suffix = isPerTripImport ? `-${r.tanggalMulai || 'tgl'}-${idx}-${Date.now()}` : '';
+
+      if (r.matchedType === 'pegawai' && r.matchedPegawai) {
+        const p = r.matchedPegawai;
+        return {
+          uid: `peg-${p.nip_baru}${suffix}`,
+          isMitra: false,
+          tipe_petugas: 'Organik BPS',
+          nip: p.nip_baru,
+          nama: p.nama,
+          pangkat_golongan: p.pangkat_golongan || '',
+          status_pegawai: p.status_pegawai || 'PNS',
+          kecamatan: 'BPS Kab. Sambas',
+          ...common
+        };
+      }
+
+      if (r.matchedType === 'mitra' && r.matchedMitra) {
+        const m = r.matchedMitra;
+        return {
+          uid: `mitra-${m.id}${suffix}`,
+          isMitra: true,
+          tipe_petugas: 'Mitra',
+          mitra_id: m.id,
+          sobat_id: m.sobat_id,
+          nama: m.nama,
+          kecamatan: m.kecamatan,
+          ...common
+        };
+      }
+
+      return {
+        uid: `mitra-pdf-${r.pdfNip || r.no}${suffix}`,
+        isMitra: true,
+        tipe_petugas: 'Mitra',
+        mitra_id: r.pdfNip || '',
+        sobat_id: r.pdfNip || '',
+        nama: r.pdfNama,
+        kecamatan: '-',
+        ...common
+      };
+    });
+
+    if (isPerTripImport) {
+      setAllowMultiTanggal(true);
+    }
+
+    const existingUids = new Set(formData.petugas_lapangan.map(p => p.uid));
+    const skippedCount = mode === 'replace' ? 0 : mappedItems.filter(it => existingUids.has(it.uid)).length;
+    const addedCount = mode === 'replace' ? mappedItems.length : mappedItems.length - skippedCount;
+
+    setFormData(prev => {
+      if (mode === 'replace') {
+        return { ...prev, petugas_lapangan: mappedItems };
+      }
+      const prevSet = new Set(prev.petugas_lapangan.map(p => p.uid));
+      const newOnes = mappedItems.filter(it => !prevSet.has(it.uid));
+      return {
+        ...prev,
+        petugas_lapangan: [...prev.petugas_lapangan, ...newOnes]
+      };
+    });
+
+    setPdfImportModalData(null);
+    setFormBanner({
+      type: 'success',
+      text:
+        mode === 'replace'
+          ? `Berhasil mengganti daftar petugas dengan ${mappedItems.length} orang dari PDF (${metadata?.formType || 'BOS'}).`
+          : `Berhasil mengimpor ${addedCount} petugas dari PDF (${metadata?.formType || 'BOS'})${
+              skippedCount > 0 ? ` (${skippedCount} orang dilewati karena sudah ada di SPJ)` : ''
+            }.`
+    });
   };
 
   // Unggah file asli ke IndexedDB Document Vault
@@ -1351,9 +1555,45 @@ export default function FormSPJPage() {
                       Seluruh Mitra yang ditambahkan otomatis masuk ke <strong>Kalender</strong> & baris <strong>Daftar Uraian Tugas SPK/BAST</strong> bulan {formData.periode_bulan}. Pegawai Organik ikut tercatat di Kalender & Rincian SPJ.
                     </p>
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-900 text-[11px] font-extrabold shrink-0">
-                    {formData.petugas_lapangan.length} Petugas {formData.jenis_peran_petugas}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <input
+                      ref={pdfImportInputRef}
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      onChange={handleSelectPdfForImport}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={isParsingPdf}
+                      onClick={() => pdfImportInputRef.current?.click()}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-xs"
+                      title="Impor daftar mitra, volume, satuan, dan nominal langsung dari PDF FORM - HONOR atau FORM - TRANSLOK"
+                    >
+                      {isParsingPdf ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <FileText className="w-3.5 h-3.5" />
+                      )}
+                      <span>{isParsingPdf ? 'Membaca PDF...' : 'Import PDF Form (Honor/Translok)'}</span>
+                    </button>
+                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-950 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={isMultiTanggalMode}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setAllowMultiTanggal(checked);
+                          if (checked) setBulkVolume(1);
+                        }}
+                        className="rounded text-indigo-700"
+                      />
+                      <span>Mode Per Tanggal (Multi-Perjalanan)</span>
+                    </label>
+                    <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-900 text-[11px] font-extrabold shrink-0">
+                      {formData.petugas_lapangan.length} Baris Penugasan
+                    </span>
+                  </div>
                 </div>
 
                 {/* Default Volume x Satuan x Harga untuk pengisian cepat */}
@@ -1456,84 +1696,128 @@ export default function FormSPJPage() {
                     <table className="w-full text-left text-xs border-collapse">
                       <thead className="bg-purple-50 text-purple-950 font-bold text-[10px] uppercase">
                         <tr>
-                          <th className="py-2.5 px-3">Petugas & Status</th>
-                          <th className="py-2.5 px-3">Uraian Tugas (Masuk SPK/BAST)</th>
-                          <th className="py-2.5 px-2 w-20 text-center">Volume</th>
-                          <th className="py-2.5 px-2 w-28">Satuan</th>
-                          <th className="py-2.5 px-2 w-32 text-right">Harga Satuan (Rp)</th>
-                          <th className="py-2.5 px-3 text-right">Subtotal (Rp)</th>
-                          <th className="py-2.5 px-2 text-center">Hapus</th>
+                          <th className="py-2.5 px-3 whitespace-nowrap">Petugas &amp; Uraian Tugas (SPK/BAST)</th>
+                          {isMultiTanggalMode && (
+                            <th className="py-2.5 px-2 w-[134px] whitespace-nowrap">Tanggal</th>
+                          )}
+                          <th className="py-2.5 px-2 w-[140px] whitespace-nowrap">Vol &amp; Satuan</th>
+                          <th className="py-2.5 px-2 w-[104px] text-right whitespace-nowrap">Harga Satuan</th>
+                          <th className="py-2.5 px-2 w-[114px] text-right whitespace-nowrap">Subtotal (Rp)</th>
+                          <th className="py-2.5 px-2 w-[62px] text-center whitespace-nowrap">Aksi</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-purple-50">
                         {formData.petugas_lapangan.map(p => {
-                          const subtotal = Number(p.volume || 0) * Number(p.harga_satuan || 0);
+                          const subtotal = Number(
+                            p.nominal_honor != null
+                              ? p.nominal_honor
+                              : Number(p.volume || 0) * Number(p.harga_satuan || 0)
+                          );
+                          const hasManualSubDiff =
+                            Number(p.volume || 0) * Number(p.harga_satuan || 0) !== subtotal;
                           return (
                             <tr key={p.uid} className="hover:bg-purple-50/20">
-                              <td className="py-2 px-3">
-                                <div className="font-extrabold text-slate-900">{p.nama}</div>
-                                <div className="flex flex-wrap items-center gap-1 mt-0.5">
-                                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                              <td className="py-2 px-3 align-top">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-extrabold text-slate-900">{p.nama}</span>
+                                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold whitespace-nowrap ${
                                     p.isMitra ? 'bg-purple-100 text-purple-900' : 'bg-indigo-100 text-indigo-900'
                                   }`}>
-                                    {p.isMitra ? 'Mitra Statistik' : 'Pegawai Organik'}
+                                    {p.isMitra ? 'Mitra' : 'Organik'}
                                   </span>
-                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-bold">
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-bold whitespace-nowrap">
                                     {p.peran_kegiatan || formData.jenis_peran_petugas}
                                   </span>
-                                  <span className="text-[10px] text-slate-500">Kec. {p.kecamatan}</span>
+                                  <span className="text-[10px] text-slate-500 whitespace-nowrap">Kec. {p.kecamatan}</span>
                                 </div>
-                              </td>
-                              <td className="py-2 px-3">
                                 <input
                                   type="text"
                                   value={p.uraian_tugas || ''}
                                   onChange={(e) => handleUpdatePetugasField(p.uid, 'uraian_tugas', e.target.value)}
-                                  className="w-full min-w-[190px] px-2 py-1 border border-slate-200 rounded-lg text-[11px]"
+                                  className="w-full mt-1.5 px-2 py-1 border border-slate-200 rounded-lg text-[11px] bg-white"
                                   placeholder="Uraian tugas di Lampiran SPK"
                                 />
                               </td>
-                              <td className="py-2 px-2">
-                                <input
-                                  type="number"
-                                  min="0"
-                                  value={p.volume ?? 1}
-                                  onChange={(e) => handleUpdatePetugasField(p.uid, 'volume', Number(e.target.value))}
-                                  className="w-18 px-2 py-1 border border-purple-200 rounded-lg text-center font-mono font-bold"
-                                />
-                              </td>
-                              <td className="py-2 px-2">
-                                <input
-                                  list={`satuan-list-${p.uid}`}
-                                  value={p.satuan || 'Dokumen'}
-                                  onChange={(e) => handleUpdatePetugasField(p.uid, 'satuan', e.target.value)}
-                                  className="w-24 px-2 py-1 border border-purple-200 rounded-lg text-[11px] font-semibold"
-                                />
+                              {isMultiTanggalMode && (
+                                <td className="py-2 px-2 align-top">
+                                  <input
+                                    type="date"
+                                    value={p.tanggal_perjalanan || ''}
+                                    onChange={(e) => handleUpdatePetugasField(p.uid, 'tanggal_perjalanan', e.target.value)}
+                                    className="w-full px-1.5 py-1 border border-indigo-200 rounded-lg font-mono text-[11px] font-semibold bg-indigo-50/30"
+                                  />
+                                  {p.tujuan_perjalanan && (
+                                    <div className="text-[10px] text-indigo-700 font-semibold mt-0.5 truncate" title={p.tujuan_perjalanan}>
+                                      {p.tujuan_perjalanan}
+                                    </div>
+                                  )}
+                                </td>
+                              )}
+                              <td className="py-2 px-2 align-top">
+                                <div className="flex items-center gap-1">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    value={p.volume ?? 1}
+                                    onChange={(e) => handleUpdatePetugasField(p.uid, 'volume', Number(e.target.value))}
+                                    className="w-13 px-1.5 py-1 border border-purple-200 rounded-lg text-center font-mono font-bold"
+                                  />
+                                  <input
+                                    list={`satuan-list-${p.uid}`}
+                                    value={p.satuan || 'Dokumen'}
+                                    onChange={(e) => handleUpdatePetugasField(p.uid, 'satuan', e.target.value)}
+                                    className="w-20 px-1.5 py-1 border border-purple-200 rounded-lg text-[11px] font-semibold"
+                                  />
+                                </div>
                                 <datalist id={`satuan-list-${p.uid}`}>
                                   {SATUAN_PEKERJAAN_OPTIONS.map(s => <option key={s} value={s} />)}
                                 </datalist>
                               </td>
-                              <td className="py-2 px-2 text-right">
+                              <td className="py-2 px-2 text-right align-top">
                                 <input
                                   type="number"
                                   min="0"
                                   step="1000"
                                   value={p.harga_satuan ?? 0}
                                   onChange={(e) => handleUpdatePetugasField(p.uid, 'harga_satuan', Number(e.target.value))}
-                                  className="w-28 px-2 py-1 border border-purple-200 rounded-lg text-right font-mono font-bold"
+                                  className="w-full px-2 py-1 border border-purple-200 rounded-lg text-right font-mono font-bold"
                                 />
                               </td>
-                              <td className="py-2 px-3 text-right font-mono font-extrabold text-purple-950 whitespace-nowrap">
-                                Rp {subtotal.toLocaleString('id-ID')}
+                              <td className="py-2 px-2 text-right align-top">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1000"
+                                  value={subtotal}
+                                  onChange={(e) => handleUpdatePetugasField(p.uid, 'nominal_honor', Number(e.target.value))}
+                                  className="w-full px-2 py-1 border border-purple-300 bg-purple-50/40 rounded-lg text-right font-mono font-extrabold text-purple-950"
+                                  title="Dapat langsung mengisi total biaya (misal Rp 400.000) tanpa pembulatan satuan"
+                                />
+                                {hasManualSubDiff && (
+                                  <div className="text-[9px] text-amber-700 font-semibold mt-0.5">
+                                    Total langsung
+                                  </div>
+                                )}
                               </td>
-                              <td className="py-2 px-2 text-center">
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemovePetugas(p.uid)}
-                                  className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"
-                                >
-                                  <X className="w-4 h-4" />
-                                </button>
+                              <td className="py-2 px-1.5 text-center align-top">
+                                <div className="inline-flex items-center gap-0.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDuplicatePetugasTanggal(p)}
+                                    className="p-1.5 rounded-lg hover:bg-indigo-50 text-indigo-700"
+                                    title="Tambah baris tanggal/tarif perjalanan lain untuk petugas ini"
+                                  >
+                                    <CalendarPlus className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemovePetugas(p.uid)}
+                                    className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"
+                                    title="Hapus baris"
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );
@@ -1541,10 +1825,10 @@ export default function FormSPJPage() {
                       </tbody>
                       <tfoot className="bg-purple-900 text-white text-xs font-extrabold">
                         <tr>
-                          <td colSpan={5} className="py-2.5 px-3 text-right">
-                            Total Estimasi Nominal Bruto ({formData.petugas_lapangan.length} Petugas {formData.jenis_peran_petugas}):
+                          <td colSpan={isMultiTanggalMode ? 4 : 3} className="py-2.5 px-3 text-right">
+                            Total Estimasi Nominal Bruto ({formData.petugas_lapangan.length} Baris Penugasan):
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-amber-300 text-sm whitespace-nowrap">
+                          <td className="py-2.5 px-2 text-right font-mono text-amber-300 text-sm whitespace-nowrap">
                             Rp {totalEstimasiPetugas.toLocaleString('id-ID')}
                           </td>
                           <td></td>
@@ -2150,6 +2434,16 @@ export default function FormSPJPage() {
         isOpen={Boolean(previewDoc)}
         onClose={() => setPreviewDoc(null)}
         docInfo={previewDoc}
+      />
+
+      <PdfMitraImportModal
+        isOpen={Boolean(pdfImportModalData)}
+        importResult={pdfImportModalData}
+        mitraList={mitraMasterList}
+        existingUids={formData.petugas_lapangan.map(p => p.uid)}
+        defaultHargaSatuan={bulkHargaSatuan}
+        onClose={() => setPdfImportModalData(null)}
+        onConfirmImport={handleConfirmPdfImport}
       />
     </div>
   );

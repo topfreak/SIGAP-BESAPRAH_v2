@@ -51,7 +51,8 @@ export const SATUAN_PEKERJAAN_OPTIONS = [
   'Perusahaan',
   'O-B',
   'O-K',
-  'O-J'
+  'O-J',
+  'O-H'
 ];
 
 export const INITIAL_MITRA_LIST = INITIAL_MITRA_LIST_DATA;
@@ -669,16 +670,18 @@ export function syncMitraAssignmentsFromSpj(spjTx) {
     const vol = Number(p.volume || 1);
     const sat = p.satuan || 'Dokumen';
     const hrg = Number(p.harga_satuan || (Number(p.nominal_honor || 0) / Math.max(1, vol)));
-    const nil = Number(p.nominal_honor || vol * hrg);
+    const nil = Number(p.nominal_honor != null ? p.nominal_honor : vol * hrg);
+    const itemStart = p.tanggal_perjalanan || startDate;
+    const itemEnd = p.tanggal_perjalanan_selesai || p.tanggal_perjalanan || endDate;
 
     const newTask = {
       id: `tgs-${spjTx.id}-${idx}-${Date.now()}`,
       source_spj_id: spjTx.id,
       uraian_tugas: p.uraian_tugas || defaultUraian,
       peran: peranItem,
-      jangka_waktu: formatJangkaWaktuIndo(startDate, endDate),
-      tanggal_mulai: startDate,
-      tanggal_selesai: endDate,
+      jangka_waktu: formatJangkaWaktuIndo(itemStart, itemEnd),
+      tanggal_mulai: itemStart,
+      tanggal_selesai: itemEnd,
       volume: vol,
       satuan: sat,
       harga_satuan: hrg,
