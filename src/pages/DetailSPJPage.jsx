@@ -758,6 +758,44 @@ export default function DetailSPJPage() {
             </table>
           </div>
         )}
+
+        {personel?.profil_rekanan && (
+          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
+            <div>
+              <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                Profil Rekanan &amp; Skema Transaksi
+              </span>
+              <p className="font-bold text-slate-900 mt-0.5">
+                {personel.profil_rekanan.rekanan_nama || personel.profil_rekanan.rekanan_label || personel.profil_rekanan.rekanan_type || '-'}
+              </p>
+              <p className="text-[10px] text-slate-600 mt-0.5">
+                {personel.profil_rekanan.rekanan_label}
+                {personel.profil_rekanan.rekanan_npwp ? ` • NPWP/NIK: ${personel.profil_rekanan.rekanan_npwp}` : ''}
+                {personel.profil_rekanan.rekanan_alamat ? ` • ${personel.profil_rekanan.rekanan_alamat}` : ''}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center md:justify-end gap-2">
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${personel.profil_rekanan.has_npwp ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                {personel.profil_rekanan.has_npwp ? 'Ber-NPWP / NIK' : 'Non-NPWP'}
+              </span>
+              {personel.profil_rekanan.is_pkp && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800">
+                  PKP (PPN)
+                </span>
+              )}
+              {personel.profil_rekanan.rincian_pajak && (
+                <span className="font-mono text-[10px] text-slate-700 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                  DPP Rp {Number(personel.profil_rekanan.rincian_pajak.dpp || 0).toLocaleString('id-ID')}
+                  {personel.profil_rekanan.rincian_pajak.ppn > 0 && ` • PPN Rp ${Number(personel.profil_rekanan.rincian_pajak.ppn).toLocaleString('id-ID')}`}
+                  {personel.profil_rekanan.rincian_pajak.pph21 > 0 && ` • PPh 21 Rp ${Number(personel.profil_rekanan.rincian_pajak.pph21).toLocaleString('id-ID')}`}
+                  {personel.profil_rekanan.rincian_pajak.pph22 > 0 && ` • PPh 22 Rp ${Number(personel.profil_rekanan.rincian_pajak.pph22).toLocaleString('id-ID')}`}
+                  {personel.profil_rekanan.rincian_pajak.pph23 > 0 && ` • PPh 23 Rp ${Number(personel.profil_rekanan.rincian_pajak.pph23).toLocaleString('id-ID')}`}
+                  {personel.profil_rekanan.rincian_pajak.pph4_2 > 0 && ` • PPh 4(2) Rp ${Number(personel.profil_rekanan.rincian_pajak.pph4_2).toLocaleString('id-ID')}`}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ===================================================================== */}

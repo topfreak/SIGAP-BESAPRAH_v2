@@ -42,18 +42,30 @@ export const DEFAULT_SPK_NUMBERING_CONFIG = {
   next_seq_by_month: {}
 };
 
-export const SATUAN_PEKERJAAN_OPTIONS = [
-  'Dokumen',
-  'RUTA',
-  'Segmen',
-  'Blok Sensus',
-  'Sampel',
-  'Perusahaan',
-  'O-B',
-  'O-K',
-  'O-J',
-  'O-H'
+export const SATUAN_METADATA_LIST = [
+  { value: 'Dokumen', label: 'Dokumen (DOK)', desc: 'Dokumen kuesioner / output honor' },
+  { value: 'O-H', label: 'O-H (Orang Hari)', desc: 'Transport lokal / perjalanan dinas harian' },
+  { value: 'O-K', label: 'O-K / OKali (Orang Kegiatan)', desc: 'Satuan honor/transport per kegiatan' },
+  { value: 'O-P', label: 'O-P (Orang Paket / Perjalanan)', desc: 'Honor atau perjalanan paket kegiatan' },
+  { value: 'O-B', label: 'O-B (Orang Bulan)', desc: 'Honorarium atau upah bulanan' },
+  { value: 'OJP', label: 'OJP (Orang Jam Pelajaran)', desc: 'Honor pengajar / instruktur pelatihan' },
+  { value: 'O-J', label: 'O-J (Orang Jam)', desc: 'Honor narasumber / moderator per jam' },
+  { value: 'RUTA', label: 'RUTA (Rumah Tangga)', desc: 'Unit sampel survei rumah tangga' },
+  { value: 'Segmen', label: 'Segmen (SGMN)', desc: 'Sampel kerangka area / blok KSA' },
+  { value: 'Blok Sensus', label: 'Blok Sensus (BS)', desc: 'Wilayah tugas pencacahan / pemetaan' },
+  { value: 'Responden', label: 'Responden (RESP)', desc: 'Unit responden wawancara/survei' },
+  { value: 'Sampel', label: 'Sampel', desc: 'Unit sampel usaha / survei khusus' },
+  { value: 'Perusahaan', label: 'Perusahaan', desc: 'Unit direktori / pencacahan perusahaan' },
+  { value: 'Paket', label: 'Paket (PAKET)', desc: 'Pengadaan barang / meeting / jasa paket' },
+  { value: 'Set', label: 'Set / Setel', desc: 'Kelengkapan ATK / seragam / perlengkapan' },
+  { value: 'Unit', label: 'Unit / Buah (EA)', desc: 'Barang modal / peralatan / perangkat' },
+  { value: 'Lembar', label: 'Lembar (LMBR)', desc: 'Cetakan / fotokopi / naskah dokumen' },
+  { value: 'Bulan', label: 'Bulan (BLN)', desc: 'Langganan daya jasa / sewa bulanan' },
+  { value: 'Tahun', label: 'Tahun (THN)', desc: 'Pemeliharaan / kontrak / langganan tahunan' },
+  { value: 'Kali', label: 'Kali', desc: 'Frekuensi penyelenggaraan kegiatan / pengiriman' },
 ];
+
+export const SATUAN_PEKERJAAN_OPTIONS = SATUAN_METADATA_LIST.map((s) => s.value);
 
 export const INITIAL_MITRA_LIST = INITIAL_MITRA_LIST_DATA;
 

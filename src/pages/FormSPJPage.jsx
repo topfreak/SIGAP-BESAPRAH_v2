@@ -27,19 +27,21 @@ import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import { usePok } from '../context/PokContext';
 import { TIM_KERJA_LIST, findAkunConfigByKode, getSyaratDokumenByAkun, getSplitSyaratDokumenByAkun, DOK_PENGADAAN_524114 } from '../lib/seedData';
-import { calculateTaxes, calculateHonorPetugasTaxes } from '../lib/taxEngine';
+import { calculateTaxes, calculateHonorPetugasTaxes, REKANAN_TYPE_CATALOG, getDefaultTaxProfileForAkun, getOrderedRekananOptions } from '../lib/taxEngine';
 import { documentVault, formatFileSize } from '../lib/documentVault';
 import {
   loadMitraList,
   formatBebanAnggaranFromPok,
-  SATUAN_PEKERJAAN_OPTIONS
+  SATUAN_PEKERJAAN_OPTIONS,
+  SATUAN_METADATA_LIST
 } from '../lib/mitraData';
 import { NAMA_BULAN_SINGKAT } from '../lib/pokRpdData';
 import DocumentViewerModal from '../components/common/DocumentViewerModal';
 import SearchableMitraSelect from '../components/common/SearchableMitraSelect';
 import SearchablePegawaiSelect from '../components/common/SearchablePegawaiSelect';
+import SearchableOptionSelect from '../components/common/SearchableOptionSelect';
 import PdfMitraImportModal from '../components/common/PdfMitraImportModal';
-import { parseFormPermintaanPdf } from '../lib/formPermintaanPdfParser';
+import { parseFormPermintaanPdf, normalizeSatuanPdf } from '../lib/formPermintaanPdfParser';
 
 function parseOutputSegments(acc) {
   const parts = String(acc?.outputKode || '').split('.');
@@ -95,6 +97,9 @@ export default function FormSPJPage() {
     sub_jenis: 'Honor Petugas Lapangan / Mitra',
     nominal_bruto: 0,
     rekanan_type: 'toko',
+    rekanan_nama: '',
+    rekanan_npwp: '',
+    rekanan_alamat: '',
     penerima_pns_gol: '',
     is_mitra_non_pns: true,
     has_npwp: true,
@@ -165,6 +170,9 @@ export default function FormSPJPage() {
 
     const startIso = existingEditTx.tanggal_mulai_kegiatan || existingEditTx.tanggal_terima || todayIso;
 
+    const savedProfil = existingEditTx.personel_kegiatan?.profil_rekanan || {};
+    const defaultTaxEdit = getDefaultTaxProfileForAkun(existingEditTx.kode_akun || '521213', existingEditTx.sub_jenis || '');
+
     setFormData(prev => ({
       ...prev,
       uraian_kegiatan: existingEditTx.uraian_kegiatan || '',
@@ -175,6 +183,14 @@ export default function FormSPJPage() {
       kode_akun: existingEditTx.kode_akun || '521213',
       sub_jenis: existingEditTx.sub_jenis || '',
       nominal_bruto: Number(existingEditTx.jumlah_pengeluaran || 0),
+      rekanan_type: savedProfil.rekanan_type || defaultTaxEdit.rekanan_type,
+      rekanan_nama: savedProfil.rekanan_nama || '',
+      rekanan_npwp: savedProfil.rekanan_npwp || '',
+      rekanan_alamat: savedProfil.rekanan_alamat || '',
+      penerima_pns_gol: savedProfil.penerima_pns_gol || '',
+      has_npwp: savedProfil.has_npwp != null ? Boolean(savedProfil.has_npwp) : defaultTaxEdit.has_npwp,
+      is_pkp: savedProfil.is_pkp != null ? Boolean(savedProfil.is_pkp) : defaultTaxEdit.is_pkp,
+      tarif_ppn: savedProfil.tarif_ppn || defaultTaxEdit.tarif_ppn,
       tanggal_mulai_kegiatan: startIso,
       tanggal_selesai_kegiatan: existingEditTx.tanggal_selesai_kegiatan || startIso,
       periode_bulan: existingEditTx.periode_bulan || startIso.slice(0, 7),
@@ -407,6 +423,15 @@ export default function FormSPJPage() {
       if (name === 'tanggal_mulai_kegiatan' && value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
         updated.periode_bulan = value.slice(0, 7);
       }
+      if (name === 'kode_akun' || name === 'sub_jenis') {
+        const nextKode = name === 'kode_akun' ? value : updated.kode_akun;
+        const nextSub = name === 'sub_jenis' ? value : updated.sub_jenis;
+        const prof = getDefaultTaxProfileForAkun(nextKode, nextSub);
+        updated.rekanan_type = prof.rekanan_type;
+        updated.is_pkp = prof.is_pkp;
+        updated.has_npwp = prof.has_npwp;
+        updated.tarif_ppn = prof.tarif_ppn;
+      }
       return updated;
     });
     if (name === 'kode_akun' && /^524/.test(String(value || ''))) {
@@ -484,10 +509,13 @@ export default function FormSPJPage() {
       setBulkHargaSatuan(Number(itemDetail.hargaSatuan));
     }
     if (itemDetail?.satuan) {
-      setBulkSatuan(isTransportAkun && /^OK$/i.test(itemDetail.satuan) ? 'O-H' : itemDetail.satuan);
+      const normalizedSat = normalizeSatuanPdf(itemDetail.satuan);
+      setBulkSatuan(isTransportAkun && /^O-?K$/i.test(normalizedSat) ? 'O-H' : normalizedSat);
     } else if (isTransportAkun) {
       setBulkSatuan('O-H');
     }
+
+    const defaultTax = getDefaultTaxProfileForAkun(acc.kodeAkun, defaultSubJenis, matchingMak?.kategori || '');
 
     setFormData(prev => ({
       ...prev,
@@ -500,6 +528,11 @@ export default function FormSPJPage() {
       tim_kerja: acc.timKerja || prev.tim_kerja,
       uraian_kegiatan: `${acc.outputNama} — ${detailDesk}`,
       jenis_peran_petugas: autoRoleMode,
+      rekanan_type: defaultTax.rekanan_type,
+      is_pkp: defaultTax.is_pkp,
+      has_npwp: defaultTax.has_npwp,
+      tarif_ppn: defaultTax.tarif_ppn,
+      penerima_pns_gol: '',
       non_petugas_volume: volDefault,
       non_petugas_satuan: itemDetail?.satuan || 'Paket',
       non_petugas_harga_satuan: hrgDefault,
@@ -917,6 +950,26 @@ export default function FormSPJPage() {
         pj: { nip: formData.pj_kegiatan_nip, nama: pj?.nama || currentUser?.nama },
         pengawas: { id: formData.pj_kegiatan_nip, nama: firstPml },
         jenis_peran_petugas: peranLabel,
+        profil_rekanan: {
+          rekanan_type: formData.rekanan_type,
+          rekanan_label: REKANAN_TYPE_CATALOG.find(o => o.value === formData.rekanan_type)?.label || formData.rekanan_type,
+          rekanan_nama: formData.rekanan_nama?.trim() || '',
+          rekanan_npwp: formData.rekanan_npwp?.trim() || '',
+          rekanan_alamat: formData.rekanan_alamat?.trim() || '',
+          is_pkp: Boolean(formData.is_pkp),
+          has_npwp: Boolean(formData.has_npwp),
+          tarif_ppn: formData.tarif_ppn || '11',
+          penerima_pns_gol: formData.penerima_pns_gol || '',
+          rincian_pajak: {
+            dpp: taxResult.dpp || 0,
+            ppn: taxResult.ppn || 0,
+            pph21: taxResult.pph21 || 0,
+            pph22: taxResult.pph22 || 0,
+            pph23: taxResult.pph23 || 0,
+            pph4_2: taxResult.pph4_2 || 0,
+            meterai: taxResult.meterai || 0,
+          },
+        },
         petugas_lapangan: formData.petugas_lapangan.map(p => {
           const taxDetail = taxResult.details?.find(d => d.uid === p.uid);
           if (!taxDetail) return p;
@@ -1610,15 +1663,22 @@ export default function FormSPJPage() {
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-amber-950 mb-1">Satuan</label>
-                    <select
+                    <SearchableOptionSelect
+                      options={SATUAN_METADATA_LIST.map(s => ({
+                        value: s.value,
+                        label: s.label,
+                        selectedLabel: s.value,
+                        description: s.desc,
+                        badge: s.value,
+                        badgeTone: 'purple'
+                      }))}
                       value={bulkSatuan}
-                      onChange={(e) => setBulkSatuan(e.target.value)}
-                      className="w-full px-2.5 py-1.5 bg-white border border-amber-300 rounded-lg font-semibold"
-                    >
-                      {SATUAN_PEKERJAAN_OPTIONS.map(sat => (
-                        <option key={sat} value={sat}>{sat}</option>
-                      ))}
-                    </select>
+                      onChange={(val) => setBulkSatuan(val || 'Dokumen')}
+                      searchPlaceholder="Cari satuan (DOK, OH, OK, OP, OB, Paket...)"
+                      entityNoun="satuan"
+                      triggerClassName="bg-white border border-amber-300 py-1.5"
+                      accent="purple"
+                    />
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-amber-950 mb-1">Harga Satuan (Rp)</label>
@@ -1965,49 +2025,54 @@ export default function FormSPJPage() {
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
                     Sub-Jenis Syarat Dokumen Akun {currentAccount.kode}
                   </label>
-                  <select
-                    name="sub_jenis"
+                  <SearchableOptionSelect
+                    options={currentAccount.subJenis.map(sj => ({
+                      value: sj,
+                      label: sj,
+                      badge: `Akun ${currentAccount.kode}`,
+                      badgeTone: 'purple'
+                    }))}
                     value={formData.sub_jenis}
-                    onChange={handleInputChange}
-                    className="w-full px-3.5 py-2.5 bg-purple-50/40 border border-purple-200 rounded-xl text-xs font-medium text-slate-800"
-                  >
-                    {currentAccount.subJenis.map(sj => (
-                      <option key={sj} value={sj}>{sj}</option>
-                    ))}
-                  </select>
+                    onChange={(val) => handleInputChange({ target: { name: 'sub_jenis', value: val } })}
+                    searchPlaceholder="Cari sub-jenis dokumen..."
+                    entityNoun="sub-jenis"
+                    triggerClassName="bg-purple-50/40 border border-purple-200 py-2"
+                    accent="purple"
+                  />
                 </div>
               )}
 
               {currentAccount.kategori === 'Honor' ? (
                 <div className="p-4 rounded-2xl bg-purple-50/50 border border-purple-150 space-y-3 text-xs">
-                  <p className="font-bold text-purple-900">Karakteristik Penerima Honor (PPh Pasal 21):</p>
+                  <p className="font-bold text-purple-900">Profil Penerima &amp; Karakteristik Pajak Honor (PPh Pasal 21):</p>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                       Skema Pengenaan PPh 21:
                     </label>
-                    <select
-                      name="penerima_pns_gol"
+                    <SearchableOptionSelect
+                      options={
+                        formData.petugas_lapangan.length > 0
+                          ? [
+                              { value: '', label: 'Otomatis Sesuai Profil Petugas', badge: 'Rekomendasi', badgeTone: 'emerald', description: 'PNS sesuai golongan & Mitra/PPPK Rp 0 s.d. PTKP Rp 4,5 jt/bln' },
+                              { value: 'MITRA', label: 'Semua Mitra / Non-PNS', badge: 'PTKP 4,5 Jt/bln', badgeTone: 'purple', description: 'Pajak Rp 0 selama akumulasi <= PTKP Rp 4.500.000/org/bln' },
+                              { value: 'IV', label: 'Paksa PNS Golongan IV', badge: 'PPh 21 Final 15%', badgeTone: 'rose', description: 'Pemotongan langsung 15% dari honor bruto' },
+                              { value: 'III', label: 'Paksa PNS Golongan III', badge: 'PPh 21 Final 5%', badgeTone: 'amber', description: 'Pemotongan langsung 5% dari honor bruto' },
+                              { value: 'II', label: 'Paksa PNS Golongan II / I', badge: 'Tarif 0%', badgeTone: 'emerald', description: 'Tidak dikenakan pemotongan PPh Pasal 21' },
+                            ]
+                          : [
+                              { value: '', label: 'Mitra / Non-PNS', badge: 'PTKP 4,5 Jt/bln', badgeTone: 'purple', description: 'Rp 0 s.d. PTKP Rp 4,5 jt/org/bln; > PTKP 5%/6%' },
+                              { value: 'IV', label: 'PNS Golongan IV', badge: 'PPh 21 Final 15%', badgeTone: 'rose', description: 'Tarif final 15% x penghasilan bruto' },
+                              { value: 'III', label: 'PNS Golongan III', badge: 'PPh 21 Final 5%', badgeTone: 'amber', description: 'Tarif final 5% x penghasilan bruto' },
+                              { value: 'II', label: 'PNS Golongan II / I', badge: 'Tarif 0%', badgeTone: 'emerald', description: 'Bebas pemotongan PPh Pasal 21 (0%)' },
+                            ]
+                      }
                       value={formData.penerima_pns_gol}
-                      onChange={handleInputChange}
-                      className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl text-xs"
-                    >
-                      {formData.petugas_lapangan.length > 0 ? (
-                        <>
-                          <option value="">Otomatis Sesuai Profil Petugas (Rekomendasi)</option>
-                          <option value="MITRA">Semua Mitra / Non-PNS (Rp 0 s.d. PTKP Rp 4,5 jt/org/bln)</option>
-                          <option value="IV">Paksa PNS Golongan IV (Langsung 15%)</option>
-                          <option value="III">Paksa PNS Golongan III (Langsung 5%)</option>
-                          <option value="II">Paksa PNS Golongan II / I (0%)</option>
-                        </>
-                      ) : (
-                        <>
-                          <option value="">Mitra / Non-PNS (Rp 0 s.d. PTKP Rp 4,5 jt/bln; &gt; PTKP 5%/6%)</option>
-                          <option value="IV">PNS Golongan IV (PPh 21 Final 15%)</option>
-                          <option value="III">PNS Golongan III (PPh 21 Final 5%)</option>
-                          <option value="II">PNS Golongan II / I (PPh 21 Final 0%)</option>
-                        </>
-                      )}
-                    </select>
+                      onChange={(val) => handleInputChange({ target: { name: 'penerima_pns_gol', value: val } })}
+                      searchPlaceholder="Cari golongan atau skema PPh 21..."
+                      entityNoun="skema PPh 21"
+                      triggerClassName="bg-white border border-purple-200"
+                      accent="purple"
+                    />
                     <p className="text-[10px] text-slate-500 mt-1">
                       Selain Mitra/Non-PNS (PNS Gol III &amp; IV) langsung dikenakan PPh 21 (5% / 15%). Mitra/Non-PNS dikenakan <strong>Rp 0</strong> selama akumulasi honor sebulan masih &le; PTKP Rp 4.500.000/orang.
                     </p>
@@ -2023,10 +2088,41 @@ export default function FormSPJPage() {
                     <span className="text-xs text-slate-700">Penerima memiliki NPWP / NIK Terverifikasi (5% vs 6% bila &gt; PTKP)</span>
                   </label>
 
+                  {formData.petugas_lapangan.length === 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-purple-200/70">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Nama Penerima / Kelompok Honor (Opsional)
+                        </label>
+                        <input
+                          type="text"
+                          name="rekanan_nama"
+                          value={formData.rekanan_nama}
+                          onChange={handleInputChange}
+                          placeholder="Misal: Narasumber / Tim Pengolah"
+                          className="w-full px-3 py-1.5 bg-white border border-purple-200 rounded-xl text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          NPWP / NIK Penerima (Opsional)
+                        </label>
+                        <input
+                          type="text"
+                          name="rekanan_npwp"
+                          value={formData.rekanan_npwp}
+                          onChange={handleInputChange}
+                          placeholder="15/16 digit NPWP atau NIK"
+                          className="w-full px-3 py-1.5 bg-white border border-purple-200 rounded-xl text-xs font-mono"
+                        />
+                      </div>
+                    </div>
+                  )}
+
                   {taxResult.details && taxResult.details.length > 0 && (
                     <div className="pt-2 border-t border-purple-200/70 space-y-1.5">
                       <p className="text-[11px] font-bold text-purple-900">
-                        Rincian PPh 21 Per Penerima ({taxResult.details.length} orang):
+                        Rincian PPh 21 Per Penerima ({taxResult.details.length} baris):
                       </p>
                       <div className="max-h-48 overflow-y-auto rounded-xl border border-purple-200 bg-white divide-y divide-purple-50">
                         {taxResult.details.map((d, idx) => (
@@ -2063,48 +2159,194 @@ export default function FormSPJPage() {
                     </div>
                   )}
                 </div>
-              ) : (
+              ) : (String(formData.kode_akun || '').startsWith('51') || currentAccount.kategori === 'Belanja Pegawai') ? (
                 <div className="p-4 rounded-2xl bg-purple-50/50 border border-purple-150 space-y-3 text-xs">
-                  <p className="font-bold text-purple-900">Profil Rekanan & Pajak:</p>
+                  <p className="font-bold text-purple-900">Profil Penerima &amp; Pajak Belanja Pegawai ASN (Akun {formData.kode_akun}):</p>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                      Tipe Rekanan / Transaksi:
+                      Skema PPh Pasal 21 Belanja Pegawai:
                     </label>
-                    <select
-                      name="rekanan_type"
-                      value={formData.rekanan_type}
-                      onChange={handleInputChange}
-                      className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl text-xs"
-                    >
-                      <option value="toko">Toko / Penjual Barang (PPh 22)</option>
-                      <option value="catering">Katering Makanan / Konsumsi (Pajak Daerah PB1 / PPh 23)</option>
-                      <option value="jasa">Penyedia Jasa Lainnya / Servis (PPh 23)</option>
-                      <option value="sewa">Sewa Kendaraan / Gedung (PPh 23 / PPh 4(2))</option>
-                    </select>
+                    <SearchableOptionSelect
+                      options={[
+                        { value: '', label: 'Gaji Induk / Tunjangan Kinerja DTP APBN', badge: 'Potongan SPJ Rp 0', badgeTone: 'emerald', description: 'Pemotongan PPh 21 mengikuti daftar gaji/GPP DTP APBN' },
+                        { value: 'IV', label: 'Uang Makan / Lembur — PNS Golongan IV', badge: 'PPh 21 Final 15%', badgeTone: 'rose', description: 'Pemotongan PPh Pasal 21 Final 15% dari bruto' },
+                        { value: 'III', label: 'Uang Makan / Lembur — PNS Golongan III', badge: 'PPh 21 Final 5%', badgeTone: 'amber', description: 'Pemotongan PPh Pasal 21 Final 5% dari bruto' },
+                        { value: 'II', label: 'Uang Makan / Lembur — PNS Golongan I & II', badge: 'Tarif 0%', badgeTone: 'emerald', description: 'Bebas pemotongan PPh Pasal 21 (0%)' },
+                      ]}
+                      value={formData.penerima_pns_gol}
+                      onChange={(val) => handleInputChange({ target: { name: 'penerima_pns_gol', value: val } })}
+                      searchPlaceholder="Cari golongan ASN atau skema belanja pegawai..."
+                      entityNoun="skema pegawai"
+                      triggerClassName="bg-white border border-purple-200"
+                      accent="purple"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Kelompok Penerima / Daftar GPP
+                      </label>
+                      <input
+                        type="text"
+                        name="rekanan_nama"
+                        value={formData.rekanan_nama}
+                        onChange={handleInputChange}
+                        placeholder="Misal: PNS & PPPK BPS Kab. Sambas"
+                        className="w-full px-3 py-1.5 bg-white border border-purple-200 rounded-xl text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Keterangan / Nomor Daftar (Opsional)
+                      </label>
+                      <input
+                        type="text"
+                        name="rekanan_alamat"
+                        value={formData.rekanan_alamat}
+                        onChange={handleInputChange}
+                        placeholder="Bulan / Referensi GPP"
+                        className="w-full px-3 py-1.5 bg-white border border-purple-200 rounded-xl text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-4 rounded-2xl bg-purple-50/50 border border-purple-150 space-y-3 text-xs">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <p className="font-bold text-purple-900">
+                      {(formData.kode_akun === '524111' || formData.kode_akun === '524113' || currentAccount.kategori === 'Transport')
+                        ? 'Profil Rekanan / Pelaksana Transport & Pajak:'
+                        : `Profil Rekanan & Pajak (${currentAccount.kategori}):`}
+                    </p>
+                    {formData.petugas_lapangan.length > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-bold">
+                        {formData.petugas_lapangan.length} Pelaksana Terdaftar (Step 1)
+                      </span>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-4">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        name="is_pkp"
-                        checked={formData.is_pkp}
-                        onChange={handleInputChange}
-                        className="rounded text-purple-600"
-                      />
-                      <span>Pengusaha Kena Pajak (PKP)</span>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Tipe Rekanan / Skema Perpajakan Transaksi:
                     </label>
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        name="has_npwp"
-                        checked={formData.has_npwp}
-                        onChange={handleInputChange}
-                        className="rounded text-purple-600"
-                      />
-                      <span>Memiliki NPWP</span>
-                    </label>
+                    <SearchableOptionSelect
+                      options={getOrderedRekananOptions(formData.kode_akun).map(opt => ({
+                        value: opt.value,
+                        label: opt.label,
+                        badge: opt.taxBadge,
+                        badgeTone: opt.badgeTone,
+                        isRecommended: opt.isRecommendedGroup,
+                        group: opt.group,
+                        description: opt.description
+                      }))}
+                      value={formData.rekanan_type}
+                      onChange={(val) => handleInputChange({ target: { name: 'rekanan_type', value: val } })}
+                      searchPlaceholder="Ketik nama rekanan, jenis transaksi, atau tarif PPh/PPN..."
+                      entityNoun="skema rekanan"
+                      triggerClassName="bg-white border border-purple-200"
+                      accent="purple"
+                    />
                   </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        {formData.rekanan_type === 'perjadin_perorangan'
+                          ? 'Nama Pelaksana / Koordinator (Opsional)'
+                          : 'Nama Rekanan / Penyedia / Hotel / Toko'}
+                      </label>
+                      <input
+                        type="text"
+                        name="rekanan_nama"
+                        value={formData.rekanan_nama}
+                        onChange={handleInputChange}
+                        placeholder={
+                          formData.rekanan_type === 'perjadin_perorangan'
+                            ? (formData.petugas_lapangan.length > 0 ? 'Sesuai daftar petugas di Step 1' : 'Nama pegawai / mitra pelaksana')
+                            : formData.rekanan_type === 'hotel_penginapan' || formData.rekanan_type === 'paket_meeting'
+                            ? 'Misal: Hotel Mahkota / Pantura Jaya'
+                            : formData.rekanan_type === 'kurir'
+                            ? 'Misal: PT. Pos Indonesia / JNE'
+                            : formData.rekanan_type === 'daya_jasa'
+                            ? 'Misal: PT. PLN (Persero) / PDAM / Telkom'
+                            : 'Misal: CV. Sambas Jaya / Toko Mitra'
+                        }
+                        className="w-full px-3 py-1.5 bg-white border border-purple-200 rounded-xl text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        NPWP / NIK Rekanan (Opsional)
+                      </label>
+                      <input
+                        type="text"
+                        name="rekanan_npwp"
+                        value={formData.rekanan_npwp}
+                        onChange={handleInputChange}
+                        placeholder="Nomor NPWP (15/16 digit) atau NIK"
+                        className="w-full px-3 py-1.5 bg-white border border-purple-200 rounded-xl text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      Alamat / Lokasi Tujuan / Keterangan Rekanan (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      name="rekanan_alamat"
+                      value={formData.rekanan_alamat}
+                      onChange={handleInputChange}
+                      placeholder="Misal: Jl. Pembangunan, Kab. Sambas / Kec. Tujuan"
+                      className="w-full px-3 py-1.5 bg-white border border-purple-200 rounded-xl text-xs"
+                    />
+                  </div>
+
+                  {(formData.rekanan_type === 'kurir' || formData.kode_akun === '521114') && (
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Tarif PPN Jasa Pengiriman:
+                      </label>
+                      <SearchableOptionSelect
+                        options={[
+                          { value: '1', label: 'Besaran Tertentu Jasa Pengiriman / Pos', badge: 'PPN 1,1%', badgeTone: 'purple', description: 'Sesuai PMK 71/PMK.03/2022 untuk jasa kurir & pos' },
+                          { value: '11', label: 'Tarif Umum PPN', badge: 'PPN 11%', badgeTone: 'indigo', description: 'Pengenaan tarif PPN standar 11% x DPP' },
+                        ]}
+                        value={formData.tarif_ppn}
+                        onChange={(val) => handleInputChange({ target: { name: 'tarif_ppn', value: val } })}
+                        searchPlaceholder="Cari tarif PPN pengiriman..."
+                        entityNoun="tarif PPN"
+                        triggerClassName="bg-white border border-purple-200"
+                        accent="purple"
+                      />
+                    </div>
+                  )}
+
+                  {!['perjadin_perorangan', 'tiket_transport', 'hotel_penginapan', 'daya_jasa', 'usaha_kecil_non_pkp'].includes(formData.rekanan_type) && (
+                    <div className="flex flex-wrap items-center gap-4 pt-1">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          name="is_pkp"
+                          checked={formData.is_pkp}
+                          onChange={handleInputChange}
+                          className="rounded text-purple-600"
+                        />
+                        <span>Pengusaha Kena Pajak (PKP — PPN)</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          name="has_npwp"
+                          checked={formData.has_npwp}
+                          onChange={handleInputChange}
+                          className="rounded text-purple-600"
+                        />
+                        <span>Memiliki NPWP (Tarif Normal vs Non-NPWP 2×)</span>
+                      </label>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -2118,9 +2360,15 @@ export default function FormSPJPage() {
                   <span className="text-purple-200">Jumlah Bruto:</span>
                   <span className="font-mono font-bold">Rp {taxResult.bruto.toLocaleString('id-ID')}</span>
                 </div>
+                {taxResult.dpp > 0 && taxResult.dpp !== taxResult.bruto && (
+                  <div className="flex justify-between py-1 text-purple-200">
+                    <span>Dasar Pengenaan Pajak (DPP):</span>
+                    <span className="font-mono">Rp {taxResult.dpp.toLocaleString('id-ID')}</span>
+                  </div>
+                )}
                 {taxResult.ppn > 0 && (
                   <div className="flex justify-between py-1 text-purple-200">
-                    <span>PPN (11%):</span>
+                    <span>PPN ({formData.tarif_ppn === '1' || formData.rekanan_type === 'kurir' ? '1,1%' : '11%'}):</span>
                     <span className="font-mono">Rp {taxResult.ppn.toLocaleString('id-ID')}</span>
                   </div>
                 )}
@@ -2142,6 +2390,12 @@ export default function FormSPJPage() {
                     <span className="font-mono">- Rp {taxResult.pph23.toLocaleString('id-ID')}</span>
                   </div>
                 )}
+                {taxResult.pph4_2 > 0 && (
+                  <div className="flex justify-between py-1 text-amber-300">
+                    <span>PPh Final Pasal 4(2):</span>
+                    <span className="font-mono">- Rp {taxResult.pph4_2.toLocaleString('id-ID')}</span>
+                  </div>
+                )}
                 <div className="flex justify-between py-1.5 border-t border-purple-800 text-rose-300">
                   <span>Total Potongan Pajak:</span>
                   <span className="font-mono font-bold">- Rp {taxResult.totalPotongan.toLocaleString('id-ID')}</span>
@@ -2151,6 +2405,11 @@ export default function FormSPJPage() {
                   <span className="font-mono text-base">Rp {taxResult.netto.toLocaleString('id-ID')}</span>
                 </div>
               </div>
+              {taxResult.meterai > 0 && (
+                <div className="px-3 py-1.5 rounded-xl bg-amber-400/20 border border-amber-300/30 text-[11px] text-amber-200 font-semibold">
+                  Wajib Bea Meterai Rp 10.000 (transaksi &gt; Rp 5.000.000)
+                </div>
+              )}
               {taxResult.notes && taxResult.notes.length > 0 && (
                 <div className="text-[10px] text-purple-200 space-y-0.5 pt-2 border-t border-purple-800/60">
                   {taxResult.notes.map((n, i) => (
