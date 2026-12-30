@@ -3,6 +3,7 @@ import { useAuth } from './AuthContext';
 import { INITIAL_POK_ACCOUNTS, INITIAL_RKK_METADATA } from '../lib/pokRpdData';
 import { mergeImportedPokAccounts } from '../lib/rkkSaktiParser';
 import { getRpdReminderStatus } from '../lib/rpdReminder';
+import { DEFAULT_ACTIVE_YEAR, extractYear, getPokAccountYear } from '../lib/fiscalYear';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import {
   fetchPokCloud,
@@ -19,8 +20,34 @@ const STORAGE_KEYS = {
   bosCutoff: 'sigap_bos_cutoff_v1'
 };
 
+function buildEmptyMetadataForYear(year, baseMeta = {}) {
+  return {
+    satker_kode: baseMeta?.satker_kode || INITIAL_RKK_METADATA.satker_kode || '428392',
+    satker_nama: baseMeta?.satker_nama || INITIAL_RKK_METADATA.satker_nama || 'BPS Kabupaten Sambas',
+    tahun_anggaran: Number(year),
+    total_pagu_satker: 0,
+    total_realisasi_awal: 0,
+    total_akun: 0,
+    sumber_import: `Belum ada RKK / POK diimport untuk Tahun Anggaran ${year}`,
+    last_updated: null
+  };
+}
+
+function getMetadataForYear(metadataStore, year) {
+  const numYear = Number(year || DEFAULT_ACTIVE_YEAR);
+  if (metadataStore?.by_year && metadataStore.by_year[String(numYear)]) {
+    return metadataStore.by_year[String(numYear)];
+  }
+  const rootYear = Number(metadataStore?.tahun_anggaran || DEFAULT_ACTIVE_YEAR);
+  if (rootYear === numYear && metadataStore && typeof metadataStore === 'object') {
+    const { by_year, bos_cutoff_by_year, ...flatMeta } = metadataStore;
+    return flatMeta;
+  }
+  return buildEmptyMetadataForYear(numYear, metadataStore);
+}
+
 export function PokProvider({ children }) {
-  const { transactions, markTransactionsSyncedToBos } = useAuth();
+  const { transactions, markTransactionsSyncedToBos, selectedYear } = useAuth();
 
   // Tanggal Cut-Off Sinkronisasi BOS (mencegah double counting SPJ lama setelah upload realisasi BOS)
   const [bosSyncCutoffDate, setBosSyncCutoffDate] = useState(() => {
@@ -31,8 +58,8 @@ export function PokProvider({ children }) {
     }
   });
 
-  // State Metadata RKK SAKTI
-  const [metadata, setMetadata] = useState(() => {
+  // State Metadata RKK SAKTI (mendukung isolasi per Tahun Anggaran di metadata.by_year)
+  const [metadataStore, setMetadataStore] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.metadata);
       if (saved) return JSON.parse(saved);
@@ -40,8 +67,13 @@ export function PokProvider({ children }) {
     return INITIAL_RKK_METADATA;
   });
 
-  // State Akun POK & Target RPD 12 Bulan
-  const [rawPokAccounts, setRawPokAccounts] = useState(() => {
+  // Metadata aktif untuk Tahun Anggaran terpilih
+  const metadata = useMemo(() => {
+    return getMetadataForYear(metadataStore, selectedYear);
+  }, [metadataStore, selectedYear]);
+
+  // State seluruh Akun POK lintas tahun (setiap akun memiliki tahun_anggaran; akun legacy = 2026)
+  const [allPokAccounts, setAllPokAccounts] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.accounts);
       if (saved) {
@@ -49,8 +81,19 @@ export function PokProvider({ children }) {
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
     } catch (e) { }
-    return INITIAL_POK_ACCOUNTS;
+    return INITIAL_POK_ACCOUNTS.map(acc => ({ ...acc, tahun_anggaran: DEFAULT_ACTIVE_YEAR }));
   });
+
+  // Akun POK yang hanya termasuk dalam Tahun Anggaran terpilih
+  const rawPokAccounts = useMemo(() => {
+    return allPokAccounts.filter(acc => getPokAccountYear(acc) === selectedYear);
+  }, [allPokAccounts, selectedYear]);
+
+  const activeBosSyncCutoffDate = useMemo(() => {
+    const mapCutoff = metadataStore?.bos_cutoff_by_year?.[String(selectedYear)];
+    if (typeof mapCutoff === 'string') return mapCutoff;
+    return selectedYear === DEFAULT_ACTIVE_YEAR ? bosSyncCutoffDate : '';
+  }, [metadataStore, selectedYear, bosSyncCutoffDate]);
 
   // Status Konfirmasi Pemutakhiran RPD per Triwulan (Pengingat 3-bulanan)
   const [rpdConfirmedMap, setRpdConfirmedMap] = useState(() => {
@@ -64,14 +107,14 @@ export function PokProvider({ children }) {
   // Simpan perubahan ke localStorage
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.metadata, JSON.stringify(metadata));
-      localStorage.setItem(STORAGE_KEYS.accounts, JSON.stringify(rawPokAccounts));
+      localStorage.setItem(STORAGE_KEYS.metadata, JSON.stringify(metadataStore));
+      localStorage.setItem(STORAGE_KEYS.accounts, JSON.stringify(allPokAccounts));
       localStorage.setItem(STORAGE_KEYS.rpdConfirmed, JSON.stringify(rpdConfirmedMap));
       localStorage.setItem(STORAGE_KEYS.bosCutoff, bosSyncCutoffDate || '');
     } catch (e) {
       console.error('Gagal menyimpan data POK ke localStorage:', e);
     }
-  }, [metadata, rawPokAccounts, rpdConfirmedMap, bosSyncCutoffDate]);
+  }, [metadataStore, allPokAccounts, rpdConfirmedMap, bosSyncCutoffDate]);
 
   // Hidrasi awal POK & RPD dari Supabase PostgreSQL
   const refreshPokFromCloud = useCallback(async () => {
@@ -80,17 +123,17 @@ export function PokProvider({ children }) {
       const cloud = await fetchPokCloud();
       if (!cloud) return false;
       if (cloud.metadataRow) {
-        if (cloud.metadataRow.metadata) setMetadata(cloud.metadataRow.metadata);
+        if (cloud.metadataRow.metadata) setMetadataStore(cloud.metadataRow.metadata);
         if (cloud.metadataRow.rpd_confirmed) setRpdConfirmedMap(cloud.metadataRow.rpd_confirmed);
         if (typeof cloud.metadataRow.bos_cutoff_date === 'string') setBosSyncCutoffDate(cloud.metadataRow.bos_cutoff_date);
       } else {
-        upsertPokMetadataCloud(metadata, rpdConfirmedMap, bosSyncCutoffDate);
+        upsertPokMetadataCloud(metadataStore, rpdConfirmedMap, bosSyncCutoffDate);
       }
 
       if (cloud.accounts.length > 0) {
-        setRawPokAccounts(cloud.accounts);
-      } else if (rawPokAccounts.length > 0) {
-        await upsertPokAccountsCloud(rawPokAccounts, false);
+        setAllPokAccounts(cloud.accounts);
+      } else if (allPokAccounts.length > 0) {
+        await upsertPokAccountsCloud(allPokAccounts, false);
       }
       return true;
     } catch (e) {
@@ -119,15 +162,15 @@ export function PokProvider({ children }) {
       }
     };
     setRpdConfirmedMap(nextMap);
-    upsertPokMetadataCloud(metadata, nextMap, bosSyncCutoffDate);
-  }, [rpdReminderStatus.currentQuarterKey, rpdConfirmedMap, metadata, bosSyncCutoffDate]);
+    upsertPokMetadataCloud(metadataStore, nextMap, bosSyncCutoffDate);
+  }, [rpdReminderStatus.currentQuarterKey, rpdConfirmedMap, metadataStore, bosSyncCutoffDate]);
 
   const clearQuarterlyRpdConfirmation = useCallback((quarterKey) => {
     const nextMap = { ...rpdConfirmedMap };
     delete nextMap[quarterKey];
     setRpdConfirmedMap(nextMap);
-    upsertPokMetadataCloud(metadata, nextMap, bosSyncCutoffDate);
-  }, [rpdConfirmedMap, metadata, bosSyncCutoffDate]);
+    upsertPokMetadataCloud(metadataStore, nextMap, bosSyncCutoffDate);
+  }, [rpdConfirmedMap, metadataStore, bosSyncCutoffDate]);
 
   /**
    * KONEKSI REAL-TIME: Sinkronkan RKK SAKTI dengan transaksi SPJ SIGAP BESAPRAH
@@ -159,7 +202,7 @@ export function PokProvider({ children }) {
             const dateStr = tx.tanggal_sp2d || tx.tanggal_proses || tx.tanggal_terima || '';
             // ANTI DOUBLE-COUNTING: Lewati SPJ yang sudah ditandai tersinkron dengan laporan BOS
             const isAlreadySyncedBos = Boolean(tx.sudah_sinkron_bos) ||
-              (bosSyncCutoffDate && dateStr && dateStr <= bosSyncCutoffDate);
+              (activeBosSyncCutoffDate && dateStr && dateStr <= activeBosSyncCutoffDate);
             if (isAlreadySyncedBos) {
               return;
             }
@@ -206,7 +249,7 @@ export function PokProvider({ children }) {
         persenSerapan
       };
     });
-  }, [rawPokAccounts, transactions]);
+  }, [rawPokAccounts, transactions, activeBosSyncCutoffDate]);
 
   /**
    * Kalkulasi Agregat Satker, 12 Bulan, Triwulanan (TW I-IV), dan Deviasi IKPA
@@ -319,75 +362,145 @@ export function PokProvider({ children }) {
     const { hasMonthlyRpd = false, isNewFiscalYear = false, newYearMode = 'empty' } = opts;
 
     if (Array.isArray(newAccounts) && newAccounts.length > 0) {
-      const baselineForMerge = rawPokAccounts.length >= INITIAL_POK_ACCOUNTS.length
-        ? rawPokAccounts
-        : INITIAL_POK_ACCOUNTS;
-      const { accounts: merged, matchedCount } = mergeImportedPokAccounts(
-        newAccounts,
+      const targetYear = extractYear(newMetadata?.tahun_anggaran) || selectedYear;
+      const scopedIncoming = newAccounts.map(acc => {
+        const rawId = String(acc.id || '');
+        const scopedId = targetYear === DEFAULT_ACTIVE_YEAR || rawId.startsWith(`${targetYear}::`)
+          ? rawId
+          : `${targetYear}::${rawId}`;
+        return {
+          ...acc,
+          id: scopedId,
+          tahun_anggaran: targetYear
+        };
+      });
+
+      const existingYearAccounts = allPokAccounts.filter(acc => getPokAccountYear(acc) === targetYear);
+      const baselineForMerge = existingYearAccounts.length > 0
+        ? existingYearAccounts
+        : (targetYear === DEFAULT_ACTIVE_YEAR ? INITIAL_POK_ACCOUNTS.map(a => ({ ...a, tahun_anggaran: DEFAULT_ACTIVE_YEAR })) : []);
+
+      const { accounts: mergedYearAccounts, matchedCount } = mergeImportedPokAccounts(
+        scopedIncoming,
         baselineForMerge,
         { hasMonthlyRpd, isNewFiscalYear, newYearMode }
       );
-      setRawPokAccounts(merged);
 
-      let nextCutoff = bosSyncCutoffDate;
-      // Jika sinkronisasi membawa data realisasi 12 bulan BOS atau mulai tahun baru, tetapkan cut-off anti double-count
-      if (hasMonthlyRpd || isNewFiscalYear) {
-        nextCutoff = new Date().toISOString().split('T')[0];
-        setBosSyncCutoffDate(nextCutoff);
-        if (markTransactionsSyncedToBos) markTransactionsSyncedToBos(nextCutoff);
-      }
+      const finalYearAccounts = mergedYearAccounts.map(acc => ({
+        ...acc,
+        tahun_anggaran: targetYear
+      }));
+      const preservedOtherYears = allPokAccounts.filter(acc => getPokAccountYear(acc) !== targetYear);
+      const nextAllAccounts = [...preservedOtherYears, ...finalYearAccounts];
+      setAllPokAccounts(nextAllAccounts);
 
-      const nextMeta = {
-        ...metadata,
+      const prevYearMeta = getMetadataForYear(metadataStore, targetYear);
+      const nextYearMeta = {
+        ...prevYearMeta,
         ...newMetadata,
+        tahun_anggaran: targetYear,
+        total_akun: finalYearAccounts.length,
         sumber_import: isNewFiscalYear
           ? `${newMetadata?.sumber_import || 'RKK Tahun Baru'} • Mode Tahun Baru (${newYearMode})`
           : !hasMonthlyRpd && matchedCount > 0
             ? `${newMetadata?.sumber_import || 'Import RKK SAKTI'} • Smart Merge RPD 12 Bln (${matchedCount} akun)`
-            : (newMetadata?.sumber_import || metadata.sumber_import)
+            : (newMetadata?.sumber_import || prevYearMeta.sumber_import)
       };
-      setMetadata(nextMeta);
-      upsertPokMetadataCloud(nextMeta, rpdConfirmedMap, nextCutoff);
-      upsertPokAccountsCloud(merged, true);
+
+      const nextCutoffForYear = (hasMonthlyRpd || isNewFiscalYear)
+        ? new Date().toISOString().split('T')[0]
+        : (metadataStore?.bos_cutoff_by_year?.[String(targetYear)] ?? (targetYear === DEFAULT_ACTIVE_YEAR ? bosSyncCutoffDate : ''));
+
+      if (hasMonthlyRpd || isNewFiscalYear) {
+        if (targetYear === DEFAULT_ACTIVE_YEAR) setBosSyncCutoffDate(nextCutoffForYear);
+        if (markTransactionsSyncedToBos) markTransactionsSyncedToBos(nextCutoffForYear, targetYear);
+      }
+
+      const existingByYear = { ...(metadataStore?.by_year || {}) };
+      if (!existingByYear[String(DEFAULT_ACTIVE_YEAR)] && Number(metadataStore?.tahun_anggaran || DEFAULT_ACTIVE_YEAR) === DEFAULT_ACTIVE_YEAR) {
+        existingByYear[String(DEFAULT_ACTIVE_YEAR)] = getMetadataForYear(metadataStore, DEFAULT_ACTIVE_YEAR);
+      }
+      existingByYear[String(targetYear)] = nextYearMeta;
+
+      const nextMetaStore = {
+        ...(targetYear === DEFAULT_ACTIVE_YEAR ? { ...metadataStore, ...nextYearMeta } : metadataStore),
+        by_year: existingByYear,
+        bos_cutoff_by_year: {
+          ...(metadataStore?.bos_cutoff_by_year || {}),
+          ...(nextCutoffForYear ? { [String(targetYear)]: nextCutoffForYear } : {})
+        }
+      };
+
+      setMetadataStore(nextMetaStore);
+      upsertPokMetadataCloud(nextMetaStore, rpdConfirmedMap, targetYear === DEFAULT_ACTIVE_YEAR ? nextCutoffForYear : bosSyncCutoffDate);
+      upsertPokAccountsCloud(nextAllAccounts, true);
       return true;
     }
     return false;
-  }, [rawPokAccounts, metadata, rpdConfirmedMap, bosSyncCutoffDate, markTransactionsSyncedToBos]);
+  }, [allPokAccounts, metadataStore, rpdConfirmedMap, bosSyncCutoffDate, markTransactionsSyncedToBos, selectedYear]);
 
   const syncCutoffNow = useCallback((cutoffDate = new Date().toISOString().split('T')[0]) => {
-    setBosSyncCutoffDate(cutoffDate);
-    if (markTransactionsSyncedToBos) markTransactionsSyncedToBos(cutoffDate);
-    upsertPokMetadataCloud(metadata, rpdConfirmedMap, cutoffDate);
-  }, [markTransactionsSyncedToBos, metadata, rpdConfirmedMap]);
+    if (selectedYear === DEFAULT_ACTIVE_YEAR) {
+      setBosSyncCutoffDate(cutoffDate);
+    }
+    const nextMetaStore = {
+      ...metadataStore,
+      bos_cutoff_by_year: {
+        ...(metadataStore?.bos_cutoff_by_year || {}),
+        [String(selectedYear)]: cutoffDate
+      }
+    };
+    setMetadataStore(nextMetaStore);
+    if (markTransactionsSyncedToBos) markTransactionsSyncedToBos(cutoffDate, selectedYear);
+    upsertPokMetadataCloud(nextMetaStore, rpdConfirmedMap, selectedYear === DEFAULT_ACTIVE_YEAR ? cutoffDate : bosSyncCutoffDate);
+  }, [markTransactionsSyncedToBos, metadataStore, rpdConfirmedMap, selectedYear, bosSyncCutoffDate]);
 
   /**
    * Memperbarui jadwal penarikan RPD 12 bulan (atau memperbarui pagu revisi)
    */
   const updateRpdSchedule = useCallback((accountId, newRpdBulanan, newPagu = null) => {
-    const targetAcc = rawPokAccounts.find(acc => acc.id === accountId);
+    const targetAcc = allPokAccounts.find(acc => acc.id === accountId);
     const updatedAcc = targetAcc ? {
       ...targetAcc,
       pagu: newPagu !== null ? Number(newPagu) : targetAcc.pagu,
       rpdBulanan: newRpdBulanan.map(v => Number(v) || 0)
     } : null;
 
-    setRawPokAccounts(prev => prev.map(acc => (acc.id === accountId && updatedAcc ? updatedAcc : acc)));
+    setAllPokAccounts(prev => prev.map(acc => (acc.id === accountId && updatedAcc ? updatedAcc : acc)));
     if (updatedAcc) upsertPokAccountsCloud([updatedAcc], false);
-  }, [rawPokAccounts]);
+  }, [allPokAccounts]);
 
   /**
-   * Reset data POK & RPD ke kondisi baseline resmi T.A. 2026
+   * Reset data POK & RPD ke kondisi baseline resmi T.A. terpilih
    */
   const resetToDefaultPok = useCallback(() => {
-    setRawPokAccounts(INITIAL_POK_ACCOUNTS);
-    setMetadata(INITIAL_RKK_METADATA);
-    localStorage.removeItem(STORAGE_KEYS.accounts);
-    localStorage.removeItem(STORAGE_KEYS.metadata);
-    localStorage.removeItem('sigap_pok_accounts_v1');
-    localStorage.removeItem('sigap_pok_metadata_v1');
-    upsertPokMetadataCloud(INITIAL_RKK_METADATA, rpdConfirmedMap, bosSyncCutoffDate);
-    upsertPokAccountsCloud(INITIAL_POK_ACCOUNTS, true);
-  }, [rpdConfirmedMap, bosSyncCutoffDate]);
+    const otherYearsAccounts = allPokAccounts.filter(acc => getPokAccountYear(acc) !== selectedYear);
+    const yearDefaults = selectedYear === DEFAULT_ACTIVE_YEAR
+      ? INITIAL_POK_ACCOUNTS.map(acc => ({ ...acc, tahun_anggaran: DEFAULT_ACTIVE_YEAR }))
+      : [];
+    const nextAllAccounts = [...otherYearsAccounts, ...yearDefaults];
+
+    const yearDefaultMeta = selectedYear === DEFAULT_ACTIVE_YEAR
+      ? INITIAL_RKK_METADATA
+      : buildEmptyMetadataForYear(selectedYear, metadataStore);
+
+    const existingByYear = { ...(metadataStore?.by_year || {}) };
+    existingByYear[String(selectedYear)] = yearDefaultMeta;
+
+    const nextMetaStore = {
+      ...(selectedYear === DEFAULT_ACTIVE_YEAR ? INITIAL_RKK_METADATA : metadataStore),
+      by_year: existingByYear,
+      bos_cutoff_by_year: {
+        ...(metadataStore?.bos_cutoff_by_year || {}),
+        [String(selectedYear)]: ''
+      }
+    };
+
+    setAllPokAccounts(nextAllAccounts);
+    setMetadataStore(nextMetaStore);
+    upsertPokMetadataCloud(nextMetaStore, rpdConfirmedMap, bosSyncCutoffDate);
+    upsertPokAccountsCloud(nextAllAccounts, true);
+  }, [allPokAccounts, metadataStore, rpdConfirmedMap, bosSyncCutoffDate, selectedYear]);
 
   /**
    * Ambil status pagu akun spesifik untuk validasi di Form Pengajuan SPJ Baru
@@ -397,12 +510,14 @@ export function PokProvider({ children }) {
   }, [pokAccounts]);
 
   const value = {
+    selectedYear,
     metadata,
+    allPokAccounts,
     pokAccounts,
     rekapSatker,
     rpdConfirmedMap,
     rpdReminderStatus,
-    bosSyncCutoffDate,
+    bosSyncCutoffDate: activeBosSyncCutoffDate,
     syncCutoffNow,
     confirmQuarterlyRpdUpdate,
     clearQuarterlyRpdConfirmation,

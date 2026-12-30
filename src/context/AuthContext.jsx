@@ -1,5 +1,13 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { PEGAWAI_LIST, INITIAL_TRANSACTIONS, REKON_PETUGAS_LIST } from '../lib/seedData';
+import {
+  DEFAULT_ACTIVE_YEAR,
+  FISCAL_YEAR_STORAGE_KEY,
+  CUSTOM_FISCAL_YEARS_STORAGE_KEY,
+  extractYear,
+  getTransactionYear,
+  collectAvailableYears
+} from '../lib/fiscalYear';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 import { getDeskActionAuthority, canActOnTransaction } from '../lib/permissions';
 import { hashPasswordSync, verifyPasswordSync, normalizeUserSecurity, stripUserSecrets } from '../lib/security';
@@ -219,13 +227,96 @@ export function AuthProvider({ children }) {
     return null; // Pengguna wajib login terlebih dahulu!
   });
 
-  const [transactions, setTransactions] = useState(() => {
+  const [selectedYear, setSelectedYearState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(FISCAL_YEAR_STORAGE_KEY);
+      const parsed = extractYear(saved);
+      if (parsed && parsed >= DEFAULT_ACTIVE_YEAR) return parsed;
+    } catch (e) { }
+    return DEFAULT_ACTIVE_YEAR;
+  });
+
+  const [customYears, setCustomYears] = useState(() => {
+    try {
+      const saved = localStorage.getItem(CUSTOM_FISCAL_YEARS_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.map(extractYear).filter(Boolean);
+        }
+      }
+    } catch (e) { }
+    return [];
+  });
+
+  const setSelectedYear = (year) => {
+    const parsed = extractYear(year);
+    if (!parsed) return;
+    setSelectedYearState(parsed);
+    try {
+      localStorage.setItem(FISCAL_YEAR_STORAGE_KEY, String(parsed));
+    } catch (e) { }
+  };
+
+  const addFiscalYear = (yearInput) => {
+    if (currentUser?.role !== 'superadmin') {
+      return { success: false, message: 'Hanya Superadmin yang berwenang menambahkan Tahun Anggaran baru.' };
+    }
+    const parsed = extractYear(yearInput);
+    if (!parsed || parsed < 2020 || parsed > 2099) {
+      return { success: false, message: 'Masukkan tahun 4 digit yang valid (misal: 2028).' };
+    }
+    setCustomYears(prev => {
+      const next = Array.from(new Set([...prev, parsed])).sort((a, b) => b - a);
+      try {
+        localStorage.setItem(CUSTOM_FISCAL_YEARS_STORAGE_KEY, JSON.stringify(next));
+      } catch (e) { }
+      upsertAppSettingCloud('custom_fiscal_years', next);
+      return next;
+    });
+    setSelectedYear(parsed);
+    return { success: true, year: parsed };
+  };
+
+  const [allTransactions, setAllTransactions] = useState(() => {
     const saved = localStorage.getItem('sigap_transactions');
     if (saved) {
       try { return JSON.parse(saved); } catch (e) { }
     }
     return INITIAL_TRANSACTIONS;
   });
+
+  // Transaksi SPJ yang sudah terisolasi ketat berdasarkan Tahun Anggaran aktif
+  const transactions = useMemo(() => {
+    return allTransactions.filter(tx => getTransactionYear(tx) === selectedYear);
+  }, [allTransactions, selectedYear]);
+
+  // Daftar Tahun Anggaran tersedia (2027, 2026 + tahun kustom yang ditambahkan / ditemukan di data)
+  const availableYears = useMemo(() => {
+    let pokMeta = null;
+    let pokAccs = [];
+    let contracts = [];
+    let schedules = [];
+    try {
+      const metaRaw = localStorage.getItem('sigap_pok_metadata_v2');
+      if (metaRaw) pokMeta = JSON.parse(metaRaw);
+      const accRaw = localStorage.getItem('sigap_pok_accounts_v2');
+      if (accRaw) pokAccs = JSON.parse(accRaw);
+      const cRaw = localStorage.getItem('sigap_mitra_contracts_v4') || localStorage.getItem('sigap_mitra_contracts_v3');
+      if (cRaw) contracts = JSON.parse(cRaw);
+      const sRaw = localStorage.getItem('sigap_ppk_schedules_v1');
+      if (sRaw) schedules = JSON.parse(sRaw);
+    } catch (e) { }
+    return collectAvailableYears({
+      transactions: allTransactions,
+      pokAccounts: pokAccs,
+      pokMetadata: pokMeta,
+      contracts,
+      schedules,
+      customYears,
+      selectedYear
+    });
+  }, [allTransactions, customYears, selectedYear]);
 
   const [rekonList, setRekonList] = useState(() => {
     const saved = localStorage.getItem('sigap_rekon');
@@ -249,8 +340,8 @@ export function AuthProvider({ children }) {
   }, [currentUser]);
 
   useEffect(() => {
-    localStorage.setItem('sigap_transactions', JSON.stringify(transactions));
-  }, [transactions]);
+    localStorage.setItem('sigap_transactions', JSON.stringify(allTransactions));
+  }, [allTransactions]);
 
   useEffect(() => {
     localStorage.setItem('sigap_rekon', JSON.stringify(rekonList));
@@ -261,11 +352,12 @@ export function AuthProvider({ children }) {
   const refreshAuthFromCloud = async () => {
     if (!isSupabaseConfigured || !supabase) return false;
     try {
-      const [cloudUsers, cloudTxs, cloudRekon, cloudTimeout] = await Promise.all([
+      const [cloudUsers, cloudTxs, cloudRekon, cloudTimeout, cloudCustomYears] = await Promise.all([
         fetchUsersCloud(),
         fetchTransactionsCloud(),
         fetchRekonCloud(),
-        fetchAppSettingCloud('session_timeout_minutes')
+        fetchAppSettingCloud('session_timeout_minutes'),
+        fetchAppSettingCloud('custom_fiscal_years')
       ]);
 
       if (cloudUsers !== null) {
@@ -278,7 +370,7 @@ export function AuthProvider({ children }) {
 
       if (cloudTxs !== null) {
         // Cloud menjadi sumber kebenaran utama (termasuk saat 0 baris agar SPJ yang dihapus tidak muncul kembali)
-        setTransactions(cloudTxs);
+        setAllTransactions(cloudTxs);
       }
 
       if (cloudRekon !== null) {
@@ -291,6 +383,17 @@ export function AuthProvider({ children }) {
 
       if (cloudTimeout !== null && !isNaN(Number(cloudTimeout))) {
         setSessionTimeoutMinutes(Number(cloudTimeout));
+      }
+
+      if (Array.isArray(cloudCustomYears)) {
+        const cleanCloudYears = cloudCustomYears.map(extractYear).filter(Boolean);
+        setCustomYears(prev => {
+          const merged = Array.from(new Set([...prev, ...cleanCloudYears])).sort((a, b) => b - a);
+          try {
+            localStorage.setItem(CUSTOM_FISCAL_YEARS_STORAGE_KEY, JSON.stringify(merged));
+          } catch (e) { }
+          return merged;
+        });
       }
 
       // Hidrasi juga data Mitra, SPK/BAST bulanan, Jadwal PPK & Penomoran
@@ -317,13 +420,13 @@ export function AuthProvider({ children }) {
         { event: '*', schema: 'public', table: 'pengajuan_spj' },
         (payload) => {
           if (payload.eventType === 'DELETE' && payload.old?.id) {
-            setTransactions(prev => prev.filter(t => t.id !== payload.old.id));
+            setAllTransactions(prev => prev.filter(t => t.id !== payload.old.id));
             return;
           }
           if (payload.new) {
             const incoming = rowToTx(payload.new);
             if (!incoming?.id) return;
-            setTransactions(prev => {
+            setAllTransactions(prev => {
               const idx = prev.findIndex(t => t.id === incoming.id);
               if (idx >= 0) {
                 const next = [...prev];
@@ -698,13 +801,15 @@ export function AuthProvider({ children }) {
       catatan: newTx.catatan_kekurangan || (newTx.status_dokumen === 'Draft' ? 'Simpan Draf SPJ & Daftar Petugas Pra-Kegiatan' : 'Pengajuan berkas SPJ baru')
     };
 
+    const resolvedYear = Number(newTx.tahun_anggaran || getTransactionYear(newTx, selectedYear) || selectedYear);
     const tx = {
       ...newTx,
+      tahun_anggaran: resolvedYear,
       id: newTx.id || `spj-${Date.now()}`,
       logs: [initialLog],
       created_at: new Date().toISOString()
     };
-    setTransactions(prev => [tx, ...prev]);
+    setAllTransactions(prev => [tx, ...prev]);
     upsertTransactionCloud(tx);
     // Sinkronkan penugasan petugas mitra ke basis data Manajemen Mitra & SPK/BAST (termasuk Draft SPJ)
     try {
@@ -718,7 +823,7 @@ export function AuthProvider({ children }) {
    * sekaligus menyinkronkan ulang Daftar Uraian Tugas SPK & BAST bulan berjalan.
    */
   const updateTransaction = (id, updatedFields, editNote = 'Pembaruan data personil, volume & nilai SPJ') => {
-    const existingTx = transactions.find(t => t.id === id);
+    const existingTx = allTransactions.find(t => t.id === id);
     if (!existingTx) return null;
 
     let targetMeja = updatedFields.meja_berkas || existingTx.meja_berkas;
@@ -753,7 +858,7 @@ export function AuthProvider({ children }) {
       logs: [editLog, ...existingLogs]
     };
 
-    setTransactions(prev => prev.map(t => (t.id === id ? savedTx : t)));
+    setAllTransactions(prev => prev.map(t => (t.id === id ? savedTx : t)));
     upsertTransactionCloud(savedTx);
     try {
       resyncMitraAssignmentsFromSpj(savedTx);
@@ -762,7 +867,7 @@ export function AuthProvider({ children }) {
   };
 
   const updateTransactionStatus = (id, updates) => {
-    const existingTx = transactions.find(t => t.id === id);
+    const existingTx = allTransactions.find(t => t.id === id);
     if (!existingTx) return;
 
     let meja = existingTx.meja_berkas;
@@ -801,7 +906,7 @@ export function AuthProvider({ children }) {
         : existingTx.tanggal_proses
     };
 
-    setTransactions(prev => prev.map(t => (t.id === id ? updatedTxRef : t)));
+    setAllTransactions(prev => prev.map(t => (t.id === id ? updatedTxRef : t)));
     upsertTransactionCloud(updatedTxRef);
 
     if (updates.status_dokumen === 'Di PPK' || updates.status_dokumen === 'Selesai' || updates.status_dokumen === 'Dibatalkan') {
@@ -821,17 +926,21 @@ export function AuthProvider({ children }) {
    * Menandai seluruh SPJ yang sudah selesai (Meja Arsip) sampai tanggal cut-off
    * agar tidak terhitung ganda (double counting) setelah sinkronisasi file realisasi BOS.
    */
-  const markTransactionsSyncedToBos = (cutoffDate = new Date().toISOString().split('T')[0]) => {
-    const nextTxs = transactions.map(t => {
+  const markTransactionsSyncedToBos = (cutoffDate = new Date().toISOString().split('T')[0], targetYear = selectedYear) => {
+    const changed = [];
+    const nextTxs = allTransactions.map(t => {
+      if (getTransactionYear(t) !== Number(targetYear)) return t;
       if (t.status_dokumen !== 'Selesai') return t;
       const txDate = t.tanggal_sp2d || t.tanggal_proses || t.tanggal_terima || '';
       if (!cutoffDate || !txDate || txDate <= cutoffDate) {
-        return { ...t, sudah_sinkron_bos: true, tanggal_sinkron_bos: cutoffDate };
+        const updated = { ...t, sudah_sinkron_bos: true, tanggal_sinkron_bos: cutoffDate };
+        changed.push(updated);
+        return updated;
       }
       return t;
     });
-    setTransactions(nextTxs);
-    upsertTransactionsBatchCloud(nextTxs.filter(t => t.sudah_sinkron_bos));
+    setAllTransactions(nextTxs);
+    if (changed.length > 0) upsertTransactionsBatchCloud(changed);
   };
 
   return (
@@ -845,6 +954,11 @@ export function AuthProvider({ children }) {
       resetUserPassword,
       deleteUser,
       pegawaiList: users, // Reactive users list
+      selectedYear,
+      setSelectedYear,
+      availableYears,
+      addFiscalYear,
+      allTransactions,
       transactions,
       addTransaction,
       updateTransaction,

@@ -34,6 +34,7 @@ export default function POKRPDPage() {
   const { currentUser } = useAuth();
   const { addNotification } = useNotification();
   const {
+    selectedYear,
     metadata,
     pokAccounts,
     rekapSatker,
@@ -149,7 +150,11 @@ export default function POKRPDPage() {
 
   const confirmImport = () => {
     if (!importPreview) return;
-    applyImportedPok(importPreview.accounts, importPreview.metadata, {
+    const metaWithYear = {
+      ...(importPreview.metadata || {}),
+      tahun_anggaran: selectedYear
+    };
+    applyImportedPok(importPreview.accounts, metaWithYear, {
       hasMonthlyRpd: Boolean(importPreview.summary?.hasMonthlyRpd),
       isNewFiscalYear,
       newYearMode
@@ -263,6 +268,7 @@ export default function POKRPDPage() {
               onClick={() => {
                 setImportError('');
                 setImportPreview(null);
+                setIsNewFiscalYear(pokAccounts.length === 0);
                 setShowImportModal(true);
               }}
               className="h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-purple-950 font-extrabold text-xs shadow-md transition flex items-center gap-2"
@@ -283,7 +289,10 @@ export default function POKRPDPage() {
           {currentUser?.role === 'superadmin' && (
             <button
               onClick={() => {
-                if (window.confirm('Kembalikan data POK & RPD ke kondisi baseline resmi T.A. 2026?')) {
+                const msg = selectedYear === 2026
+                  ? 'Kembalikan data POK & RPD T.A. 2026 ke kondisi baseline resmi?'
+                  : `Kosongkan data POK & RPD untuk Tahun Anggaran ${selectedYear}? (Data T.A. 2026 tetap aman)`;
+                if (window.confirm(msg)) {
                   resetToDefaultPok();
                 }
               }}
@@ -1119,7 +1128,7 @@ export default function POKRPDPage() {
                   onClick={confirmImport}
                   className="px-5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-40 text-white text-xs font-bold shadow-md transition"
                 >
-                  Terapkan Data RKK SAKTI
+                  Terapkan ke T.A. {selectedYear}
                 </button>
               </div>
             </div>

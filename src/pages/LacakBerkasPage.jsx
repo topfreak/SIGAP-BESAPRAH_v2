@@ -6,7 +6,7 @@ import Badge from '../components/common/Badge';
 
 export default function LacakBerkasPage() {
   const [searchParams] = useSearchParams();
-  const { transactions } = useAuth();
+  const { transactions, selectedYear } = useAuth();
   const [keyword, setKeyword] = useState(searchParams.get('q') || '');
 
   const searchResults = keyword.trim() ? transactions.filter(t => {
@@ -27,10 +27,10 @@ export default function LacakBerkasPage() {
           <Search className="w-6 h-6" />
         </div>
         <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-          Lacak Posisi Berkas SPJ
+          Lacak Posisi Berkas SPJ (T.A. {selectedYear})
         </h1>
         <p className="text-xs text-slate-500 max-w-md mx-auto">
-          Cari status proses verifikasi dan pencairan berkas secara transparan menggunakan nomor SPM atau nama kegiatan
+          Cari status proses verifikasi dan pencairan berkas T.A. {selectedYear} secara transparan menggunakan nomor SPM atau nama kegiatan
         </p>
       </div>
 

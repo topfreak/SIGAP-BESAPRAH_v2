@@ -61,12 +61,13 @@ import {
 import { calculateTaxes } from '../lib/taxEngine';
 import { deleteMitraCloud } from '../lib/supabaseSync';
 import SearchableMitraSelect from '../components/common/SearchableMitraSelect';
+import { getContractYear } from '../lib/fiscalYear';
 
 export default function MonitoringMitraPage() {
   const [searchParams] = useSearchParams();
   const bulanParam = searchParams.get('bulan') || '';
 
-  const { currentUser, pegawaiList } = useAuth();
+  const { currentUser, pegawaiList, selectedYear } = useAuth();
   const { pokAccounts } = usePok();
 
   const [activeTab, setActiveTab] = useState('kontrak'); // 'kontrak' | 'database'
@@ -82,8 +83,13 @@ export default function MonitoringMitraPage() {
   const [errorNotice, setErrorNotice] = useState('');
 
   useEffect(() => {
-    if (bulanParam) setFilterBulan(bulanParam);
-  }, [bulanParam]);
+    if (bulanParam && bulanParam.startsWith(`${selectedYear}-`)) {
+      setFilterBulan(bulanParam);
+    } else {
+      setFilterBulan('Semua');
+    }
+    setPpkYear(String(selectedYear));
+  }, [bulanParam, selectedYear]);
 
   // Modal & Pengaturan states
   const [showMitraModal, setShowMitraModal] = useState(false);
@@ -225,15 +231,20 @@ export default function MonitoringMitraPage() {
     setTimeout(() => setErrorNotice(''), 5000);
   };
 
-  // Pilihan bulan unik dari seluruh kontrak terdaftar
-  const availableMonths = useMemo(() => {
-    const set = new Set(contracts.map(c => c.periode_bulan).filter(Boolean));
-    return Array.from(set).sort().reverse();
-  }, [contracts]);
+  // Kontrak terisolasi berdasarkan Tahun Anggaran aktif (state `contracts` tetap utuh agar penyimpanan lintas tahun aman)
+  const yearContracts = useMemo(() => {
+    return contracts.filter(c => getContractYear(c) === selectedYear);
+  }, [contracts, selectedYear]);
 
-  // Filtered Contracts (Dipisah per Bulan)
+  // Pilihan bulan unik dari kontrak pada Tahun Anggaran aktif
+  const availableMonths = useMemo(() => {
+    const set = new Set(yearContracts.map(c => c.periode_bulan).filter(Boolean));
+    return Array.from(set).sort().reverse();
+  }, [yearContracts]);
+
+  // Filtered Contracts (Dipisah per Tahun & Bulan)
   const filteredContracts = useMemo(() => {
-    return contracts.filter(c => {
+    return yearContracts.filter(c => {
       if (filterBulan !== 'Semua' && c.periode_bulan !== filterBulan) return false;
       if (filterKecamatan !== 'Semua' && c.kecamatan !== filterKecamatan) return false;
       if (searchQuery.trim()) {
@@ -253,7 +264,7 @@ export default function MonitoringMitraPage() {
       }
       return true;
     });
-  }, [contracts, filterBulan, filterKecamatan, searchQuery]);
+  }, [yearContracts, filterBulan, filterKecamatan, searchQuery]);
 
   // Filtered Mitra
   const filteredMitra = useMemo(() => {
@@ -273,16 +284,16 @@ export default function MonitoringMitraPage() {
     });
   }, [mitraList, filterKecamatan, searchQuery]);
 
-  // KPI Metrics (mengikuti filter bulan bila dipilih)
+  // KPI Metrics (mengikuti Tahun Anggaran aktif & filter bulan bila dipilih)
   const kpi = useMemo(() => {
-    const scopeContracts = filterBulan === 'Semua' ? contracts : contracts.filter(c => c.periode_bulan === filterBulan);
+    const scopeContracts = filterBulan === 'Semua' ? yearContracts : yearContracts.filter(c => c.periode_bulan === filterBulan);
     const totalMitraAktif = mitraList.filter(m => m.status_aktif === 'Aktif').length;
     const totalKontrak = scopeContracts.length;
     const totalUraianTugas = scopeContracts.reduce((s, c) => s + (c.daftar_tugas?.length || 1), 0);
     const totalBastSelesai = scopeContracts.filter(c => String(c.status_bast || '').toLowerCase().includes('selesai')).length;
     const totalHonorBruto = scopeContracts.reduce((s, c) => s + Number(c.honor_bruto || 0), 0);
     return { totalMitraAktif, totalKontrak, totalUraianTugas, totalBastSelesai, totalHonorBruto };
-  }, [mitraList, contracts, filterBulan]);
+  }, [mitraList, yearContracts, filterBulan]);
 
   // Mitra Form Handlers
   const handleOpenAddMitra = () => {
@@ -344,7 +355,11 @@ export default function MonitoringMitraPage() {
   const handleOpenContractModal = () => {
     const firstMitra = mitraList[0];
     const honorPok = pokAccounts.find(a => a.kodeAkun === '521213') || pokAccounts[0];
-    const activePeriod = filterBulan !== 'Semua' ? filterBulan : new Date().toISOString().slice(0, 7);
+    const defaultPeriodForYear =
+      selectedYear === new Date().getFullYear()
+        ? new Date().toISOString().slice(0, 7)
+        : (availableMonths[0] || `${selectedYear}-01`);
+    const activePeriod = filterBulan !== 'Semua' ? filterBulan : defaultPeriodForYear;
     const [yr, mo] = activePeriod.split('-').map(Number);
     const lastDay = yr && mo ? new Date(yr, mo, 0).getDate() : 28;
     setContractForm({
@@ -805,8 +820,9 @@ export default function MonitoringMitraPage() {
             <button
               type="button"
               onClick={() => {
-                const activeYear = (filterBulan !== 'Semua' ? filterBulan : (availableMonths[0] || '2026-02')).slice(0, 4);
-                const targetBulanInit = filterBulan !== 'Semua' ? filterBulan : (availableMonths[0] || '2026-02');
+                const fallbackMonth = `${selectedYear}-01`;
+                const activeYear = (filterBulan !== 'Semua' ? filterBulan : (availableMonths[0] || fallbackMonth)).slice(0, 4);
+                const targetBulanInit = filterBulan !== 'Semua' ? filterBulan : (availableMonths[0] || fallbackMonth);
                 setPpkYear(activeYear);
                 setBulkSelectedMonths([]);
                 setNumberingForm({

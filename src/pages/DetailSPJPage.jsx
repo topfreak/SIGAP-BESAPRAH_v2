@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
+import { getTransactionYear } from '../lib/fiscalYear';
 import { findAkunConfigByKode, getSyaratDokumenByAkun, getSplitSyaratDokumenByAkun, isPostDisbursementDoc, DOK_PENGADAAN_524114 } from '../lib/seedData';
 import { getDeskActionAuthority, computeDisbursementSchedule, formatTanggalID } from '../lib/permissions';
 import { documentVault, formatFileSize } from '../lib/documentVault';
@@ -34,10 +35,11 @@ import DocumentViewerModal from '../components/common/DocumentViewerModal';
 
 export default function DetailSPJPage() {
   const { id } = useParams();
-  const { transactions, updateTransactionStatus, currentUser } = useAuth();
+  const { allTransactions, transactions, updateTransactionStatus, currentUser, selectedYear, setSelectedYear } = useAuth();
   const { addNotification } = useNotification();
 
-  const transaction = transactions.find(t => t.id === id) || transactions[0];
+  const transaction = transactions.find(t => t.id === id) || (!id ? transactions[0] : null);
+  const otherYearTransaction = !transaction && id ? allTransactions.find(t => t.id === id) : null;
   const akun = findAkunConfigByKode(transaction?.kode_akun) || {
     kode: transaction?.kode_akun || '-',
     nama: transaction?.kategori_belanja || 'Akun Belanja RKK'
@@ -519,8 +521,44 @@ export default function DetailSPJPage() {
     return 'pending';
   };
 
-  const personel = transaction.personel_kegiatan || null;
-  const isMechanismSet = transaction.mekanisme_ls_gup === 'LS' || transaction.mekanisme_ls_gup === 'GUP';
+  const personel = transaction?.personel_kegiatan || null;
+  const isMechanismSet = transaction?.mekanisme_ls_gup === 'LS' || transaction?.mekanisme_ls_gup === 'GUP';
+
+  if (!transaction) {
+    const otherYear = otherYearTransaction ? getTransactionYear(otherYearTransaction) : null;
+    return (
+      <div className="max-w-2xl mx-auto mt-10 p-8 rounded-3xl bg-white border border-purple-200 shadow-sm text-center space-y-4">
+        <AlertCircle className="w-12 h-12 text-amber-500 mx-auto" />
+        <h2 className="text-lg font-extrabold text-slate-900">
+          {otherYear
+            ? `Berkas SPJ ini berada di Tahun Anggaran ${otherYear}`
+            : `Berkas SPJ tidak ditemukan pada T.A. ${selectedYear}`}
+        </h2>
+        <p className="text-xs text-slate-600 leading-relaxed">
+          {otherYear
+            ? `Filter Tahun Anggaran saat ini sedang menampilkan T.A. ${selectedYear}, sedangkan dokumen "${otherYearTransaction.uraian_kegiatan}" tercatat pada T.A. ${otherYear}.`
+            : `Belum ada dokumen SPJ yang cocok untuk Tahun Anggaran ${selectedYear}.`}
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          {otherYear && (
+            <button
+              type="button"
+              onClick={() => setSelectedYear(otherYear)}
+              className="px-4 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs shadow-sm transition"
+            >
+              Beralih ke T.A. {otherYear}
+            </button>
+          )}
+          <Link
+            to="/pengajuan-spj"
+            className="px-4 py-2.5 rounded-xl border border-purple-200 text-purple-900 bg-purple-50 hover:bg-purple-100 font-bold text-xs transition"
+          >
+            Kembali ke Daftar SPJ
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto font-sans">

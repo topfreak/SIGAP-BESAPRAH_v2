@@ -30,7 +30,7 @@ import Badge from '../components/common/Badge';
 export default function DaftarSPJPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { transactions, updateTransactionStatus, currentUser, canAccess } = useAuth();
+  const { transactions, updateTransactionStatus, currentUser, canAccess, selectedYear } = useAuth();
 
   const activeTab = searchParams.get('tab') || 'Semua';
   const queryParam = searchParams.get('q') || '';
@@ -231,8 +231,8 @@ export default function DaftarSPJPage() {
 
     const ws = XLSX.utils.json_to_sheet(dataForExport);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "SPJ_Proses");
-    XLSX.writeFile(wb, `SPJ_Proses_BPS_Sambas_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, `SPJ_Proses_${selectedYear}`);
+    XLSX.writeFile(wb, `SPJ_Proses_TA_${selectedYear}_BPS_Sambas_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
   return (
@@ -243,10 +243,10 @@ export default function DaftarSPJPage() {
           <nav className="text-xs text-slate-400 font-semibold mb-1 flex items-center gap-1.5">
             <span>Pengajuan</span>
             <ChevronRight className="w-3.5 h-3.5" />
-            <span className="text-purple-700">Daftar Monitoring SPJ</span>
+            <span className="text-purple-700">Daftar Monitoring SPJ (T.A. {selectedYear})</span>
           </nav>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-            Monitoring & Penatausahaan SPJ
+            Monitoring & Penatausahaan SPJ <span className="text-purple-700">T.A. {selectedYear}</span>
           </h1>
           <p className="text-xs text-slate-500">
             Pelacakan posisi meja berkas fisik/digital secara real-time dan terperinci

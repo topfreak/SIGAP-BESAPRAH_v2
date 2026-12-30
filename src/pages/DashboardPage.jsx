@@ -25,11 +25,12 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { usePok } from '../context/PokContext';
 import { loadMitraContracts, loadMitraList } from '../lib/mitraData';
+import { getContractYear } from '../lib/fiscalYear';
 import { formatTanggalID } from '../lib/permissions';
 import DashboardCharts from '../components/dashboard/DashboardCharts';
 
 export default function DashboardPage() {
-  const { currentUser, transactions, canAccess } = useAuth();
+  const { currentUser, transactions, canAccess, selectedYear } = useAuth();
   const { pokAccounts, rekapSatker, metadata, rpdReminderStatus } = usePok();
 
   // Interaktivitas Dashboard
@@ -125,10 +126,11 @@ export default function DashboardPage() {
     });
   }, [transactions]);
 
-  // Mitra & SPK/BAST snapshot
+  // Mitra & SPK/BAST snapshot (terisolasi per Tahun Anggaran aktif)
   const mitraSnapshot = useMemo(() => {
     const mitra = loadMitraList();
-    const contracts = loadMitraContracts();
+    const allContracts = loadMitraContracts();
+    const contracts = allContracts.filter(c => getContractYear(c) === selectedYear);
     const bastPending = contracts.filter(c => !String(c.status_bast || '').toLowerCase().includes('selesai')).length;
     const totalHonorKontrak = contracts.reduce((s, c) => s + (Number(c.honor_bruto) || 0), 0);
     return {
@@ -137,7 +139,7 @@ export default function DashboardPage() {
       bastPending,
       totalHonorKontrak
     };
-  }, []);
+  }, [selectedYear]);
 
   const countMejaArsip = sp2dCairList.length;
   const countMejaPJ = statusRows[0]?.count || 0;
@@ -452,7 +454,7 @@ export default function DashboardPage() {
               {/* Visual Stacked Progress Bar */}
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs font-bold text-slate-700">
-                  <span>Komposisi Pagu DIPA T.A. {metadata?.tahun_anggaran || 2026}: <strong className="font-mono">{formatIDR(dipaBreakdown.pagu)}</strong></span>
+                  <span>Komposisi Pagu DIPA T.A. {metadata?.tahun_anggaran || selectedYear}: <strong className="font-mono">{formatIDR(dipaBreakdown.pagu)}</strong></span>
                   <span className="text-emerald-700 font-extrabold">Total Cair: {String(rekapSatker.persenSerapan).replace('.', ',')}%</span>
                 </div>
                 <div className="w-full h-4 rounded-full bg-slate-100 overflow-hidden flex border border-slate-200">

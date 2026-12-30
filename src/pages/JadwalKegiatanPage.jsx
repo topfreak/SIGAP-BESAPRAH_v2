@@ -21,6 +21,7 @@ import { useAuth } from '../context/AuthContext';
 import { usePok } from '../context/PokContext';
 import { TIM_KERJA_LIST } from '../lib/seedData';
 import { loadMitraContracts, loadPpkSchedules, savePpkSchedules, formatPeriodeBulanLabel } from '../lib/mitraData';
+import { getContractYear, getScheduleYear } from '../lib/fiscalYear';
 import { NAMA_BULAN } from '../lib/pokRpdData';
 
 const HARI_MINGGU = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
@@ -59,24 +60,36 @@ const CATEGORY_STYLES = {
 };
 
 export default function JadwalKegiatanPage() {
-  const { currentUser, transactions } = useAuth();
+  const { currentUser, transactions, selectedYear } = useAuth();
   const { pokAccounts, rpdReminderStatus } = usePok();
 
   const today = new Date();
-  const [viewYear, setViewYear] = useState(today.getFullYear());
-  const [viewMonth, setViewMonth] = useState(today.getMonth()); // 0-11
-  const [selectedDateISO, setSelectedDateISO] = useState(today.toISOString().split('T')[0]);
+  const getDefaultDateForYear = (yr) => (yr === today.getFullYear() ? today.toISOString().split('T')[0] : `${yr}-01-01`);
+  const [viewYear, setViewYear] = useState(selectedYear || today.getFullYear());
+  const [viewMonth, setViewMonth] = useState(today.getFullYear() === selectedYear ? today.getMonth() : 0); // 0-11
+  const [selectedDateISO, setSelectedDateISO] = useState(() => getDefaultDateForYear(selectedYear || today.getFullYear()));
   const [filterCategory, setFilterCategory] = useState('Semua');
 
   const [ppkSchedules, setPpkSchedules] = useState(() => loadPpkSchedules());
   const [showAddModal, setShowAddModal] = useState(false);
   const [newAgenda, setNewAgenda] = useState({
-    tanggal: today.toISOString().split('T')[0],
+    tanggal: getDefaultDateForYear(selectedYear || today.getFullYear()),
     judul: '',
     kategori: 'Verifikasi Komitmen PPK',
     tim_kerja: 'Umum',
     catatan: ''
   });
+
+  useEffect(() => {
+    setViewYear(selectedYear);
+    if (selectedYear === today.getFullYear()) {
+      setViewMonth(today.getMonth());
+      setSelectedDateISO(today.toISOString().split('T')[0]);
+    } else {
+      setViewMonth(0);
+      setSelectedDateISO(`${selectedYear}-01-01`);
+    }
+  }, [selectedYear]);
 
   const isFirstScheduleMount = useRef(true);
   const [cloudTick, setCloudTick] = useState(0);
@@ -101,10 +114,10 @@ export default function JadwalKegiatanPage() {
   const role = currentUser?.role || 'pegawai';
   const isPpkMode = role === 'ppk' || role === 'superadmin';
 
-  // Gabungkan semua agenda nyata dari Kontrak Mitra, Antrean SPJ, Pencairan LS/GUP, Target RPD, dan Jadwal Manual PPK
+  // Gabungkan semua agenda nyata dari Kontrak Mitra, Antrean SPJ, Pencairan LS/GUP, Target RPD, dan Jadwal Manual PPK (terisolasi per Tahun Anggaran)
   const allEvents = useMemo(() => {
     const events = [];
-    const contracts = loadMitraContracts();
+    const contracts = loadMitraContracts().filter(c => getContractYear(c) === selectedYear);
 
     // 1. Batas Waktu Kontrak SPK & BAST Mitra (Terkonsolidasi Per Bulan)
     contracts.forEach(c => {
@@ -192,22 +205,24 @@ export default function JadwalKegiatanPage() {
       }
     });
 
-    // 3. Agenda Bulanan Khusus PPK (Manual + RPD Milestone)
-    ppkSchedules.forEach(s => {
-      events.push({
-        id: s.id,
-        tanggal: s.tanggal,
-        judul: s.judul,
-        deskripsi: s.catatan || s.kategori,
-        category: s.kategori === 'Jadwal RPD' ? 'jadwal_rpd' : 'verifikasi_ppk',
-        tim: s.tim_kerja,
-        isManual: true
+    // 3. Agenda Bulanan Khusus PPK (Manual + RPD Milestone — terisolasi per Tahun Anggaran)
+    ppkSchedules
+      .filter(s => getScheduleYear(s) === selectedYear)
+      .forEach(s => {
+        events.push({
+          id: s.id,
+          tanggal: s.tanggal,
+          judul: s.judul,
+          deskripsi: s.catatan || s.kategori,
+          category: s.kategori === 'Jadwal RPD' ? 'jadwal_rpd' : 'verifikasi_ppk',
+          tim: s.tim_kerja,
+          isManual: true
+        });
       });
-    });
 
     // 4. Target RPD Bulanan Aktif (tanggal 10 setiap bulan yang memiliki rencana penarikan)
     const rpdMonthTotal = pokAccounts.reduce((sum, acc) => sum + Number(acc.rpdBulanan?.[viewMonth] || 0), 0);
-    if (rpdMonthTotal > 0) {
+    if (rpdMonthTotal > 0 && viewYear === selectedYear) {
       const mStr = String(viewMonth + 1).padStart(2, '0');
       events.push({
         id: `rpd-target-${viewYear}-${viewMonth}`,
@@ -221,7 +236,7 @@ export default function JadwalKegiatanPage() {
     }
 
     // 5. Jendela Update RPD 3-Bulanan
-    if (rpdReminderStatus?.currentQ?.windowStart) {
+    if (rpdReminderStatus?.currentQ?.windowStart && viewYear === selectedYear && pokAccounts.length > 0) {
       const qMonth = String(rpdReminderStatus.currentQ.windowStart).padStart(2, '0');
       events.push({
         id: `rpd-q-${rpdReminderStatus.currentQuarterKey}`,
@@ -235,7 +250,7 @@ export default function JadwalKegiatanPage() {
     }
 
     return events;
-  }, [transactions, pokAccounts, ppkSchedules, viewMonth, viewYear, rpdReminderStatus, cloudTick]);
+  }, [transactions, pokAccounts, ppkSchedules, viewMonth, viewYear, rpdReminderStatus, cloudTick, selectedYear]);
 
   const filteredEvents = useMemo(() => {
     if (filterCategory === 'Semua') return allEvents;
@@ -332,7 +347,7 @@ export default function JadwalKegiatanPage() {
           </div>
           <h1 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2.5">
             <CalendarIcon className="w-6 h-6 text-amber-300" />
-            <span>{isPpkMode ? 'Jadwal Kegiatan Bulanan PPK' : 'Kalender Kegiatan & Pencairan'}</span>
+            <span>{isPpkMode ? 'Jadwal Kegiatan Bulanan PPK' : 'Kalender Kegiatan & Pencairan'} (T.A. {selectedYear})</span>
           </h1>
           <p className="text-xs text-purple-200 max-w-2xl">
             Pantau linimasa pelaksanaan kegiatan, batas waktu kontrak SPK/BAST mitra, antrean verifikasi PPK, target RPD bulanan, serta jadwal pencairan LS H+2 & GUP Hari H.

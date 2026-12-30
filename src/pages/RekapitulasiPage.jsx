@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx';
 import { useAuth } from '../context/AuthContext';
 
 export default function RekapitulasiPage() {
-  const { transactions } = useAuth();
+  const { transactions, selectedYear } = useAuth();
   const [selectedTim, setSelectedTim] = useState('Semua');
   const [selectedStatus, setSelectedStatus] = useState('Semua');
 
@@ -42,8 +42,8 @@ export default function RekapitulasiPage() {
 
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "SPJ_Proses_2026");
-    XLSX.writeFile(wb, `Rekapitulasi_SPJ_BPS_Sambas_${new Date().toISOString().split('T')[0]}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, `SPJ_Proses_${selectedYear}`);
+    XLSX.writeFile(wb, `Rekapitulasi_SPJ_TA_${selectedYear}_BPS_Sambas_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
   return (
@@ -52,10 +52,10 @@ export default function RekapitulasiPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
             <Download className="w-7 h-7 text-purple-700" />
-            <span>Rekapitulasi & Ekspor Laporan SPJ</span>
+            <span>Rekapitulasi & Ekspor Laporan SPJ (T.A. {selectedYear})</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Unduh rekapitulasi penatausahaan SPJ yang 100% kompatibel dengan file Excel SPJ Proses 2026
+            Unduh rekapitulasi penatausahaan SPJ Tahun Anggaran {selectedYear} yang kompatibel dengan Excel SPJ Proses
           </p>
         </div>
 

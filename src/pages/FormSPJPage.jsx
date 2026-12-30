@@ -42,6 +42,7 @@ import SearchablePegawaiSelect from '../components/common/SearchablePegawaiSelec
 import SearchableOptionSelect from '../components/common/SearchableOptionSelect';
 import PdfMitraImportModal from '../components/common/PdfMitraImportModal';
 import { parseFormPermintaanPdf, normalizeSatuanPdf } from '../lib/formPermintaanPdfParser';
+import { getTransactionYear } from '../lib/fiscalYear';
 
 function parseOutputSegments(acc) {
   const parts = String(acc?.outputKode || '').split('.');
@@ -56,7 +57,7 @@ export default function FormSPJPage() {
   const [searchParams] = useSearchParams();
   const editTxId = searchParams.get('edit') || '';
 
-  const { currentUser, transactions, addTransaction, updateTransaction, pegawaiList } = useAuth();
+  const { currentUser, allTransactions, transactions, addTransaction, updateTransaction, pegawaiList, selectedYear, setSelectedYear } = useAuth();
   const { addNotification } = useNotification();
   const { pokAccounts, getAccountById } = usePok();
 
@@ -64,6 +65,11 @@ export default function FormSPJPage() {
     if (!editTxId) return null;
     return transactions.find(t => t.id === editTxId) || null;
   }, [editTxId, transactions]);
+
+  const otherYearEditTx = useMemo(() => {
+    if (!editTxId || existingEditTx) return null;
+    return allTransactions.find(t => t.id === editTxId) || null;
+  }, [editTxId, existingEditTx, allTransactions]);
 
   const isEditMode = Boolean(existingEditTx);
 
@@ -144,6 +150,26 @@ export default function FormSPJPage() {
     allowMultiTanggal ||
     /^524/.test(String(formData.kode_akun || '')) ||
     formData.petugas_lapangan.some(p => Boolean(p.tanggal_perjalanan));
+
+  // Sinkronkan tanggal & periode default Form Baru ketika Tahun Anggaran di Topbar diganti
+  useEffect(() => {
+    if (isEditMode) return;
+    const isCurrentCalYear = new Date().getFullYear() === selectedYear;
+    const nextStart = isCurrentCalYear ? new Date().toISOString().split('T')[0] : `${selectedYear}-01-15`;
+    const nextEnd = isCurrentCalYear ? new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0] : `${selectedYear}-01-29`;
+    const nextPeriode = nextStart.slice(0, 7);
+    setFormData(prev => {
+      if (String(prev.periode_bulan || '').startsWith(`${selectedYear}-`)) return prev;
+      return {
+        ...prev,
+        pok_account_id: '',
+        beban_anggaran: '',
+        tanggal_mulai_kegiatan: nextStart,
+        tanggal_selesai_kegiatan: nextEnd,
+        periode_bulan: nextPeriode
+      };
+    });
+  }, [selectedYear, isEditMode]);
 
   // Pre-fill saat masuk Mode Edit (?edit=<id>)
   useEffect(() => {
@@ -1000,6 +1026,7 @@ export default function FormSPJPage() {
 
       kelengkapan_dokumen: uploadedCount >= Math.min(3, totalSyarat) ? 'LENGKAP' : 'BELUM LENGKAP',
       uploaded_docs: uploadedDocs,
+      tahun_anggaran: existingEditTx?.tahun_anggaran || selectedYear,
       tanggal_terima: existingEditTx?.tanggal_terima || todayIso,
       tanggal_mulai_kegiatan: formData.tanggal_mulai_kegiatan,
       tanggal_selesai_kegiatan: formData.tanggal_selesai_kegiatan,
@@ -1078,6 +1105,37 @@ export default function FormSPJPage() {
     setFilterAkunBelanja('');
     setSearchDetailQuery('');
   };
+
+  if (otherYearEditTx) {
+    const txYear = getTransactionYear(otherYearEditTx);
+    return (
+      <div className="max-w-2xl mx-auto mt-10 p-8 rounded-3xl bg-white border border-purple-200 shadow-sm text-center space-y-4 font-sans">
+        <AlertTriangle className="w-12 h-12 text-amber-500 mx-auto" />
+        <h2 className="text-lg font-extrabold text-slate-900">
+          SPJ yang Akan Diedit Berada di T.A. {txYear}
+        </h2>
+        <p className="text-xs text-slate-600 leading-relaxed">
+          Filter Tahun Anggaran aktif saat ini adalah <strong>T.A. {selectedYear}</strong>, sedangkan dokumen{' '}
+          <strong>&ldquo;{otherYearEditTx.uraian_kegiatan}&rdquo;</strong> termasuk dalam <strong>T.A. {txYear}</strong>.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => setSelectedYear(txYear)}
+            className="px-4 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs shadow-sm transition"
+          >
+            Beralih ke T.A. {txYear} &amp; Edit SPJ
+          </button>
+          <Link
+            to="/pengajuan-spj"
+            className="px-4 py-2.5 rounded-xl border border-purple-200 text-purple-900 bg-purple-50 hover:bg-purple-100 font-bold text-xs transition"
+          >
+            Kembali ke Daftar SPJ
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 font-sans">
