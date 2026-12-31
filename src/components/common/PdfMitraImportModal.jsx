@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import {
   FileText,
   X,
@@ -10,28 +10,62 @@ import {
   Coins,
   Calendar,
   MapPin,
+  UploadCloud,
+  Loader2,
+  CreditCard,
 } from 'lucide-react';
 import SearchableMitraSelect from './SearchableMitraSelect';
+import {
+  parseFormPermintaanPdf,
+  parseSpjTranslokPdf,
+  mergeTranslokTwoPdfs,
+} from '../../lib/formPermintaanPdfParser';
+import {
+  resolveMitraIdentity,
+  DEFAULT_SBM_CONFIG,
+  normalizePeranSbm,
+  evaluateSbmHonorStatus,
+  getTranslokRatePerTrip,
+} from '../../lib/mitraData';
 
 /**
- * Modal pratinjau hasil pembacaan PDF Form Honor / Form Translok sebelum dimasukkan
- * ke daftar Petugas Lapangan pada Pengajuan SPJ.
+ * Modal import & pratinjau PDF Daftar Petugas:
+ * - Mode Honor (1 PDF: FORM - HONOR)
+ * - Mode Translok (2 PDF: SPJ Translok / Daftar Biaya Transport Lokal + Form Permintaan Translok)
+ * Lengkap dengan peringatan batas SBM per orang/bulan pada mode Honor.
  */
 export default function PdfMitraImportModal({
   isOpen,
-  importResult,
+  initialMode = 'honor',
+  importResult: externalImportResult = null,
   mitraList = [],
+  pegawaiList = [],
   existingUids = [],
   defaultHargaSatuan = 0,
+  sbmConfig = DEFAULT_SBM_CONFIG,
+  monthlyHonorByPerson = null,
   onClose,
   onConfirmImport,
 }) {
+  const [uploadTab, setUploadTab] = useState(initialMode === 'translok' ? 'translok' : 'honor'); // 'honor' | 'translok'
+  const [internalImportResult, setInternalImportResult] = useState(null);
+  const [translokSpjState, setTranslokSpjState] = useState(null); // { fileName, parsed }
+  const [translokFpState, setTranslokFpState] = useState(null); // { fileName, parsed }
+  const [honorFileName, setHonorFileName] = useState('');
+  const [parsingSlot, setParsingSlot] = useState(''); // '' | 'honor' | 'spj_translok' | 'form_permintaan'
+  const [parseError, setParseError] = useState('');
+
+  const honorInputRef = useRef(null);
+  const spjTranslokInputRef = useRef(null);
+  const fpTranslokInputRef = useRef(null);
+
   const [translokGranularity, setTranslokGranularity] = useState('per_trip'); // 'per_trip' | 'grouped'
   const [rows, setRows] = useState([]);
   const [massRate, setMassRate] = useState(0);
   const [tujuanRates, setTujuanRates] = useState({});
   const [editingMatchKey, setEditingMatchKey] = useState('');
 
+  const importResult = externalImportResult || internalImportResult;
   const existingUidSet = useMemo(() => new Set(existingUids || []), [existingUids]);
 
   const hydrateRows = (sourceList, isTranslok, initialRate) =>
@@ -52,6 +86,22 @@ export default function PdfMitraImportModal({
         selected: p.matchedType !== 'unmatched',
       };
     });
+
+  useEffect(() => {
+    if (!isOpen) {
+      setInternalImportResult(null);
+      setTranslokSpjState(null);
+      setTranslokFpState(null);
+      setHonorFileName('');
+      setParsingSlot('');
+      setParseError('');
+      setRows([]);
+      setEditingMatchKey('');
+      setTujuanRates({});
+      return;
+    }
+    setUploadTab(initialMode === 'translok' ? 'translok' : 'honor');
+  }, [isOpen, initialMode]);
 
   useEffect(() => {
     if (!isOpen || !importResult) {
@@ -75,6 +125,94 @@ export default function PdfMitraImportModal({
     setTujuanRates({});
     setEditingMatchKey('');
   }, [isOpen, importResult, defaultHargaSatuan]);
+
+  // Gabungkan otomatis ketika 2 file Translok (SPJ Translok + Form Permintaan) sudah terisi
+  useEffect(() => {
+    if (uploadTab !== 'translok') return;
+    if (translokSpjState?.parsed && translokFpState?.parsed) {
+      try {
+        const merged = mergeTranslokTwoPdfs(translokSpjState.parsed, translokFpState.parsed, {
+          mitraList,
+          pegawaiList,
+        });
+        setInternalImportResult(merged);
+        setParseError('');
+      } catch (err) {
+        setParseError(err?.message || 'Gagal menggabungkan SPJ Translok dan Form Permintaan.');
+      }
+    }
+  }, [uploadTab, translokSpjState, translokFpState, mitraList, pegawaiList]);
+
+  const handleUploadHonorPdf = async (e) => {
+    const file = e.target.files?.[0];
+    if (honorInputRef.current) honorInputRef.current.value = '';
+    if (!file) return;
+
+    setParsingSlot('honor');
+    setParseError('');
+    try {
+      const result = await parseFormPermintaanPdf(file, {
+        mitraList,
+        pegawaiList,
+        defaultRate: Number(defaultHargaSatuan || 0),
+      });
+      if (result.metadata?.formType === 'TRANSLOK') {
+        // Jika pengguna mengunggah Form Permintaan Translok di tab Honor, arahkan otomatis ke Tab Translok 2 File
+        setUploadTab('translok');
+        setTranslokFpState({ fileName: file.name, parsed: result });
+        setInternalImportResult(null);
+      } else {
+        setHonorFileName(file.name);
+        setInternalImportResult(result);
+      }
+    } catch (err) {
+      setParseError(err?.message || 'Gagal membaca file PDF Form Honor.');
+    } finally {
+      setParsingSlot('');
+    }
+  };
+
+  const handleUploadTranslokFile = async (expectedKind, e) => {
+    const file = e.target.files?.[0];
+    if (expectedKind === 'spj_translok' && spjTranslokInputRef.current) spjTranslokInputRef.current.value = '';
+    if (expectedKind === 'form_permintaan' && fpTranslokInputRef.current) fpTranslokInputRef.current.value = '';
+    if (!file) return;
+
+    setParsingSlot(expectedKind);
+    setParseError('');
+    try {
+      // Deteksi otomatis apakah file ini SPJ Translok atau Form Permintaan (aman meski slot tertukar)
+      let parsedSpj = null;
+      let parsedFp = null;
+      try {
+        parsedSpj = await parseSpjTranslokPdf(file);
+      } catch (_) {
+        parsedFp = await parseFormPermintaanPdf(file, {
+          mitraList,
+          pegawaiList,
+          defaultRate: Number(defaultHargaSatuan || 0),
+        });
+      }
+
+      if (parsedSpj) {
+        setTranslokSpjState({ fileName: file.name, parsed: parsedSpj });
+      } else if (parsedFp) {
+        if (parsedFp.metadata?.formType !== 'TRANSLOK') {
+          throw new Error(
+            'File kedua yang diunggah adalah FORM - HONOR. Untuk Translok, unggah PDF Form Permintaan Translok (Lampiran Peserta Perjalanan Dinas).'
+          );
+        }
+        setTranslokFpState({ fileName: file.name, parsed: parsedFp });
+      }
+    } catch (err) {
+      setParseError(
+        err?.message ||
+          'Gagal membaca PDF Translok. Pastikan mengunggah PDF "Daftar Biaya Transport Lokal" (SPJ Translok) atau "Formulir Permintaan Belanja Perjalanan Dinas" (Form Permintaan).'
+      );
+    } finally {
+      setParsingSlot('');
+    }
+  };
 
   const handleSwitchGranularity = (nextMode) => {
     if (!importResult) return;
@@ -117,10 +255,82 @@ export default function PdfMitraImportModal({
     [selectedRows]
   );
 
-  if (!isOpen || !importResult) return null;
+  // Hitung peringatan SBM Honor (PPL/PML Rp 3.481.000; Pengolahan Rp 3.220.000) & Maksimal Translok (Rp 170.000/kali)
+  const sbmSummary = useMemo(() => {
+    const isTranslokData = importResult?.metadata?.formType === 'TRANSLOK' || uploadTab === 'translok';
+    const maxTranslok = Number(sbmConfig?.maks_translok_per_kali || 170000);
 
-  const { metadata } = importResult;
-  const isTranslok = metadata?.formType === 'TRANSLOK';
+    if (isTranslokData) {
+      const overTranslokKeys = new Set();
+      const overTranslokList = [];
+      selectedRows.forEach((r) => {
+        const ratePerTrip = getTranslokRatePerTrip(r);
+        if (ratePerTrip > maxTranslok) {
+          overTranslokKeys.add(r.importKey);
+          overTranslokList.push({
+            importKey: r.importKey,
+            nama: r.matchedMitra?.nama || r.matchedPegawai?.nama || r.pdfNama,
+            ratePerTrip,
+            tanggal: r.tanggalMulai || r.tanggalRaw || '-',
+            excess: ratePerTrip - maxTranslok,
+          });
+        }
+      });
+      return { perKey: new Map(), exceededList: [], overTranslokKeys, overTranslokList, maxTranslok };
+    }
+
+    const getKey = (r) => {
+      if (r.matchedType === 'pegawai' && r.matchedPegawai) {
+        return `peg:${String(r.matchedPegawai.nip_baru || r.matchedPegawai.nama || '').trim().toLowerCase()}`;
+      }
+      if (r.matchedType === 'mitra' && r.matchedMitra) {
+        return resolveMitraIdentity({ mitra_id: r.matchedMitra.id, sobat_id: r.matchedMitra.sobat_id, nama: r.matchedMitra.nama }, mitraList).personKey;
+      }
+      return `pdf:${String(r.pdfNip || r.pdfNama || r.importKey).trim().toLowerCase()}`;
+    };
+
+    const batchByKey = new Map();
+    selectedRows.forEach((r) => {
+      const k = getKey(r);
+      const nom = Number(r.jumlah != null ? r.jumlah : Number(r.volume || 0) * Number(r.harga_satuan || 0));
+      const peranNorm = normalizePeranSbm(r.peran, r.customUraian || r.jabatan);
+      const cur = batchByKey.get(k) || {
+        nama: r.matchedMitra?.nama || r.matchedPegawai?.nama || r.pdfNama,
+        batchPpl: 0,
+        batchPml: 0,
+        batchPengolahan: 0,
+      };
+      if (peranNorm === 'PENGOLAHAN') cur.batchPengolahan += nom;
+      else if (peranNorm === 'PML') cur.batchPml += nom;
+      else cur.batchPpl += nom;
+      batchByKey.set(k, cur);
+    });
+
+    const perKey = new Map();
+    const exceededList = [];
+    batchByKey.forEach((info, k) => {
+      const prev = monthlyHonorByPerson?.get(k);
+      const status = evaluateSbmHonorStatus(
+        {
+          totalPpl: (prev?.totalPpl || 0) + info.batchPpl,
+          totalPml: (prev?.totalPml || 0) + info.batchPml,
+          totalPengolahan: (prev?.totalPengolahan || 0) + info.batchPengolahan,
+        },
+        sbmConfig
+      );
+      perKey.set(k, { ...status, existingOther: prev?.total || 0 });
+      if (status.isOver) {
+        exceededList.push({ personKey: k, nama: info.nama, ...status, existingOther: prev?.total || 0 });
+      }
+    });
+
+    return { perKey, exceededList, getKey, overTranslokKeys: new Set(), overTranslokList: [], maxTranslok };
+  }, [importResult, uploadTab, sbmConfig, selectedRows, monthlyHonorByPerson, mitraList]);
+
+  if (!isOpen) return null;
+
+  const { metadata } = importResult || {};
+  const isTranslok = metadata?.formType === 'TRANSLOK' || uploadTab === 'translok';
   const showPerTripColumns = isTranslok && translokGranularity === 'per_trip';
 
   const getRowUid = (r) => {
@@ -214,18 +424,20 @@ export default function PdfMitraImportModal({
             <div className="flex items-center gap-2 flex-wrap">
               <FileText className="w-5 h-5 text-amber-300" />
               <h3 className="text-base font-extrabold">
-                Pratinjau Import Daftar Mitra dari PDF ({isTranslok ? 'FORM - TRANSLOK' : 'FORM - HONOR'})
+                Import Daftar Petugas dari PDF ({uploadTab === 'translok' ? 'Translok 2 File PDF' : 'Form Honor 1 PDF'})
               </h3>
-              <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold">
-                {rows.length} Baris Siap Impor
-              </span>
+              {rows.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold">
+                  {rows.length} Baris Siap Impor
+                </span>
+              )}
             </div>
             <p className="text-[11px] text-purple-100">
-              {metadata?.noSurat ? `Surat: ${metadata.noSurat}` : ''}
+              {metadata?.noSurat ? `Surat: ${metadata.noSurat}` : uploadTab === 'translok' ? 'Unggah 2 PDF: SPJ Translok (biaya & rekening) + Form Permintaan (tanggal & tujuan).' : 'Unggah 1 PDF FORM - HONOR dari Aplikasi BOS.'}
               {metadata?.subKomponenNama ? ` • ${metadata.subKomponenNama}` : ''}
               {metadata?.kodeAkun ? ` • Akun ${metadata.kodeAkun}` : ''}
               {metadata?.anggaranDigunakan > 0
-                ? ` • Pagu/Anggaran PDF: Rp ${Number(metadata.anggaranDigunakan).toLocaleString('id-ID')}`
+                ? ` • Total PDF: Rp ${Number(metadata.anggaranDigunakan).toLocaleString('id-ID')}`
                 : ''}
             </p>
           </div>
@@ -238,7 +450,142 @@ export default function PdfMitraImportModal({
           </button>
         </div>
 
+        {/* Tab Pemilih Mode Upload & Zona Unggah PDF */}
+        <div className="px-6 py-3 bg-slate-50 border-b border-purple-100 space-y-2.5 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex rounded-xl bg-white border border-purple-200 p-1 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setUploadTab('honor');
+                  setParseError('');
+                  if (internalImportResult?.metadata?.formType === 'TRANSLOK') setInternalImportResult(null);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  uploadTab === 'honor' ? 'bg-purple-800 text-white' : 'text-slate-600 hover:bg-purple-50'
+                }`}
+              >
+                Form Honor (1 File PDF)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUploadTab('translok');
+                  setParseError('');
+                  if (internalImportResult?.metadata?.formType !== 'TRANSLOK') setInternalImportResult(null);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  uploadTab === 'translok' ? 'bg-indigo-700 text-white' : 'text-slate-600 hover:bg-indigo-50'
+                }`}
+              >
+                Translok (2 File PDF: SPJ Translok + Form Permintaan)
+              </button>
+            </div>
+            {(honorFileName || translokSpjState || translokFpState) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setInternalImportResult(null);
+                  setTranslokSpjState(null);
+                  setTranslokFpState(null);
+                  setHonorFileName('');
+                  setParseError('');
+                }}
+                className="text-[11px] font-bold text-slate-500 hover:text-rose-700 inline-flex items-center gap-1"
+              >
+                <RefreshCw className="w-3 h-3" />
+                Reset File Upload
+              </button>
+            )}
+          </div>
+
+          {uploadTab === 'honor' ? (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl bg-white border border-purple-200">
+              <div className="text-xs">
+                <p className="font-extrabold text-purple-950">Upload File PDF Form Honor (FORM - HONOR)</p>
+                <p className="text-[11px] text-slate-500">
+                  {honorFileName ? (
+                    <span className="text-emerald-700 font-bold">Terbaca: {honorFileName} ({rows.length} baris)</span>
+                  ) : (
+                    'Berisi tabel No, Nama, NIP/NIK, Jabatan, Volume, Satuan, dan Jumlah.'
+                  )}
+                </p>
+              </div>
+              <input ref={honorInputRef} type="file" accept="application/pdf,.pdf" onChange={handleUploadHonorPdf} className="hidden" />
+              <button
+                type="button"
+                disabled={Boolean(parsingSlot)}
+                onClick={() => honorInputRef.current?.click()}
+                className="px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
+              >
+                {parsingSlot === 'honor' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UploadCloud className="w-3.5 h-3.5" />}
+                <span>{honorFileName ? 'Ganti File Form Honor' : 'Pilih PDF Form Honor'}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {/* Slot 1: SPJ Translok */}
+              <div className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${translokSpjState ? 'bg-emerald-50/70 border-emerald-300' : 'bg-white border-indigo-200'}`}>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                    {translokSpjState && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
+                    <span>1. PDF SPJ Translok</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                    {translokSpjState
+                      ? `${translokSpjState.fileName} • ${translokSpjState.parsed.rows.length} baris • Rp ${translokSpjState.parsed.totalNominal.toLocaleString('id-ID')}`
+                      : 'Daftar Biaya Transport Lokal (Biaya/hari, Hari, Jumlah, Rekening)'}
+                  </p>
+                </div>
+                <input ref={spjTranslokInputRef} type="file" accept="application/pdf,.pdf" onChange={(e) => handleUploadTranslokFile('spj_translok', e)} className="hidden" />
+                <button
+                  type="button"
+                  disabled={Boolean(parsingSlot)}
+                  onClick={() => spjTranslokInputRef.current?.click()}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 disabled:opacity-60 text-white text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0"
+                >
+                  {parsingSlot === 'spj_translok' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UploadCloud className="w-3.5 h-3.5" />}
+                  <span>{translokSpjState ? 'Ganti' : 'Pilih PDF'}</span>
+                </button>
+              </div>
+
+              {/* Slot 2: Form Permintaan */}
+              <div className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${translokFpState ? 'bg-emerald-50/70 border-emerald-300' : 'bg-white border-indigo-200'}`}>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                    {translokFpState && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
+                    <span>2. PDF Form Permintaan</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                    {translokFpState
+                      ? `${translokFpState.fileName} • ${translokFpState.parsed.rawRowCount} baris tanggal & tujuan`
+                      : 'Formulir Permintaan Perjalanan Dinas (NIP/NIK, Tanggal, Tujuan)'}
+                  </p>
+                </div>
+                <input ref={fpTranslokInputRef} type="file" accept="application/pdf,.pdf" onChange={(e) => handleUploadTranslokFile('form_permintaan', e)} className="hidden" />
+                <button
+                  type="button"
+                  disabled={Boolean(parsingSlot)}
+                  onClick={() => fpTranslokInputRef.current?.click()}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 disabled:opacity-60 text-white text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0"
+                >
+                  {parsingSlot === 'form_permintaan' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UploadCloud className="w-3.5 h-3.5" />}
+                  <span>{translokFpState ? 'Ganti' : 'Pilih PDF'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {parseError && (
+            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-semibold flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{parseError}</span>
+            </div>
+          )}
+        </div>
+
         {/* Pilihan Mode Translok + Bar Pengaturan Tarif Massal */}
+        {rows.length > 0 && (
         <div className="px-6 py-3 bg-purple-50/70 border-b border-purple-100 space-y-2.5 text-xs shrink-0">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-3">
@@ -351,19 +698,69 @@ export default function PdfMitraImportModal({
             </div>
           )}
         </div>
+        )}
 
         {/* Peringatan jika ada yang belum cocok */}
-        {unmatchedSelectedCount > 0 && (
+        {rows.length > 0 && unmatchedSelectedCount > 0 && (
           <div className="mx-6 mt-3 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-center gap-2 shrink-0">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
             <span>
-              Ada <strong>{unmatchedSelectedCount}</strong> baris tercentang yang belum terhubung ke profil Mitra di database. Pilih Mitra yang sesuai agar SOBAT ID dan kontrak SPK/BAST tersinkron otomatis.
+              Ada <strong>{unmatchedSelectedCount}</strong> baris tercentang yang belum terhubung ke profil Mitra di database. Pilih Mitra yang sesuai agar SOBAT ID tersinkron otomatis.
             </span>
           </div>
         )}
 
-        {/* Tabel Pratinjau */}
+        {/* Warning SBM Bulanan untuk Mode Honor */}
+        {rows.length > 0 && sbmSummary.exceededList.length > 0 && (
+          <div className="mx-6 mt-3 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-300 text-[11px] text-rose-950 flex items-start gap-2 shrink-0">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-extrabold text-rose-900">
+                Peringatan SBM Honorarium: {sbmSummary.exceededList.length} Orang Melebihi Batas SBM Bulanan
+              </p>
+              <p className="mt-0.5 text-rose-800">
+                {sbmSummary.exceededList
+                  .map((e) => `${e.nama} [${e.roleLabel}: Total Rp ${e.totalAll.toLocaleString('id-ID')} > SBM Rp ${e.appliedLimit.toLocaleString('id-ID')}]`)
+                  .join(' • ')}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Warning Maksimal Translok per 1 Kali Perjalanan */}
+        {rows.length > 0 && sbmSummary.overTranslokList.length > 0 && (
+          <div className="mx-6 mt-3 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-300 text-[11px] text-rose-950 flex items-start gap-2 shrink-0">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-extrabold text-rose-900">
+                Peringatan Maksimal Translok: {sbmSummary.overTranslokList.length} Perjalanan Melebihi Batas Rp {sbmSummary.maxTranslok.toLocaleString('id-ID')} / Kali
+              </p>
+              <p className="mt-0.5 text-rose-800">
+                {sbmSummary.overTranslokList
+                  .map((t) => `${t.nama} (${t.tanggal}: Rp ${t.ratePerTrip.toLocaleString('id-ID')})`)
+                  .join(' • ')}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Tabel Pratinjau / State Belum Unggah */}
         <div className="flex-1 overflow-y-auto px-6 py-4">
+          {rows.length === 0 ? (
+            <div className="py-12 px-6 rounded-2xl border-2 border-dashed border-purple-200 bg-purple-50/30 text-center space-y-2">
+              <UploadCloud className="w-9 h-9 text-purple-400 mx-auto" />
+              <p className="text-sm font-extrabold text-slate-800">
+                {uploadTab === 'translok'
+                  ? 'Unggah Kedua File PDF Translok di Atas (SPJ Translok + Form Permintaan)'
+                  : 'Pilih File PDF Form Honor di Atas'}
+              </p>
+              <p className="text-xs text-slate-500 max-w-lg mx-auto">
+                {uploadTab === 'translok'
+                  ? 'SPJ Translok menyuplai biaya transport per hari, banyaknya hari, jumlah diterima, dan nomor rekening; sedangkan Form Permintaan menyuplai NIK/NIP, tanggal perjalanan, dan kecamatan tujuan.'
+                  : 'Sistem akan mencocokkan nama & NIP/NIK secara otomatis dengan database Mitra Statistik & Pegawai Organik.'}
+              </p>
+            </div>
+          ) : (
           <div className="rounded-2xl border border-purple-100 overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-purple-50 text-purple-950 font-bold text-[10px] uppercase sticky top-0 z-10">
@@ -395,6 +792,8 @@ export default function PdfMitraImportModal({
                     r.jumlah != null ? r.jumlah : Number(r.volume || 0) * Number(r.harga_satuan || 0)
                   );
                   const isEditingMatch = editingMatchKey === r.importKey || r.matchedType === 'unmatched';
+                  const sbmKey = sbmSummary.getKey ? sbmSummary.getKey(r) : '';
+                  const sbmEntry = sbmKey ? sbmSummary.perKey.get(sbmKey) : null;
 
                   return (
                     <tr
@@ -410,10 +809,32 @@ export default function PdfMitraImportModal({
                         />
                       </td>
                       <td className="py-2 px-3 align-top">
-                        <div className="font-bold text-slate-900">
-                          {r.no}. {r.pdfNama}
+                        <div className="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                          <span>{r.no}. {r.pdfNama}</span>
+                          {sbmEntry?.isOver && (
+                            <span
+                              className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[9px] font-extrabold"
+                              title={`Total honor bulan ini Rp ${sbmEntry.totalAll.toLocaleString('id-ID')} melebihi SBM ${sbmEntry.roleLabel} Rp ${sbmEntry.appliedLimit.toLocaleString('id-ID')}`}
+                            >
+                              &gt; SBM ({sbmEntry.roleLabel})
+                            </span>
+                          )}
+                          {sbmSummary.overTranslokKeys?.has(r.importKey) && (
+                            <span
+                              className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[9px] font-extrabold"
+                              title={`Biaya translok 1 kali melebihi batas maksimal Rp ${sbmSummary.maxTranslok.toLocaleString('id-ID')}`}
+                            >
+                              &gt; Maks Translok (170rb)
+                            </span>
+                          )}
                         </div>
                         <div className="text-[10px] font-mono text-slate-500">{r.pdfNip || '-'}</div>
+                        {r.no_rekening && (
+                          <div className="text-[10px] text-emerald-700 font-mono mt-0.5 flex items-center gap-1">
+                            <CreditCard className="w-2.5 h-2.5 shrink-0" />
+                            <span className="truncate max-w-[210px]" title={r.no_rekening}>{r.no_rekening}</span>
+                          </div>
+                        )}
                         {!showPerTripColumns && r.customUraian && (
                           <div className="text-[10px] text-indigo-700 mt-0.5 line-clamp-2">
                             {r.customUraian}
@@ -505,6 +926,7 @@ export default function PdfMitraImportModal({
                         >
                           <option value="PPL">PPL</option>
                           <option value="PML">PML</option>
+                          <option value="PENGOLAHAN">PENGOLAHAN</option>
                         </select>
                       </td>
                       <td className="py-2 px-2 align-top">
@@ -551,6 +973,7 @@ export default function PdfMitraImportModal({
               </tbody>
             </table>
           </div>
+          )}
         </div>
 
         {/* Footer Actions */}

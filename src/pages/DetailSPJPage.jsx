@@ -76,12 +76,24 @@ export default function DetailSPJPage() {
   // Nomor SPM Resmi SAKTI (Khusus diisi PPSPM di Meja PPSPM)
   const [inputNoSpm, setInputNoSpm] = useState(() => transaction?.no_spm_spp || '');
 
+  // Tanggal Realisasi / SP2D Manual untuk Mekanisme LS
+  const [manualSp2dDate, setManualSp2dDate] = useState(() =>
+    transaction?.tanggal_sp2d ||
+    (transaction?.mekanisme_ls_gup !== 'GUP' ? transaction?.estimasi_cair_tanggal : '') ||
+    new Date().toISOString().split('T')[0]
+  );
+
   useEffect(() => {
     setDocVerifyMap(transaction?.doc_verify_status || {});
     const cur = transaction?.mekanisme_ls_gup;
     setSelectedMekanisme(cur === 'LS' || cur === 'GUP' ? cur : '');
     setInputNoSpm(transaction?.no_spm_spp || '');
-  }, [transaction?.id, transaction?.doc_verify_status, transaction?.mekanisme_ls_gup, transaction?.no_spm_spp]);
+    setManualSp2dDate(
+      transaction?.tanggal_sp2d ||
+      (cur !== 'GUP' ? transaction?.estimasi_cair_tanggal : '') ||
+      new Date().toISOString().split('T')[0]
+    );
+  }, [transaction?.id, transaction?.doc_verify_status, transaction?.mekanisme_ls_gup, transaction?.no_spm_spp, transaction?.tanggal_sp2d, transaction?.estimasi_cair_tanggal]);
 
   const canVerifyDocs = ['superadmin', 'ppk', 'bendahara', 'ppspm', 'kpa'].includes(currentUser?.role);
   const canReuploadDocs =
@@ -433,13 +445,22 @@ export default function DetailSPJPage() {
     const todayISO = new Date().toISOString().split('T')[0];
     const todayID = new Date().toLocaleDateString('id-ID');
     const mech = transaction.mekanisme_ls_gup || 'LS';
+    if (mech === 'LS' && !manualSp2dDate) {
+      showInAppNotice(
+        'Tanggal Realisasi LS Wajib Diisi',
+        'Silakan isi tanggal realisasi / SP2D secara manual untuk mekanisme LS sebelum mengonfirmasi pencairan.',
+        'warning'
+      );
+      return;
+    }
+    const effectiveRealisasiDate = mech === 'LS' ? (manualSp2dDate || todayISO) : todayISO;
     const { archiveDocs } = getSplitSyaratDokumenByAkun(transaction.kode_akun, transaction.sub_jenis);
     const nextVerifyMap = { ...docVerifyMap };
     archiveDocs.forEach((docName) => {
       if (!nextVerifyMap[docName] || nextVerifyMap[docName].status !== 'ditolak') {
         nextVerifyMap[docName] = {
           status: 'sah',
-          reason: `Otomatis terisi saat tahap Pengarsipan / SP2D Terbit (${todayISO})`,
+          reason: `Otomatis terisi saat tahap Pengarsipan / SP2D Terbit (${effectiveRealisasiDate})`,
           verifiedBy: currentUser?.nama || 'Bendahara / Arsip Keuangan',
           verifiedRole: currentUser?.role || 'bendahara',
           verifiedAt: todayID
@@ -452,16 +473,16 @@ export default function DetailSPJPage() {
       posisi_dokumen: 'Selesai',
       meja_berkas: 'Meja Arsip Keuangan (Lunas / SP2D Terbit)',
       kelengkapan_dokumen: 'LENGKAP',
-      tanggal_sp2d: todayISO,
+      tanggal_sp2d: effectiveRealisasiDate,
       doc_verify_status: nextVerifyMap,
       review_bdh: reviewNote
-        ? `Dana dicairkan Bendahara (${mech}): ${reviewNote}`
-        : `Pencairan dana (${mech}) berhasil dieksekusi pada ${todayISO}`
+        ? `Dana dicairkan Bendahara (${mech} • Tgl Realisasi ${effectiveRealisasiDate}): ${reviewNote}`
+        : `Pencairan dana (${mech}) berhasil dieksekusi dengan tanggal realisasi ${effectiveRealisasiDate}`
     });
 
     addNotification({
       title: `Dana Cair & Berkas Lunas (${mech})`,
-      message: `Berkas No. ${noSpm} senilai Rp ${Number(transaction.jumlah_pembayaran || 0).toLocaleString('id-ID')} resmi dicairkan dan masuk realisasi RPD.`,
+      message: `Berkas No. ${noSpm} senilai Rp ${Number(transaction.jumlah_pembayaran || 0).toLocaleString('id-ID')} resmi dicairkan (Tgl Realisasi: ${effectiveRealisasiDate}) dan masuk realisasi RPD.`,
       type: 'success',
       category: 'pencairan',
       targetRole: ['all'],
@@ -470,9 +491,20 @@ export default function DetailSPJPage() {
       link: `/pengajuan-spj/${transaction.id}`
     });
 
-    setSuccessNotice('Pencairan dana dikonfirmasi selesai! Berkas dipindahkan ke Meja Arsip & Realisasi RPD otomatis terhitung.');
+    setSuccessNotice(`Pencairan dana (${mech}) selesai dengan tanggal realisasi ${formatTanggalID(effectiveRealisasiDate)}! Berkas dipindahkan ke Meja Arsip & Realisasi RPD otomatis terhitung.`);
     setReviewNote('');
     setTimeout(() => setSuccessNotice(''), 5000);
+  };
+
+  // Update manual tanggal realisasi LS bagi transaksi LS yang sudah Selesai (Bendahara / Superadmin)
+  const handleUpdateLsRealisasiDate = () => {
+    if (!manualSp2dDate) return;
+    updateTransactionStatus(transaction.id, {
+      tanggal_sp2d: manualSp2dDate,
+      catatan: `Pembaruan tanggal realisasi LS menjadi ${manualSp2dDate}`
+    });
+    setSuccessNotice(`Tanggal realisasi LS diperbarui menjadi ${formatTanggalID(manualSp2dDate)}. Realisasi RPD otomatis menyesuaikan.`);
+    setTimeout(() => setSuccessNotice(''), 4000);
   };
 
   const handleAjukanUlangPJ = () => {
@@ -929,7 +961,7 @@ export default function DetailSPJPage() {
 
             {/* KHUSUS MEJA PENCAIRAN (SETELAH SPM TERBIT) */}
             {transaction.status_dokumen === 'Menunggu Pencairan' && (
-              <div className={`p-4 rounded-2xl border space-y-2 text-xs ${
+              <div className={`p-4 rounded-2xl border space-y-3 text-xs ${
                 transaction.mekanisme_ls_gup === 'GUP'
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
                   : 'bg-cyan-50 border-cyan-200 text-cyan-950'
@@ -946,6 +978,25 @@ export default function DetailSPJPage() {
                   Tanggal SPM Diterbitkan PPSPM: <strong className="font-mono">{transaction.tanggal_spm || transaction.tanggal_proses}</strong>.
                   Klik tombol eksekusi di bawah ketika dana sudah dicairkan / SP2D terbit agar berkas masuk Arsip & realisasi RPD terhitung.
                 </p>
+                {transaction.mekanisme_ls_gup !== 'GUP' && (
+                  <div className="p-3 rounded-xl bg-white border border-cyan-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <label className="block text-xs font-extrabold text-cyan-950">
+                        Tanggal Realisasi / SP2D LS (Input Manual) <span className="text-rose-600">*</span>
+                      </label>
+                      <p className="text-[10px] text-cyan-800/80">
+                        Isi sesuai tanggal SP2D terbit / dana cair aktual. Realisasi pada POK &amp; RPD akan masuk ke bulan tanggal ini.
+                      </p>
+                    </div>
+                    <input
+                      type="date"
+                      value={manualSp2dDate}
+                      onChange={(e) => setManualSp2dDate(e.target.value)}
+                      required
+                      className="px-3 py-2 bg-cyan-50/50 border border-cyan-300 rounded-xl font-mono text-xs font-extrabold text-cyan-950 focus:outline-none focus:ring-2 focus:ring-cyan-500 shrink-0"
+                    />
+                  </div>
+                )}
               </div>
             )}
 
@@ -1133,11 +1184,33 @@ export default function DetailSPJPage() {
                 </div>
               )}
               {transaction.tanggal_sp2d && (
-                <div className="flex justify-between">
-                  <span>Tanggal SP2D / Cair Final:</span>
+                <div className="flex justify-between items-center gap-2">
+                  <span>Tanggal SP2D / Realisasi Final:</span>
                   <strong className="font-mono text-emerald-700">{transaction.tanggal_sp2d}</strong>
                 </div>
               )}
+              {transaction.status_dokumen === 'Selesai' &&
+                transaction.mekanisme_ls_gup !== 'GUP' &&
+                ['bendahara', 'superadmin'].includes(currentUser?.role) && (
+                  <div className="mt-2 p-2.5 rounded-xl bg-cyan-50/70 border border-cyan-200 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold text-cyan-950">Ubah Tanggal Realisasi LS:</span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="date"
+                        value={manualSp2dDate}
+                        onChange={(e) => setManualSp2dDate(e.target.value)}
+                        className="px-2 py-1 bg-white border border-cyan-300 rounded-lg font-mono text-[11px] font-bold text-cyan-950"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleUpdateLsRealisasiDate}
+                        className="px-2.5 py-1 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white font-bold text-[10px]"
+                      >
+                        Simpan Tgl
+                      </button>
+                    </div>
+                  </div>
+                )}
             </div>
           </div>
 

@@ -31,6 +31,14 @@ import { calculateTaxes, calculateHonorPetugasTaxes, REKANAN_TYPE_CATALOG, getDe
 import { documentVault, formatFileSize } from '../lib/documentVault';
 import {
   loadMitraList,
+  loadSbmConfig,
+  isTranslokSpjOrTask,
+  isHonorEligibleForSpkBast,
+  computeMonthlyHonorByPerson,
+  evaluateSbmHonorStatus,
+  normalizePeranSbm,
+  getTranslokRatePerTrip,
+  resolveMitraIdentity,
   formatBebanAnggaranFromPok,
   SATUAN_PEKERJAAN_OPTIONS,
   SATUAN_METADATA_LIST
@@ -41,7 +49,7 @@ import SearchableMitraSelect from '../components/common/SearchableMitraSelect';
 import SearchablePegawaiSelect from '../components/common/SearchablePegawaiSelect';
 import SearchableOptionSelect from '../components/common/SearchableOptionSelect';
 import PdfMitraImportModal from '../components/common/PdfMitraImportModal';
-import { parseFormPermintaanPdf, normalizeSatuanPdf } from '../lib/formPermintaanPdfParser';
+import { normalizeSatuanPdf } from '../lib/formPermintaanPdfParser';
 import { getTransactionYear } from '../lib/fiscalYear';
 
 function parseOutputSegments(acc) {
@@ -140,10 +148,8 @@ export default function FormSPJPage() {
   const [uploadedDocs, setUploadedDocs] = useState({});
   const [previewDoc, setPreviewDoc] = useState(null);
 
-  // Import daftar mitra dari PDF Form Honor / Form Translok
-  const pdfImportInputRef = useRef(null);
-  const [isParsingPdf, setIsParsingPdf] = useState(false);
-  const [pdfImportModalData, setPdfImportModalData] = useState(null);
+  // Import daftar mitra dari PDF Form Honor / Translok (2 File PDF)
+  const [isPdfImportOpen, setIsPdfImportOpen] = useState(false);
   const [allowMultiTanggal, setAllowMultiTanggal] = useState(false);
 
   const isMultiTanggalMode =
@@ -191,7 +197,7 @@ export default function FormSPJPage() {
     const detectedMode =
       existingEditTx.personel_kegiatan?.jenis_peran_petugas ||
       (savedPetugas.length > 0
-        ? (savedPetugas[0].peran_kegiatan === 'PML' ? 'PML' : 'PPL')
+        ? normalizePeranSbm(savedPetugas[0].peran_kegiatan, existingEditTx.uraian_kegiatan)
         : (existingEditTx.kategori_belanja === 'Honor' ? 'PPL' : 'NON_PETUGAS'));
 
     const startIso = existingEditTx.tanggal_mulai_kegiatan || existingEditTx.tanggal_terima || todayIso;
@@ -367,6 +373,124 @@ export default function FormSPJPage() {
 
   const activeSyaratList = splitSyarat.initialDocs;
   const archiveSyaratList = splitSyarat.archiveDocs;
+
+  // Deteksi akun Translok vs Honor & Peringatan SBM Bulanan per Orang (khusus Honor tanpa Translok)
+  const isCurrentTranslok = isTranslokSpjOrTask({
+    kode_akun: formData.kode_akun,
+    kategori_belanja: currentAccount?.kategori,
+    sub_jenis: formData.sub_jenis
+  });
+  const isCurrentHonor = isHonorEligibleForSpkBast({
+    kode_akun: formData.kode_akun,
+    kategori_belanja: currentAccount?.kategori,
+    sub_jenis: formData.sub_jenis
+  });
+  const sbmConfig = useMemo(() => loadSbmConfig(), []);
+  const maxTranslokPerKali = Number(sbmConfig?.maks_translok_per_kali || 170000);
+  const monthlyHonorByPerson = useMemo(
+    () =>
+      computeMonthlyHonorByPerson({
+        transactions,
+        periodeBulan: formData.periode_bulan,
+        excludeTxId: existingEditTx?.id || null,
+        mitraMaster: mitraMasterList
+      }),
+    [transactions, formData.periode_bulan, existingEditTx?.id, mitraMasterList]
+  );
+
+  const sbmWarnings = useMemo(() => {
+    const perUidMap = new Map();
+    const exceededList = [];
+    const overTranslokUids = new Set();
+    const overTranslokList = [];
+
+    if (formData.jenis_peran_petugas === 'NON_PETUGAS') {
+      return { perUidMap, exceededList, overTranslokUids, overTranslokList };
+    }
+
+    // 1. Cek batas maksimal Translok per 1 kali perjalanan (Rp 170.000)
+    if (isCurrentTranslok) {
+      formData.petugas_lapangan.forEach((p) => {
+        const ratePerTrip = getTranslokRatePerTrip(p);
+        if (ratePerTrip > maxTranslokPerKali) {
+          overTranslokUids.add(p.uid);
+          overTranslokList.push({
+            uid: p.uid,
+            nama: p.nama,
+            tanggal: p.tanggal_perjalanan || '-',
+            ratePerTrip,
+            excess: ratePerTrip - maxTranslokPerKali
+          });
+        }
+      });
+      return { perUidMap, exceededList, overTranslokUids, overTranslokList };
+    }
+
+    // 2. Cek batas SBM Honorarium bulanan per orang (PPL/PML Rp 3.481.000; Pengolahan Rp 3.220.000)
+    if (!isCurrentHonor) {
+      return { perUidMap, exceededList, overTranslokUids, overTranslokList };
+    }
+
+    const groupedCurrent = new Map();
+    formData.petugas_lapangan.forEach((p) => {
+      const personKey = p.isMitra
+        ? resolveMitraIdentity(p, mitraMasterList).personKey
+        : `peg:${String(p.nip || p.nama || '').trim().toLowerCase()}`;
+      const curHonor = Number(
+        p.nominal_honor != null
+          ? p.nominal_honor
+          : Number(p.volume || 0) * Number(p.harga_satuan || 0)
+      );
+      const peranNorm = normalizePeranSbm(
+        p.peran_kegiatan || formData.jenis_peran_petugas,
+        p.uraian_tugas || formData.uraian_kegiatan
+      );
+      const entry = groupedCurrent.get(personKey) || {
+        personKey,
+        nama: p.nama,
+        currentTotal: 0,
+        curPpl: 0,
+        curPml: 0,
+        curPengolahan: 0,
+        uids: []
+      };
+      entry.currentTotal += curHonor;
+      if (peranNorm === 'PENGOLAHAN') entry.curPengolahan += curHonor;
+      else if (peranNorm === 'PML') entry.curPml += curHonor;
+      else entry.curPpl += curHonor;
+      entry.uids.push(p.uid);
+      groupedCurrent.set(personKey, entry);
+    });
+
+    groupedCurrent.forEach((entry) => {
+      const prev = monthlyHonorByPerson.get(entry.personKey);
+      const status = evaluateSbmHonorStatus(
+        {
+          totalPpl: (prev?.totalPpl || 0) + entry.curPpl,
+          totalPml: (prev?.totalPml || 0) + entry.curPml,
+          totalPengolahan: (prev?.totalPengolahan || 0) + entry.curPengolahan
+        },
+        sbmConfig
+      );
+      const info = { ...status, otherHonor: prev?.total || 0, currentTotal: entry.currentTotal };
+      entry.uids.forEach((uid) => perUidMap.set(uid, info));
+      if (status.isOver) {
+        exceededList.push({ ...entry, ...info });
+      }
+    });
+
+    return { perUidMap, exceededList, overTranslokUids, overTranslokList };
+  }, [
+    isCurrentTranslok,
+    isCurrentHonor,
+    formData.jenis_peran_petugas,
+    formData.petugas_lapangan,
+    formData.uraian_kegiatan,
+    sbmConfig,
+    maxTranslokPerKali,
+    mitraMasterList,
+    monthlyHonorByPerson
+  ]);
 
   // Total otomatis berbasis Volume x Harga Satuan petugas (atau volume non-petugas)
   const totalEstimasiPetugas = useMemo(() => {
@@ -585,10 +709,10 @@ export default function FormSPJPage() {
       ? `${baseUid}-${Date.now()}-${formData.petugas_lapangan.length}`
       : baseUid;
 
-    const peranAktif = formData.jenis_peran_petugas === 'PML' ? 'PML' : 'PPL';
+    const peranAktif = ['PML', 'PENGOLAHAN'].includes(formData.jenis_peran_petugas) ? formData.jenis_peran_petugas : 'PPL';
     const vol = Number(bulkVolume || 1);
     const hrg = Number(bulkHargaSatuan || 48000);
-    const prefix = peranAktif === 'PML' ? 'Pemeriksaan Lapangan' : 'Pencacahan';
+    const prefix = peranAktif === 'PML' ? 'Pemeriksaan Lapangan' : peranAktif === 'PENGOLAHAN' ? 'Pengolahan Data' : 'Pencacahan';
     const baseUraian = formData.uraian_kegiatan || formData.pok_item_deskripsi || 'Kegiatan Statistik BPS Sambas';
 
     setFormData(prev => ({
@@ -636,7 +760,7 @@ export default function FormSPJPage() {
       ? `${baseUid}-${Date.now()}-${formData.petugas_lapangan.length}`
       : baseUid;
 
-    const peranAktif = formData.jenis_peran_petugas === 'PML' ? 'PML' : 'PPL';
+    const peranAktif = ['PML', 'PENGOLAHAN'].includes(formData.jenis_peran_petugas) ? formData.jenis_peran_petugas : 'PPL';
     const vol = Number(bulkVolume || 1);
     const hrg = Number(bulkHargaSatuan || 0);
     const baseUraian = formData.uraian_kegiatan || formData.pok_item_deskripsi || 'Kegiatan Statistik BPS Sambas';
@@ -735,34 +859,9 @@ export default function FormSPJPage() {
     setFormBanner({ type: 'success', text: `Berhasil menerapkan ${vol} ${sat} × Rp ${hrg.toLocaleString('id-ID')} ke seluruh ${formData.petugas_lapangan.length} petugas.` });
   };
 
-  // Baca PDF Form Honor / Form Translok dan tampilkan pratinjau sebelum impor
-  const handleSelectPdfForImport = async (e) => {
-    const file = e.target.files?.[0];
-    if (pdfImportInputRef.current) pdfImportInputRef.current.value = '';
-    if (!file) return;
-
-    setIsParsingPdf(true);
-    setFormBanner(null);
-    try {
-      const result = await parseFormPermintaanPdf(file, {
-        mitraList: mitraMasterList,
-        pegawaiList,
-        defaultRate: Number(bulkHargaSatuan || 0)
-      });
-      setPdfImportModalData(result);
-    } catch (err) {
-      setFormBanner({
-        type: 'error',
-        text: err?.message || 'Gagal membaca file PDF Formulir Permintaan.'
-      });
-    } finally {
-      setIsParsingPdf(false);
-    }
-  };
-
   // Terapkan peserta hasil parsing PDF ke daftar petugas_lapangan SPJ
   const handleConfirmPdfImport = (selectedRows, metadata, mode = 'append') => {
-    const defaultPeran = formData.jenis_peran_petugas === 'PML' ? 'PML' : 'PPL';
+    const defaultPeran = ['PML', 'PENGOLAHAN'].includes(formData.jenis_peran_petugas) ? formData.jenis_peran_petugas : 'PPL';
     const baseUraian =
       metadata?.itemKegiatan ||
       formData.uraian_kegiatan ||
@@ -774,7 +873,7 @@ export default function FormSPJPage() {
 
     const mappedItems = selectedRows.map((r, idx) => {
       const peranAktif = r.peran || defaultPeran;
-      const prefix = peranAktif === 'PML' ? 'Pemeriksaan Lapangan' : 'Pencacahan';
+      const prefix = peranAktif === 'PML' ? 'Pemeriksaan Lapangan' : peranAktif === 'PENGOLAHAN' ? 'Pengolahan Data' : 'Pencacahan';
       const vol = Number(r.volume || 1);
       const hrg = Number(r.harga_satuan || 0);
       const subtotal = Number(r.jumlah != null ? r.jumlah : vol * hrg);
@@ -789,6 +888,8 @@ export default function FormSPJPage() {
         tanggal_perjalanan: r.tanggalMulai || '',
         tanggal_perjalanan_selesai: r.tanggalSelesai || r.tanggalMulai || '',
         tujuan_perjalanan: r.tujuanKecamatan || '',
+        no_rekening: r.no_rekening || '',
+        rekening_atas_nama: r.rekening_atas_nama || '',
         volume: vol,
         satuan: sat,
         harga_satuan: hrg,
@@ -859,7 +960,7 @@ export default function FormSPJPage() {
       };
     });
 
-    setPdfImportModalData(null);
+    setIsPdfImportOpen(false);
     setFormBanner({
       type: 'success',
       text:
@@ -1602,26 +1703,31 @@ export default function FormSPJPage() {
                 />
               </div>
 
-              {/* Pemisahan PML atau PPL */}
+              {/* Pemisahan PML, PPL, atau Pengolahan */}
               <div className="md:col-span-2">
                 <label className="block text-xs font-extrabold text-indigo-950 mb-1.5">
-                  2. Pilih Jenis Petugas SPJ Ini (PML & PPL Dipisah Per Berkas SPJ) *
+                  2. Pilih Jenis Petugas SPJ Ini (PPL, PML, Pengolahan Dipisah Per Berkas) *
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
                   {[
                     {
                       id: 'PPL',
-                      title: 'PPL (Pencacah / Pendata)',
-                      desc: 'SPJ khusus petugas pendataan lapangan (bisa >1 orang).'
+                      title: 'PPL (Pendataan)',
+                      desc: 'Pendataan lapangan (SBM Rp 3.481.000/bln).'
                     },
                     {
                       id: 'PML',
-                      title: 'PML (Pemeriksa / Pengawas)',
-                      desc: 'SPJ khusus petugas pemeriksaan/pengawasan (bisa >1 PML).'
+                      title: 'PML (Pemeriksa)',
+                      desc: 'Pemeriksaan/pengawasan (SBM Rp 3.481.000/bln).'
+                    },
+                    {
+                      id: 'PENGOLAHAN',
+                      title: 'Petugas Pengolahan',
+                      desc: 'Entri/Coding/Editing (SBM Rp 3.220.000/bln).'
                     },
                     {
                       id: 'NON_PETUGAS',
-                      title: 'Non-Petugas / Operasional',
+                      title: 'Non-Petugas',
                       desc: 'Belanja bahan/ATK/jasa kantor tanpa daftar petugas lapangan.'
                     }
                   ].map(opt => {
@@ -1663,30 +1769,34 @@ export default function FormSPJPage() {
                       </span>
                     </h4>
                     <p className="text-[11px] text-slate-500">
-                      Seluruh Mitra yang ditambahkan otomatis masuk ke <strong>Kalender</strong> & baris <strong>Daftar Uraian Tugas SPK/BAST</strong> bulan {formData.periode_bulan}. Pegawai Organik ikut tercatat di Kalender & Rincian SPJ.
+                      {isCurrentTranslok ? (
+                        <>
+                          Transaksi <strong>Transportasi Lokal (Translok / {formData.kode_akun})</strong> tidak masuk ke <strong>SPK &amp; BAST</strong> (hanya Honor yang masuk SPK/BAST), namun tetap tercatat di SPJ &amp; Kalender Jadwal Kegiatan.
+                        </>
+                      ) : (
+                        <>
+                          Seluruh Mitra pada SPJ <strong>Honor</strong> yang ditambahkan otomatis masuk ke <strong>Kalender</strong> &amp; baris <strong>Daftar Uraian Tugas SPK/BAST</strong> bulan {formData.periode_bulan}. Pegawai Organik ikut tercatat di Kalender &amp; Rincian SPJ.
+                        </>
+                      )}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <input
-                      ref={pdfImportInputRef}
-                      type="file"
-                      accept="application/pdf,.pdf"
-                      onChange={handleSelectPdfForImport}
-                      className="hidden"
-                    />
                     <button
                       type="button"
-                      disabled={isParsingPdf}
-                      onClick={() => pdfImportInputRef.current?.click()}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-xs"
-                      title="Impor daftar mitra, volume, satuan, dan nominal langsung dari PDF FORM - HONOR atau FORM - TRANSLOK"
+                      onClick={() => setIsPdfImportOpen(true)}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-xs"
+                      title={
+                        isCurrentTranslok
+                          ? 'Impor daftar perjalanan Translok menggunakan 2 file PDF: SPJ Translok + Form Permintaan'
+                          : 'Impor daftar mitra dari PDF Form Honor atau 2 file PDF Translok'
+                      }
                     >
-                      {isParsingPdf ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <FileText className="w-3.5 h-3.5" />
-                      )}
-                      <span>{isParsingPdf ? 'Membaca PDF...' : 'Import PDF Form (Honor/Translok)'}</span>
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>
+                        {isCurrentTranslok
+                          ? 'Import 2 PDF Translok (SPJ + Form Permintaan)'
+                          : 'Import PDF (Honor / Translok 2 File)'}
+                      </span>
                     </button>
                     <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-950 cursor-pointer">
                       <input
@@ -1808,6 +1918,46 @@ export default function FormSPJPage() {
                   </div>
                 </div>
 
+                {/* Peringatan otomatis bila total Honor 1 orang dalam 1 bulan melebihi SBM (PPL/PML Rp 3.481.000 | Pengolahan Rp 3.220.000) */}
+                {sbmWarnings.exceededList.length > 0 && (
+                  <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-950 text-xs flex items-start gap-2.5">
+                    <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-extrabold text-rose-900">
+                        Peringatan Batas SBM Honorarium: {sbmWarnings.exceededList.length} Orang Melebihi SBM ({formData.periode_bulan})
+                      </p>
+                      <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-rose-900">
+                        {sbmWarnings.exceededList.map((w) => (
+                          <li key={w.personKey}>
+                            <strong>{w.nama}</strong> [{w.roleLabel} — Maks Rp {w.appliedLimit.toLocaleString('id-ID')}]: Total <strong>Rp {w.totalAll.toLocaleString('id-ID')}</strong>
+                            {w.otherHonor > 0 ? ` (SPJ lain Rp ${w.otherHonor.toLocaleString('id-ID')} + SPJ ini Rp ${w.currentTotal.toLocaleString('id-ID')})` : ''}
+                            {' '}— lebih <strong>Rp {w.excess.toLocaleString('id-ID')}</strong> dari SBM.
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+
+                {/* Peringatan otomatis bila tarif Translok 1 kali melebihi Rp 170.000 */}
+                {sbmWarnings.overTranslokList.length > 0 && (
+                  <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-950 text-xs flex items-start gap-2.5">
+                    <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-extrabold text-rose-900">
+                        Peringatan Batas Maksimal Translok: {sbmWarnings.overTranslokList.length} Baris Melebihi Rp {maxTranslokPerKali.toLocaleString('id-ID')} / 1 Kali Perjalanan
+                      </p>
+                      <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-rose-900">
+                        {sbmWarnings.overTranslokList.map((t) => (
+                          <li key={t.uid}>
+                            <strong>{t.nama}</strong> ({t.tanggal}): <strong>Rp {t.ratePerTrip.toLocaleString('id-ID')}</strong> — melebihi batas maksimal <strong>Rp {t.excess.toLocaleString('id-ID')}</strong>.
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+
                 {/* Tabel Petugas & Kalkulasi Volume x Harga */}
                 {formData.petugas_lapangan.length > 0 ? (
                   <div className="rounded-2xl border border-purple-100 overflow-x-auto">
@@ -1846,6 +1996,22 @@ export default function FormSPJPage() {
                                   <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-bold whitespace-nowrap">
                                     {p.peran_kegiatan || formData.jenis_peran_petugas}
                                   </span>
+                                  {sbmWarnings.perUidMap.get(p.uid)?.isOver && (
+                                    <span
+                                      className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 text-[9px] font-extrabold whitespace-nowrap"
+                                      title={`Total honor bulan ${formData.periode_bulan}: Rp ${sbmWarnings.perUidMap.get(p.uid).totalAll.toLocaleString('id-ID')} (> SBM ${sbmWarnings.perUidMap.get(p.uid).roleLabel} Rp ${sbmWarnings.perUidMap.get(p.uid).appliedLimit.toLocaleString('id-ID')})`}
+                                    >
+                                      ⚠️ Melebihi SBM
+                                    </span>
+                                  )}
+                                  {sbmWarnings.overTranslokUids.has(p.uid) && (
+                                    <span
+                                      className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 text-[9px] font-extrabold whitespace-nowrap"
+                                      title={`Tarif translok per 1 kali melebihi batas maksimal Rp ${maxTranslokPerKali.toLocaleString('id-ID')}`}
+                                    >
+                                      ⚠️ &gt; Maks 170rb
+                                    </span>
+                                  )}
                                   <span className="text-[10px] text-slate-500 whitespace-nowrap">Kec. {p.kecamatan}</span>
                                 </div>
                                 <input
@@ -2754,12 +2920,15 @@ export default function FormSPJPage() {
       />
 
       <PdfMitraImportModal
-        isOpen={Boolean(pdfImportModalData)}
-        importResult={pdfImportModalData}
+        isOpen={isPdfImportOpen}
+        initialMode={isCurrentTranslok ? 'translok' : 'honor'}
         mitraList={mitraMasterList}
+        pegawaiList={pegawaiList}
         existingUids={formData.petugas_lapangan.map(p => p.uid)}
         defaultHargaSatuan={bulkHargaSatuan}
-        onClose={() => setPdfImportModalData(null)}
+        sbmConfig={sbmConfig}
+        monthlyHonorByPerson={monthlyHonorByPerson}
+        onClose={() => setIsPdfImportOpen(false)}
         onConfirmImport={handleConfirmPdfImport}
       />
     </div>

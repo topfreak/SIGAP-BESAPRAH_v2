@@ -38,6 +38,10 @@ import {
   saveMitraContracts,
   loadSpkNumberingConfig,
   saveSpkNumberingConfig,
+  loadSbmConfig,
+  evaluateSbmHonorStatus,
+  normalizePeranSbm,
+  isTranslokSpjOrTask,
   applyMonthlyNumbering,
   formatPeriodeBulanLabel,
   formatJangkaWaktuIndo,
@@ -74,6 +78,25 @@ export default function MonitoringMitraPage() {
   const [mitraList, setMitraList] = useState(() => loadMitraList());
   const [contracts, setContracts] = useState(() => loadMitraContracts());
   const [spkConfig, setSpkConfig] = useState(() => loadSpkNumberingConfig());
+  const sbmConfig = useMemo(() => loadSbmConfig(), []);
+
+  const getContractSbmStatus = (contract) => {
+    const sums = { totalPpl: 0, totalPml: 0, totalPengolahan: 0 };
+    (contract?.daftar_tugas || []).forEach((t) => {
+      const r = normalizePeranSbm(t.peran || contract.peran, t.uraian_tugas);
+      const val = Number(t.nilai_perjanjian || 0);
+      if (r === 'PENGOLAHAN') sums.totalPengolahan += val;
+      else if (r === 'PML') sums.totalPml += val;
+      else sums.totalPpl += val;
+    });
+    if (sums.totalPpl + sums.totalPml + sums.totalPengolahan === 0 && Number(contract?.honor_bruto || 0) > 0) {
+      const r = normalizePeranSbm(contract.peran, contract.kegiatan_nama);
+      if (r === 'PENGOLAHAN') sums.totalPengolahan = Number(contract.honor_bruto || 0);
+      else if (r === 'PML') sums.totalPml = Number(contract.honor_bruto || 0);
+      else sums.totalPpl = Number(contract.honor_bruto || 0);
+    }
+    return evaluateSbmHonorStatus(sums, sbmConfig);
+  };
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterKecamatan, setFilterKecamatan] = useState('Semua');
@@ -383,6 +406,10 @@ export default function MonitoringMitraPage() {
 
   const handleCreateContract = (e) => {
     e.preventDefault();
+    if (isTranslokSpjOrTask({ kode_akun: contractForm.kode_akun })) {
+      showErr('Transaksi Transportasi Lokal (Translok / 524xxx) tidak masuk ke SPK dan BAST. Hanya akun Honor yang masuk SPK & BAST.');
+      return;
+    }
     const mitra = mitraList.find(m => m.id === contractForm.mitra_id);
     if (!mitra) {
       showErr('Silakan pilih Mitra Statistik terlebih dahulu.');
@@ -1018,12 +1045,19 @@ export default function MonitoringMitraPage() {
             <span className="font-bold text-purple-950 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-purple-700" />
               <span>
-                Konsolidasi Otomatis: <strong>1 Orang pada Bulan yang Sama = 1 SPK &amp; 1 BAST Terpadu</strong> (seluruh daftar kegiatan digabung dan langsung tampil di bawah).
+                Konsolidasi Otomatis: <strong>1 Orang pada Bulan yang Sama = 1 SPK &amp; 1 BAST Terpadu</strong> (khusus Honorarium — Translok tidak masuk SPK/BAST).
               </span>
             </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-purple-900 text-amber-300 font-extrabold text-[10px]">
-              {filteredContracts.length} Dokumen SPK &amp; BAST
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {filteredContracts.some(c => getContractSbmStatus(c).isOver) && (
+                <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 font-extrabold text-[10px]">
+                  ⚠️ {filteredContracts.filter(c => getContractSbmStatus(c).isOver).length} Mitra Melebihi SBM (PPL/PML Rp {Number(sbmConfig.sbm_ppl).toLocaleString('id-ID')} | Olah Rp {Number(sbmConfig.sbm_pengolahan).toLocaleString('id-ID')})
+                </span>
+              )}
+              <span className="px-2.5 py-0.5 rounded-full bg-purple-900 text-amber-300 font-extrabold text-[10px]">
+                {filteredContracts.length} Dokumen SPK &amp; BAST
+              </span>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
@@ -1137,6 +1171,17 @@ export default function MonitoringMitraPage() {
                           <div className="text-[10px] text-emerald-700 font-bold">
                             Netto: Rp {Number(c.honor_netto ?? c.honor_bruto ?? 0).toLocaleString('id-ID')}
                           </div>
+                          {getContractSbmStatus(c).isOver && (() => {
+                            const st = getContractSbmStatus(c);
+                            return (
+                              <span
+                                className="inline-block mt-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 font-sans text-[9px] font-extrabold"
+                                title={`Total honorarium melebihi batas SBM ${st.roleLabel} Rp ${st.appliedLimit.toLocaleString('id-ID')}/bulan (+Rp ${st.excess.toLocaleString('id-ID')})`}
+                              >
+                                ⚠️ Melebihi SBM ({st.roleLabel})
+                              </span>
+                            );
+                          })()}
                         </td>
                         <td className="py-3.5 px-4 align-top text-center space-y-1.5">
                           <div>
@@ -1839,6 +1884,7 @@ export default function MonitoringMitraPage() {
                             >
                               <option value="PPL">PPL</option>
                               <option value="PML">PML</option>
+                              <option value="PENGOLAHAN">PENGOLAHAN</option>
                             </select>
                           </td>
                           <td className="py-1.5 px-2">
@@ -2090,6 +2136,7 @@ export default function MonitoringMitraPage() {
                   >
                     <option value="PPL">PPL (Petugas Pendataan Lapangan)</option>
                     <option value="PML">PML (Petugas Pemeriksa Lapangan)</option>
+                    <option value="PENGOLAHAN">Petugas Pengolahan (Entri / Coding / Editing)</option>
                   </select>
                 </div>
               </div>
@@ -2216,7 +2263,7 @@ export default function MonitoringMitraPage() {
                   >
                     <option value="">-- Pilih RPD Honor / Kegiatan --</option>
                     {pokAccounts
-                      .filter(a => ['521213', '524113', '521219'].includes(a.kodeAkun) || a.kodeAkun.startsWith('5212'))
+                      .filter(a => ['521213', '521219', '521211'].includes(a.kodeAkun) || a.kodeAkun.startsWith('5212'))
                       .map(acc => (
                         <option key={acc.id} value={acc.id}>
                           [{acc.outputKode}] {acc.kodeAkun} — {acc.outputNama}
@@ -2255,6 +2302,7 @@ export default function MonitoringMitraPage() {
                   >
                     <option value="PPL">PPL</option>
                     <option value="PML">PML</option>
+                    <option value="PENGOLAHAN">PENGOLAHAN</option>
                   </select>
                 </div>
                 <div>

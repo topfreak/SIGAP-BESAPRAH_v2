@@ -30,7 +30,10 @@ import {
   loadMitraList,
   loadMitraContracts,
   loadPpkSchedules,
-  loadSpkNumberingConfig
+  loadSpkNumberingConfig,
+  loadSbmConfig,
+  saveSbmConfig,
+  DEFAULT_SBM_CONFIG
 } from '../lib/mitraData';
 import {
   loadNationalHolidays,
@@ -51,6 +54,7 @@ const BACKUP_STORAGE_KEYS = [
   'sigap_mitra_contracts_v1',
   'sigap_ppk_schedule_v1',
   'sigap_spk_numbering_config_v1',
+  'sigap_sbm_honor_config_v1',
   'sigap_national_holidays_v1',
   'sigap_session_timeout_mins'
 ];
@@ -62,6 +66,7 @@ export default function PengaturanPage() {
     cloudSyncedAt,
     refreshAuthFromCloud,
     pegawaiList,
+    allTransactions,
     transactions,
     rekonList,
     sessionTimeoutMinutes,
@@ -69,6 +74,8 @@ export default function PengaturanPage() {
   } = useAuth();
   const {
     metadata: pokMetadata,
+    metadataStore,
+    allPokAccounts,
     pokAccounts,
     rpdConfirmedMap,
     bosSyncCutoffDate,
@@ -88,6 +95,19 @@ export default function PengaturanPage() {
   // State Hari Libur Nasional untuk Jadwal Cair LS H+2 Hari Kerja
   const [holidays, setHolidays] = useState(() => loadNationalHolidays());
   const [newHolidayDate, setNewHolidayDate] = useState('');
+
+  // State Batas SBM Honorarium Bulanan (PPL/PML/Pengolahan) & Maksimal Translok per 1 Kali
+  const [sbmForm, setSbmForm] = useState(() => loadSbmConfig());
+
+  const handleSaveSbmLimit = (e) => {
+    e.preventDefault();
+    const saved = saveSbmConfig(sbmForm);
+    setSbmForm(saved);
+    setSavedNotice(
+      `Batas SBM diperbarui (PPL Rp ${saved.sbm_ppl.toLocaleString('id-ID')}, PML Rp ${saved.sbm_pml.toLocaleString('id-ID')}, Pengolahan Rp ${saved.sbm_pengolahan.toLocaleString('id-ID')}, Maks Translok Rp ${saved.maks_translok_per_kali.toLocaleString('id-ID')}/kali).`
+    );
+    setTimeout(() => setSavedNotice(''), 4500);
+  };
 
   const showToast = (msg) => {
     setSavedNotice(msg);
@@ -146,16 +166,17 @@ export default function PengaturanPage() {
     try {
       const res = await pushFullSnapshotToSupabase({
         users: pegawaiList,
-        transactions,
+        transactions: allTransactions || transactions,
         rekonList,
-        pokMetadata,
-        pokAccounts,
+        pokMetadata: metadataStore || pokMetadata,
+        pokAccounts: allPokAccounts || pokAccounts,
         rpdConfirmed: rpdConfirmedMap,
         bosCutoffDate: bosSyncCutoffDate,
         mitraList: loadMitraList(),
         contracts: loadMitraContracts(),
         schedules: loadPpkSchedules(),
         spkConfig: loadSpkNumberingConfig(),
+        sbmConfig: loadSbmConfig(),
         holidays: loadNationalHolidays(),
         sessionTimeoutMinutes,
         notifications: rawNotifications
@@ -429,6 +450,98 @@ export default function PengaturanPage() {
             </span>
           ))}
         </div>
+      </div>
+
+      {/* 2B. Batas SBM Honorarium Bulanan & Maksimal Translok */}
+      <div className="p-6 rounded-3xl bg-white border border-purple-100 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-purple-50 pb-3">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">Batas SBM Honorarium Bulanan &amp; Maksimal Translok</h2>
+            <p className="text-[11px] text-slate-500">
+              Peringatan otomatis muncul bila total honorarium 1 orang/bulan (tanpa Translok) melebihi SBM per jenis petugas atau tarif Translok 1 kali perjalanan melebihi batas maksimal.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const saved = saveSbmConfig({ ...DEFAULT_SBM_CONFIG });
+              setSbmForm(saved);
+              setSavedNotice('Batas SBM dikembalikan ke standar default (PPL/PML Rp 3.481.000, Pengolahan Rp 3.220.000, Translok Rp 170.000/kali).');
+              setTimeout(() => setSavedNotice(''), 4000);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center gap-1 self-start"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset Default SBM</span>
+          </button>
+        </div>
+
+        <form onSubmit={handleSaveSbmLimit} className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="p-3 rounded-2xl bg-purple-50/40 border border-purple-200">
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">Petugas Pendataan Lapangan (PPL)</label>
+              <input
+                type="number"
+                min="0"
+                step="1000"
+                value={sbmForm.sbm_ppl}
+                onChange={(e) => setSbmForm((p) => ({ ...p, sbm_ppl: Number(e.target.value) }))}
+                required
+                className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl font-mono text-xs font-extrabold text-purple-950"
+              />
+              <span className="text-[10px] text-slate-500 mt-1 block">Per orang / bulan (Default: Rp 3.481.000)</span>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-purple-50/40 border border-purple-200">
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">Petugas Pemeriksa Lapangan (PML)</label>
+              <input
+                type="number"
+                min="0"
+                step="1000"
+                value={sbmForm.sbm_pml}
+                onChange={(e) => setSbmForm((p) => ({ ...p, sbm_pml: Number(e.target.value) }))}
+                required
+                className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl font-mono text-xs font-extrabold text-purple-950"
+              />
+              <span className="text-[10px] text-slate-500 mt-1 block">Per orang / bulan (Default: Rp 3.481.000)</span>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-purple-50/40 border border-purple-200">
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">Petugas Pengolahan</label>
+              <input
+                type="number"
+                min="0"
+                step="1000"
+                value={sbmForm.sbm_pengolahan}
+                onChange={(e) => setSbmForm((p) => ({ ...p, sbm_pengolahan: Number(e.target.value) }))}
+                required
+                className="w-full px-3 py-2 bg-white border border-purple-200 rounded-xl font-mono text-xs font-extrabold text-purple-950"
+              />
+              <span className="text-[10px] text-slate-500 mt-1 block">Per orang / bulan (Default: Rp 3.220.000)</span>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-cyan-50/50 border border-cyan-200">
+              <label className="block text-[11px] font-bold text-cyan-950 mb-1">Maksimal Translok (1 Kali)</label>
+              <input
+                type="number"
+                min="0"
+                step="1000"
+                value={sbmForm.maks_translok_per_kali}
+                onChange={(e) => setSbmForm((p) => ({ ...p, maks_translok_per_kali: Number(e.target.value) }))}
+                required
+                className="w-full px-3 py-2 bg-white border border-cyan-300 rounded-xl font-mono text-xs font-extrabold text-cyan-950"
+              />
+              <span className="text-[10px] text-cyan-800 mt-1 block">Per 1 kali perjalanan (Default: Rp 170.000)</span>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs"
+          >
+            Simpan Pengaturan SBM
+          </button>
+        </form>
       </div>
 
       {/* 3. Status Koneksi Supabase / Database Kantor */}

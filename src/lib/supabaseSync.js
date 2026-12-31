@@ -571,18 +571,20 @@ export async function syncSchedulesCloud(list) {
 export async function fetchMitraDomainCloud() {
   if (!isSupabaseConfigured || !supabase) return null;
   try {
-    const [mRes, cRes, sRes, cfgRes] = await Promise.all([
+    const [mRes, cRes, sRes, cfgRes, sbmRes] = await Promise.all([
       supabase.from('mitra_statistik').select('*').range(0, 4999),
       supabase.from('kontrak_mitra').select('*').range(0, 4999),
       supabase.from('jadwal_ppk').select('*').range(0, 999),
-      supabase.from('app_settings').select('value').eq('key', 'spk_numbering_config').maybeSingle()
+      supabase.from('app_settings').select('value').eq('key', 'spk_numbering_config').maybeSingle(),
+      supabase.from('app_settings').select('value').eq('key', 'sbm_honor_config').maybeSingle()
     ]);
     if (mRes.error || cRes.error) return null;
     return {
       mitraList: mRes.data || [],
       contracts: (cRes.data || []).map(rowToContract),
       schedules: sRes.data || [],
-      spkConfig: cfgRes.data?.value || null
+      spkConfig: cfgRes.data?.value || null,
+      sbmConfig: sbmRes.data?.value || null
     };
   } catch (e) {
     return null;
@@ -739,6 +741,7 @@ export async function pushFullSnapshotToSupabase({
   contracts = [],
   schedules = [],
   spkConfig = null,
+  sbmConfig = null,
   holidays = null,
   sessionTimeoutMinutes = 30,
   notifications = []
@@ -782,6 +785,10 @@ export async function pushFullSnapshotToSupabase({
     }
     if (spkConfig) {
       const r = await upsertAppSettingCloud('spk_numbering_config', spkConfig);
+      steps.push({ table: 'app_settings', ...r });
+    }
+    if (sbmConfig) {
+      const r = await upsertAppSettingCloud('sbm_honor_config', sbmConfig);
       steps.push({ table: 'app_settings', ...r });
     }
     if (holidays) {

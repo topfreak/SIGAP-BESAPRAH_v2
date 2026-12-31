@@ -512,6 +512,7 @@ export function PokProvider({ children }) {
   const value = {
     selectedYear,
     metadata,
+    metadataStore,
     allPokAccounts,
     pokAccounts,
     rekapSatker,

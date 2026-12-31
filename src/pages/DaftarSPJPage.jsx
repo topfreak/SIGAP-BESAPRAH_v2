@@ -40,7 +40,17 @@ export default function DaftarSPJPage() {
   const [selectedMeja, setSelectedMeja] = useState('Semua');
   const [viewMode, setViewMode] = useState('table'); // 'table' or 'card'
   const [selectedRows, setSelectedRows] = useState([]);
+  const [massLsRealisasiDate, setMassLsRealisasiDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [massSuccessMsg, setMassSuccessMsg] = useState('');
+
+  const hasSelectedLsPencairan = useMemo(
+    () =>
+      selectedRows.some((id) => {
+        const tx = transactions.find((t) => t.id === id);
+        return tx && tx.status_dokumen === 'Menunggu Pencairan' && tx.mekanisme_ls_gup !== 'GUP';
+      }),
+    [selectedRows, transactions]
+  );
 
   const isSuperadmin = currentUser?.role === 'superadmin';
   const isPimpinanOrKeuangan = ['superadmin', 'kpa', 'ppk', 'ppspm', 'bendahara'].includes(currentUser?.role);
@@ -177,13 +187,17 @@ export default function DaftarSPJPage() {
         });
         processedCount++;
       } else if (tx.status_dokumen === 'Menunggu Pencairan' && (currentUser?.role === 'bendahara' || isSuperadmin)) {
+        const isLs = tx.mekanisme_ls_gup !== 'GUP';
+        const tglRealisasi = isLs ? (massLsRealisasiDate || new Date().toISOString().split('T')[0]) : new Date().toISOString().split('T')[0];
         updateTransactionStatus(id, {
           status_dokumen: 'Selesai',
           posisi_dokumen: 'Selesai',
           meja_berkas: 'Meja Arsip Keuangan (Lunas / SP2D Terbit)',
           kelengkapan_dokumen: 'LENGKAP',
-          tanggal_sp2d: new Date().toISOString().split('T')[0],
-          review_bdh: 'Pencairan dana dikonfirmasi massal oleh Bendahara'
+          tanggal_sp2d: tglRealisasi,
+          review_bdh: isLs
+            ? `Pencairan dana LS dikonfirmasi massal oleh Bendahara (Tgl Realisasi: ${tglRealisasi})`
+            : 'Pencairan dana GUP dikonfirmasi massal oleh Bendahara'
         });
         processedCount++;
       } else if (tx.status_dokumen === 'Draft' || tx.status_dokumen === 'Perlu Perbaikan') {
@@ -299,13 +313,26 @@ export default function DaftarSPJPage() {
           )}
 
           {isPimpinanOrKeuangan && selectedRows.length > 0 && (
-            <button
-              onClick={handleMassApproval}
-              className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-purple-950 font-bold text-xs shadow-md transition flex items-center gap-1.5 animate-pulse"
-            >
-              <CheckSquare className="w-4 h-4" />
-              <span>Proses ke Meja Berikutnya ({selectedRows.length})</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {hasSelectedLsPencairan && (
+                <label className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-cyan-50 border border-cyan-200 text-[11px] font-bold text-cyan-950">
+                  <span>Tgl Realisasi LS:</span>
+                  <input
+                    type="date"
+                    value={massLsRealisasiDate}
+                    onChange={(e) => setMassLsRealisasiDate(e.target.value)}
+                    className="px-2 py-0.5 bg-white border border-cyan-300 rounded-lg font-mono text-[11px] font-extrabold text-cyan-950"
+                  />
+                </label>
+              )}
+              <button
+                onClick={handleMassApproval}
+                className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-purple-950 font-bold text-xs shadow-md transition flex items-center gap-1.5 animate-pulse"
+              >
+                <CheckSquare className="w-4 h-4" />
+                <span>Proses ke Meja Berikutnya ({selectedRows.length})</span>
+              </button>
+            </div>
           )}
         </div>
       </div>

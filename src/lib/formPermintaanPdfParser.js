@@ -72,6 +72,17 @@ function parseIndoInt(val) {
   return isNaN(n) ? 0 : n;
 }
 
+/**
+ * Mengurai format rupiah Indonesia seperti "Rp. 120.000,00" atau "2.720.000"
+ * dengan membuang desimal sen (",00") terlebih dahulu.
+ */
+function parseIndoCurrency(val) {
+  if (typeof val === 'number') return isNaN(val) ? 0 : Math.round(val);
+  if (!val) return 0;
+  const withoutCents = String(val).replace(/,\d{1,2}\b/g, '');
+  return parseIndoInt(withoutCents);
+}
+
 function parseFloatQty(val) {
   if (typeof val === 'number') return val;
   if (!val) return 0;
@@ -119,8 +130,19 @@ export function parseIndoDateRangeToIso(rangeStr = '') {
   return { startIso, endIso };
 }
 
-function detectPeranFromJabatan(jabatan = '') {
+function detectPeranFromJabatan(jabatan = '', itemKegiatan = '') {
   const upper = String(jabatan || '').toUpperCase();
+  const kegUpper = String(itemKegiatan || '').toUpperCase();
+  if (
+    upper.includes('PENGOLAH') ||
+    upper.includes('ENTRI') ||
+    upper.includes('CODING') ||
+    upper.includes('EDITING') ||
+    upper.includes('OPERATOR') ||
+    kegUpper.includes('PENGOLAHAN')
+  ) {
+    return 'PENGOLAHAN';
+  }
   if (
     upper.includes('PML') ||
     upper.includes('PEMERIKSA') ||
@@ -221,7 +243,7 @@ function mMatchLabel(mitra, pdfNip) {
 /**
  * Mengelompokkan item PDF pada setiap halaman berdasarkan koordinat Y.
  */
-async function extractPdfLines(dataInput, pdfModule = pdfjsLib) {
+async function extractPdfLines(dataInput, pdfModule = pdfjsLib, yTolerance = 3) {
   let rawData;
   if (dataInput instanceof Uint8Array) {
     rawData = dataInput;
@@ -250,11 +272,11 @@ async function extractPdfLines(dataInput, pdfModule = pdfjsLib) {
       }))
       .sort((a, b) => b.y - a.y || a.x - b.x);
 
-    // Kelompokkan item ke baris yang sama jika selisih koordinat Y <= 3px
+    // Kelompokkan item ke baris yang sama jika selisih koordinat Y <= yTolerance
     const groups = [];
     for (const item of rawItems) {
       const lastGroup = groups[groups.length - 1];
-      if (lastGroup && Math.abs(lastGroup.y - item.y) <= 3) {
+      if (lastGroup && Math.abs(lastGroup.y - item.y) <= yTolerance) {
         lastGroup.items.push(item);
       } else {
         groups.push({ y: Math.round(item.y), items: [item] });
@@ -625,7 +647,7 @@ export async function parseFormPermintaanPdf(
   const enrichParticipants = (rowsList, keyPrefix = 'row') =>
     rowsList.map((row, idx) => {
       const dbMatch = matchPersonToDatabase(row, mitraList, pegawaiList);
-      const peran = detectPeranFromJabatan(row.jabatan);
+      const peran = detectPeranFromJabatan(row.jabatan, metadata.itemKegiatan || metadata.subKomponenNama);
 
       return {
         importKey: `pdf-${keyPrefix}-${idx}-${row.nip || row.nama}-${row.tanggalMulai || ''}`,
@@ -675,10 +697,332 @@ export async function parseFormPermintaanPdf(
     numPages,
     metadata,
     rawRowCount: rawRows.length,
+    rawRows,
     participants,
     participantsPerTrip,
     participantsGrouped,
     totalVolume: participants.reduce((sum, p) => sum + Number(p.volume || 0), 0),
     totalNominal,
+  };
+}
+
+/**
+ * Parser khusus PDF SPJ Translok ("DAFTAR BIAYA TRANSPORT LOKAL" dari Aplikasi BOS).
+ * Mengekstrak No, Nama, Biaya Transport/Hari, Banyaknya Hari, Jumlah Diterima, & No Rekening.
+ */
+export async function parseSpjTranslokPdf(fileOrBytes, { pdfModule = pdfjsLib } = {}) {
+  const { numPages, allLines } = await extractPdfLines(fileOrBytes, pdfModule, 5);
+  const fullText = allLines.map((l) => l.lineStr).join('\n');
+
+  const looksLikeSpjTranslok =
+    /DAFTAR\s+BIAYA\s+TRANSPORT\s+LOKAL/i.test(fullText) ||
+    (/BIAYA\s+TRANSPORT/i.test(fullText) && /JUMLAH\s+YANG/i.test(fullText) && /NO\s+REKENING/i.test(fullText));
+
+  if (!looksLikeSpjTranslok) {
+    throw new Error(
+      'File bukan PDF SPJ Translok ("DAFTAR BIAYA TRANSPORT LOKAL"). Pastikan Anda mengunggah file Daftar Biaya Transport Lokal yang benar.'
+    );
+  }
+
+  const mProgram = fullText.match(/PROGRAM\s*:\s*([A-Z0-9.]+)\s+([^\n]+)/i);
+  const mKegiatan = fullText.match(/KEGIATAN\s*:\s*(\d{4})\s+([^\n]+)/i);
+  const mOutput = fullText.match(/(?:^|\n)OUTPUT\s*:\s*([A-Z0-9]+)\s+([^\n]+)/i);
+  const mSubOutput = fullText.match(/SUB\s+OUTPUT\s*:\s*([A-Z0-9]+)\s+([^\n]+)/i);
+  const mKomponen = fullText.match(/(?:^|\n)KOMPONEN\s*:\s*([A-Z0-9]+)\s+([^\n]+)/i);
+  const mSubKomp = fullText.match(/SUB\s*(?:KOMPONEN)?\s*:\s*([A-Z])\s+([^\n]+)/i);
+  const mAkun = fullText.match(/AKUN\s*:\s*(\d{6})\s+([^\n]+)/i);
+  const mTotal = fullText.match(/TOTAL\s+Rp\.?\s*([\d.,]+)/i);
+
+  const tableHeaderIdx = allLines.findIndex(
+    (l) => /\bNO\b/i.test(l.lineStr) && /\bNAMA\b/i.test(l.lineStr) && /REKENING|HARI|TRANSPORT/i.test(l.lineStr)
+  );
+
+  const rows = [];
+  let currentRow = null;
+  const startIdx = tableHeaderIdx >= 0 ? tableHeaderIdx + 1 : 0;
+
+  for (let i = startIdx; i < allLines.length; i++) {
+    const { items, lineStr } = allLines[i];
+    if (!items.length) continue;
+
+    if (/^TOTAL\b/i.test(lineStr) || /^Lunas pada tanggal/i.test(lineStr) || /^Sambas\s*,/i.test(lineStr)) {
+      break;
+    }
+    if (/^(?:HARI|DITERIMA|NO\s+NAMA|BIAYA\s+TRANSPORT)/i.test(lineStr)) {
+      continue;
+    }
+
+    const first = items[0];
+    if (first && /^\d+$/.test(first.text) && first.x < 60 && items.length >= 4) {
+      const no = parseInt(first.text, 10);
+      const nama = items
+        .filter((it) => it.x >= 50 && it.x < 160)
+        .map((it) => it.text)
+        .join(' ')
+        .trim();
+
+      const biayaTexts = items
+        .filter((it) => it.x >= 160 && it.x < 270 && /\d/.test(it.text))
+        .map((it) => it.text);
+      const hariTexts = items
+        .filter((it) => it.x >= 270 && it.x < 322)
+        .map((it) => it.text)
+        .join(' ');
+      const jumlahTexts = items
+        .filter((it) => it.x >= 320 && it.x < 425 && /\d/.test(it.text))
+        .map((it) => it.text);
+      const rekText = items
+        .filter((it) => it.x >= 425)
+        .map((it) => it.text)
+        .join(' ')
+        .trim();
+
+      const biayaPerHari = biayaTexts.length > 0 ? parseIndoCurrency(biayaTexts[biayaTexts.length - 1]) : 0;
+      const mHari = hariTexts.match(/([\d.,]+)/);
+      const banyaknyaHari = mHari ? parseFloatQty(mHari[1]) || 1 : 1;
+      const jumlahDiterima =
+        jumlahTexts.length > 0
+          ? parseIndoCurrency(jumlahTexts[jumlahTexts.length - 1])
+          : biayaPerHari * banyaknyaHari;
+
+      if (nama && (biayaPerHari > 0 || jumlahDiterima > 0)) {
+        const parsed = {
+          no,
+          nama,
+          biayaPerHari: biayaPerHari || (banyaknyaHari > 0 ? Math.round(jumlahDiterima / banyaknyaHari) : jumlahDiterima),
+          banyaknyaHari,
+          jumlahDiterima,
+          noRekening: rekText,
+          atasNama: '',
+        };
+        rows.push(parsed);
+        currentRow = parsed;
+      }
+      continue;
+    }
+
+    // Baris lanjutan "a.n. NAMA" di bawah NO REKENING
+    if (currentRow && /^a\.?n\.?/i.test(lineStr)) {
+      currentRow.atasNama = lineStr.replace(/^a\.?n\.?\s*/i, '').trim();
+    } else if (currentRow) {
+      const extraName = items
+        .filter((it) => it.x >= 50 && it.x < 160)
+        .map((it) => it.text)
+        .join(' ')
+        .trim();
+      const extraAn = items
+        .filter((it) => it.x >= 425)
+        .map((it) => it.text)
+        .join(' ')
+        .trim();
+      if (extraName && !/^(KOMPONEN|SUB|TOTAL|HARI|DITERIMA)/i.test(extraName)) {
+        currentRow.nama = `${currentRow.nama} ${extraName}`.trim();
+      }
+      if (/^a\.?n\.?/i.test(extraAn)) {
+        currentRow.atasNama = extraAn.replace(/^a\.?n\.?\s*/i, '').trim();
+      }
+    }
+  }
+
+  if (rows.length === 0) {
+    throw new Error('Tidak ada baris daftar penerima biaya transport lokal yang terbaca di PDF SPJ Translok.');
+  }
+
+  const totalNominal = rows.reduce((s, r) => s + Number(r.jumlahDiterima || 0), 0);
+  return {
+    numPages,
+    fileType: 'SPJ_TRANSLOK',
+    metadata: {
+      programKode: mProgram?.[1] || '',
+      kegiatanKode: mKegiatan?.[1] || '',
+      kegiatanNama: mKegiatan?.[2]?.trim() || '',
+      outputKode: mOutput?.[1] || '',
+      subOutputKode: mSubOutput?.[1] || '',
+      komponenKode: mKomponen?.[1] || '',
+      subKomponenKode: mSubKomp?.[1] || '',
+      subKomponenNama: mSubKomp?.[2]?.trim() || '',
+      kodeAkun: mAkun?.[1] || '524113',
+      namaAkun: mAkun?.[2]?.trim() || 'Belanja Perjalanan Dinas Dalam Kota',
+      totalNominalPdf: mTotal ? parseIndoCurrency(mTotal[1]) : totalNominal,
+    },
+    rows,
+    totalNominal,
+    totalHari: rows.reduce((s, r) => s + Number(r.banyaknyaHari || 1), 0),
+  };
+}
+
+/**
+ * Menggabungkan 2 file PDF Translok:
+ * 1) SPJ Translok (Daftar Biaya Transport Lokal: Biaya/hari, Hari, Jumlah, Rekening)
+ * 2) Form Permintaan Translok (NIP/NIK, Tanggal Perjalanan, Tujuan, Lamanya OH)
+ */
+export function mergeTranslokTwoPdfs(
+  spjTranslokParsed,
+  formPermintaanParsed,
+  { mitraList = [], pegawaiList = [] } = {}
+) {
+  if (!spjTranslokParsed?.rows?.length) {
+    throw new Error('Data SPJ Translok kosong atau belum diunggah.');
+  }
+  if (!formPermintaanParsed?.rawRows?.length && !formPermintaanParsed?.participantsPerTrip?.length) {
+    throw new Error('Data Form Permintaan Translok kosong atau belum diunggah.');
+  }
+
+  const fpRawRows =
+    formPermintaanParsed.rawRows && formPermintaanParsed.rawRows.length > 0
+      ? formPermintaanParsed.rawRows
+      : (formPermintaanParsed.participantsPerTrip || []).map((p, idx) => ({
+          no: p.no || idx + 1,
+          nama: p.pdfNama || p.nama,
+          nip: p.pdfNip || '',
+          tanggal: p.tanggalRaw || '',
+          tujuan: p.tujuanKecamatan || '',
+          lamanya: p.volume || 1,
+        }));
+
+  const fpMeta = formPermintaanParsed.metadata || {};
+  const spjMeta = spjTranslokParsed.metadata || {};
+  const baseKegiatan =
+    fpMeta.itemKegiatan ||
+    spjMeta.subKomponenNama ||
+    'Transport Lokal Pendataan Lapangan';
+
+  const usedFpIdx = new Set();
+  const findMatchingFpRow = (spjRow) => {
+    const normSpjName = normalizePersonName(spjRow.nama);
+    // 1. Cocokkan Nomor + Nama persis (kasus standar BOS 1-to-1)
+    let idx = fpRawRows.findIndex(
+      (fp, i) => !usedFpIdx.has(i) && fp.no === spjRow.no && normalizePersonName(fp.nama) === normSpjName
+    );
+    // 2. Fallback: nama persis berurutan
+    if (idx < 0 && normSpjName) {
+      idx = fpRawRows.findIndex((fp, i) => !usedFpIdx.has(i) && normalizePersonName(fp.nama) === normSpjName);
+    }
+    // 3. Fallback: nomor urut sama
+    if (idx < 0) {
+      idx = fpRawRows.findIndex((fp, i) => !usedFpIdx.has(i) && fp.no === spjRow.no);
+    }
+    if (idx >= 0) {
+      usedFpIdx.add(idx);
+      return fpRawRows[idx];
+    }
+    return null;
+  };
+
+  let matchedPairCount = 0;
+  const mergedTripRaw = spjTranslokParsed.rows.map((spjRow, idx) => {
+    const fpRow = findMatchingFpRow(spjRow);
+    if (fpRow) matchedPairCount++;
+
+    const { startIso, endIso } = parseIndoDateRangeToIso(fpRow?.tanggal || '');
+    const tujuanRaw = fpRow?.tujuan || '';
+    const tujuanClean = extractLocationName(tujuanRaw);
+    const vol = Number(spjRow.banyaknyaHari || fpRow?.lamanya || 1);
+    const jumlah = Number(spjRow.jumlahDiterima || 0);
+    const harga = Number(spjRow.biayaPerHari || (vol > 0 ? Math.round(jumlah / vol) : jumlah));
+    const tglLabel = startIso || fpRow?.tanggal || '';
+
+    const rawCandidate = {
+      no: spjRow.no || idx + 1,
+      nama: fpRow?.nama || spjRow.nama,
+      nip: fpRow?.nip || '',
+      jabatan: 'Petugas Perjalanan Dinas (Translok)',
+      volume: vol,
+      satuan: 'O-H',
+      harga_satuan: harga,
+      jumlah,
+      no_rekening: spjRow.noRekening || '',
+      rekening_atas_nama: spjRow.atasNama || '',
+      tanggalRaw: fpRow?.tanggal || '',
+      tanggalMulai: startIso,
+      tanggalSelesai: endIso || startIso,
+      tujuanRaw,
+      tujuanKecamatan: tujuanClean,
+      tujuanList: tujuanRaw ? [tujuanRaw] : [],
+      trips: [{ tanggal: fpRow?.tanggal || '', tujuan: tujuanRaw, lamanya: vol }],
+      customUraian: `${baseKegiatan}${tglLabel ? ` (${tglLabel}` : ''}${tujuanClean ? `${tglLabel ? ' — ' : ' ('}${tujuanClean}` : ''}${tglLabel || tujuanClean ? ')' : ''}`,
+    };
+
+    const dbMatch = matchPersonToDatabase(rawCandidate, mitraList, pegawaiList);
+    return {
+      importKey: `pdf-trl2-${idx}-${rawCandidate.nip || rawCandidate.nama}-${startIso || idx}`,
+      no: rawCandidate.no,
+      pdfNama: rawCandidate.nama,
+      pdfNip: rawCandidate.nip,
+      jabatan: rawCandidate.jabatan,
+      peran: 'PPL',
+      volume: vol,
+      satuan: 'O-H',
+      harga_satuan: harga,
+      jumlah,
+      no_rekening: rawCandidate.no_rekening,
+      rekening_atas_nama: rawCandidate.rekening_atas_nama,
+      tanggalRaw: rawCandidate.tanggalRaw,
+      tanggalMulai: rawCandidate.tanggalMulai,
+      tanggalSelesai: rawCandidate.tanggalSelesai,
+      tujuanKecamatan: tujuanClean,
+      customUraian: rawCandidate.customUraian,
+      trips: rawCandidate.trips,
+      tujuanList: rawCandidate.tujuanList,
+      hasFormPermintaanPair: Boolean(fpRow),
+      selected: dbMatch.matchedType !== 'unmatched',
+      ...dbMatch,
+    };
+  });
+
+  // Mode ringkas per orang (jumlah nominal asli tetap akurat meski tarif/hari berbeda per tanggal)
+  const groupedMap = new Map();
+  mergedTripRaw.forEach((row) => {
+    const key = `${row.pdfNip || ''}__${normalizePersonName(row.pdfNama)}`;
+    if (!groupedMap.has(key)) {
+      groupedMap.set(key, {
+        ...row,
+        importKey: `pdf-trl2grp-${key}`,
+        no: groupedMap.size + 1,
+        volume: 0,
+        jumlah: 0,
+        trips: [],
+        tujuanList: [],
+      });
+    }
+    const g = groupedMap.get(key);
+    g.volume += Number(row.volume || 1);
+    g.jumlah += Number(row.jumlah || 0);
+    g.harga_satuan = g.volume > 0 ? Math.round(g.jumlah / g.volume) : g.jumlah;
+    g.trips.push(...(row.trips || []));
+    (row.tujuanList || []).forEach((t) => {
+      if (t && !g.tujuanList.includes(t)) g.tujuanList.push(t);
+    });
+    const lokasiRingkas = g.tujuanList.map(extractLocationName).filter(Boolean).join(', ');
+    g.customUraian = lokasiRingkas
+      ? `${baseKegiatan} (${g.volume} OH — ${lokasiRingkas})`
+      : `${baseKegiatan} (${g.volume} OH)`;
+  });
+
+  const participantsGrouped = Array.from(groupedMap.values());
+  const mergedMetadata = {
+    ...fpMeta,
+    formType: 'TRANSLOK',
+    mergedFromTwoFiles: true,
+    matchedPairCount,
+    totalSpjRows: spjTranslokParsed.rows.length,
+    totalFpRows: fpRawRows.length,
+    kodeAkun: spjMeta.kodeAkun || fpMeta.kodeAkun || '524113',
+    subKomponenNama: spjMeta.subKomponenNama || fpMeta.subKomponenNama || '',
+    subKomponenKode: spjMeta.subKomponenKode || fpMeta.subKomponenKode || '',
+    kegiatanKode: spjMeta.kegiatanKode || fpMeta.kegiatanKode || '',
+    kegiatanNama: spjMeta.kegiatanNama || fpMeta.kegiatanNama || '',
+    anggaranDigunakan: spjTranslokParsed.totalNominal || fpMeta.anggaranDigunakan || 0,
+  };
+
+  return {
+    numPages: (spjTranslokParsed.numPages || 0) + (formPermintaanParsed.numPages || 0),
+    metadata: mergedMetadata,
+    rawRowCount: mergedTripRaw.length,
+    participants: mergedTripRaw,
+    participantsPerTrip: mergedTripRaw,
+    participantsGrouped,
+    totalVolume: mergedTripRaw.reduce((s, r) => s + Number(r.volume || 0), 0),
+    totalNominal: mergedTripRaw.reduce((s, r) => s + Number(r.jumlah || 0), 0),
   };
 }

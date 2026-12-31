@@ -23,7 +23,16 @@ const STORAGE_KEYS = {
   contracts: 'sigap_mitra_contracts_v2',
   legacyContracts: 'sigap_mitra_contracts_v1',
   ppkSchedule: 'sigap_ppk_schedule_v1',
-  spkConfig: 'sigap_spk_numbering_config_v1'
+  spkConfig: 'sigap_spk_numbering_config_v1',
+  sbmConfig: 'sigap_sbm_honor_config_v1'
+};
+
+export const DEFAULT_SBM_CONFIG = {
+  sbm_ppl: 3481000,               // Maksimal SBM Petugas Pendataan Lapangan (PPL) / bulan
+  sbm_pml: 3481000,               // Maksimal SBM Petugas Pemeriksa Lapangan (PML) / bulan
+  sbm_pengolahan: 3220000,        // Maksimal SBM Petugas Pengolahan / bulan
+  maks_translok_per_kali: 170000, // Maksimal Transport Lokal per 1 kali perjalanan
+  batas_honor_bulanan: 3481000    // Fallback kompatibilitas
 };
 
 export const NAMA_BULAN_ID = [
@@ -157,6 +166,221 @@ export function saveSpkNumberingConfig(cfg, pushCloud = true) {
   if (pushCloud) {
     upsertAppSettingCloud('spk_numbering_config', merged);
   }
+}
+
+export function loadSbmConfig() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEYS.sbmConfig);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      const ppl = Number(parsed?.sbm_ppl ?? parsed?.batas_honor_bulanan ?? DEFAULT_SBM_CONFIG.sbm_ppl);
+      const pml = Number(parsed?.sbm_pml ?? parsed?.batas_honor_bulanan ?? DEFAULT_SBM_CONFIG.sbm_pml);
+      const pengolahan = Number(parsed?.sbm_pengolahan ?? DEFAULT_SBM_CONFIG.sbm_pengolahan);
+      const translok = Number(parsed?.maks_translok_per_kali ?? DEFAULT_SBM_CONFIG.maks_translok_per_kali);
+      return {
+        ...DEFAULT_SBM_CONFIG,
+        ...parsed,
+        sbm_ppl: (!isNaN(ppl) && ppl > 0) ? ppl : DEFAULT_SBM_CONFIG.sbm_ppl,
+        sbm_pml: (!isNaN(pml) && pml > 0) ? pml : DEFAULT_SBM_CONFIG.sbm_pml,
+        sbm_pengolahan: (!isNaN(pengolahan) && pengolahan > 0) ? pengolahan : DEFAULT_SBM_CONFIG.sbm_pengolahan,
+        maks_translok_per_kali: (!isNaN(translok) && translok > 0) ? translok : DEFAULT_SBM_CONFIG.maks_translok_per_kali,
+        batas_honor_bulanan: (!isNaN(ppl) && ppl > 0) ? ppl : DEFAULT_SBM_CONFIG.sbm_ppl
+      };
+    }
+  } catch (e) { }
+  return { ...DEFAULT_SBM_CONFIG };
+}
+
+export function saveSbmConfig(cfg, pushCloud = true) {
+  const sbm_ppl = Math.max(0, Number(cfg?.sbm_ppl ?? cfg?.batas_honor_bulanan ?? DEFAULT_SBM_CONFIG.sbm_ppl) || DEFAULT_SBM_CONFIG.sbm_ppl);
+  const sbm_pml = Math.max(0, Number(cfg?.sbm_pml ?? cfg?.batas_honor_bulanan ?? DEFAULT_SBM_CONFIG.sbm_pml) || DEFAULT_SBM_CONFIG.sbm_pml);
+  const sbm_pengolahan = Math.max(0, Number(cfg?.sbm_pengolahan ?? DEFAULT_SBM_CONFIG.sbm_pengolahan) || DEFAULT_SBM_CONFIG.sbm_pengolahan);
+  const maks_translok_per_kali = Math.max(0, Number(cfg?.maks_translok_per_kali ?? DEFAULT_SBM_CONFIG.maks_translok_per_kali) || DEFAULT_SBM_CONFIG.maks_translok_per_kali);
+  const merged = {
+    ...DEFAULT_SBM_CONFIG,
+    ...cfg,
+    sbm_ppl,
+    sbm_pml,
+    sbm_pengolahan,
+    maks_translok_per_kali,
+    batas_honor_bulanan: Math.max(sbm_ppl, sbm_pml)
+  };
+  try {
+    localStorage.setItem(STORAGE_KEYS.sbmConfig, JSON.stringify(merged));
+  } catch (e) { }
+  if (pushCloud) {
+    upsertAppSettingCloud('sbm_honor_config', merged);
+  }
+  return merged;
+}
+
+/**
+ * Normalisasi peran tugas ke kategori SBM: 'PPL' | 'PML' | 'PENGOLAHAN'.
+ */
+export function normalizePeranSbm(peranRaw = '', uraian = '') {
+  const roleStr = String(peranRaw || '').toUpperCase();
+  const uraianStr = String(uraian || '').toUpperCase();
+  if (/PENGOLAH|ENTRI|CODING|EDITING|OPERATOR/.test(roleStr)) return 'PENGOLAHAN';
+  if (/PML|PEMERIKSA|PENGAWAS|SUPERVISOR/.test(roleStr)) return 'PML';
+  if (/PENGOLAHAN DATA|ENTRI DATA|CODING\s*\/?\s*EDITING/.test(uraianStr)) return 'PENGOLAHAN';
+  return 'PPL';
+}
+
+export function getSbmLimitByRole(role = 'PPL', sbmCfg = loadSbmConfig()) {
+  const r = normalizePeranSbm(role);
+  if (r === 'PENGOLAHAN') return Number(sbmCfg?.sbm_pengolahan || DEFAULT_SBM_CONFIG.sbm_pengolahan);
+  if (r === 'PML') return Number(sbmCfg?.sbm_pml || DEFAULT_SBM_CONFIG.sbm_pml);
+  return Number(sbmCfg?.sbm_ppl || DEFAULT_SBM_CONFIG.sbm_ppl);
+}
+
+/**
+ * Evaluasi status batas SBM bulanan per orang berdasarkan rincian honor PPL, PML, dan Pengolahan.
+ */
+export function evaluateSbmHonorStatus({ totalPpl = 0, totalPml = 0, totalPengolahan = 0 } = {}, sbmCfg = loadSbmConfig()) {
+  const limitPpl = Number(sbmCfg?.sbm_ppl || DEFAULT_SBM_CONFIG.sbm_ppl);
+  const limitPml = Number(sbmCfg?.sbm_pml || DEFAULT_SBM_CONFIG.sbm_pml);
+  const limitPengolahan = Number(sbmCfg?.sbm_pengolahan || DEFAULT_SBM_CONFIG.sbm_pengolahan);
+  const limitLapangan = Math.max(limitPpl, limitPml);
+
+  const totalLapangan = Number(totalPpl || 0) + Number(totalPml || 0);
+  const totalOlah = Number(totalPengolahan || 0);
+  const totalAll = totalLapangan + totalOlah;
+
+  const hasLapangan = totalLapangan > 0;
+  const appliedLimit = hasLapangan ? limitLapangan : limitPengolahan;
+  const exceedsOverall = totalAll > appliedLimit;
+  const exceedsPengolahan = totalOlah > limitPengolahan;
+  const isOver = exceedsOverall || exceedsPengolahan;
+
+  const effectiveLimit = (!exceedsOverall && exceedsPengolahan) ? limitPengolahan : appliedLimit;
+  const effectiveTotal = (!exceedsOverall && exceedsPengolahan) ? totalOlah : totalAll;
+
+  let roleLabel = 'PPL';
+  if (totalOlah > 0 && !hasLapangan) roleLabel = 'Petugas Pengolahan';
+  else if (totalPml > 0 && totalPpl === 0 && totalOlah === 0) roleLabel = 'PML';
+  else if (hasLapangan && totalOlah > 0) roleLabel = 'Lapangan + Pengolahan';
+  else if (totalPml > 0 && totalPpl > 0) roleLabel = 'PPL & PML';
+
+  return {
+    totalAll,
+    totalPpl: Number(totalPpl || 0),
+    totalPml: Number(totalPml || 0),
+    totalPengolahan: totalOlah,
+    appliedLimit: effectiveLimit,
+    roleLabel,
+    isOver,
+    excess: isOver ? Math.max(0, effectiveTotal - effectiveLimit) : 0
+  };
+}
+
+/**
+ * Menghitung tarif translok per 1 kali perjalanan untuk pengecekan batas maksimal (default Rp 170.000/kali).
+ */
+export function getTranslokRatePerTrip(item = {}) {
+  const vol = Math.max(1, Number(item.volume || 1));
+  const hrg = Number(item.harga_satuan || 0);
+  const tot = Number(item.nominal_honor != null ? item.nominal_honor : (item.jumlah != null ? item.jumlah : vol * hrg));
+  const avg = vol > 0 ? tot / vol : tot;
+  return Math.max(hrg, avg);
+}
+
+/**
+ * Menentukan apakah sebuah SPJ atau item tugas termasuk Transportasi Lokal / Perjalanan Dinas (524xxx).
+ * Translok TIDAK masuk ke SPK dan BAST, hanya Honor yang masuk ke SPK/BAST.
+ */
+export function isTranslokSpjOrTask(item = {}) {
+  if (!item) return false;
+  const kode = String(item.kode_akun || item.kodeAkun || '').trim();
+  const kat = String(item.kategori_belanja || item.kategori || '').toLowerCase();
+  const sub = String(item.sub_jenis || '').toLowerCase();
+  return (
+    kode.startsWith('524') ||
+    kat === 'transport' ||
+    /translok|transport\s*lokal|perjalanan\s*dinas/.test(sub)
+  );
+}
+
+/**
+ * Menentukan apakah sebuah SPJ/tugas berhak masuk SPK & BAST (khusus Honorarium, bukan Translok).
+ */
+export function isHonorEligibleForSpkBast(item = {}) {
+  if (!item || isTranslokSpjOrTask(item)) return false;
+  const kode = String(item.kode_akun || item.kodeAkun || '').trim();
+  const kat = String(item.kategori_belanja || item.kategori || '').toLowerCase();
+  const sub = String(item.sub_jenis || '').toLowerCase();
+  return kode.startsWith('521') || kat === 'honor' || sub.includes('honor');
+}
+
+/**
+ * Menghitung akumulasi Honorarium Bruto per orang pada suatu periode bulan (`YYYY-MM`).
+ * Sesuai ketentuan, hanya Honorarium (5212xx/Honor) tanpa Translok yang dihitung ke batas SBM.
+ */
+export function computeMonthlyHonorByPerson({
+  transactions = [],
+  periodeBulan = '',
+  excludeTxId = null,
+  mitraMaster = []
+} = {}) {
+  const map = new Map();
+  const targetPeriode = String(periodeBulan || '').slice(0, 7);
+  if (!targetPeriode) return map;
+
+  (transactions || []).forEach((tx) => {
+    if (!tx || tx.id === excludeTxId || tx.status_dokumen === 'Dibatalkan') return;
+    if (isTranslokSpjOrTask(tx)) return;
+    if (!isHonorEligibleForSpkBast(tx)) return;
+
+    const txPeriode = String(
+      tx.periode_bulan ||
+      tx.tanggal_mulai_kegiatan ||
+      tx.tanggal_terima ||
+      ''
+    ).slice(0, 7);
+    if (txPeriode !== targetPeriode) return;
+
+    const list = tx.personel_kegiatan?.petugas_lapangan || [];
+    list.forEach((p) => {
+      const isMitra = Boolean(p.isMitra || p.tipe_petugas === 'Mitra' || p.mitra_id);
+      const personKey = isMitra
+        ? resolveMitraIdentity(p, mitraMaster).personKey
+        : `peg:${String(p.nip || p.nama || '').trim().toLowerCase()}`;
+      const honor = Number(
+        p.nominal_honor != null
+          ? p.nominal_honor
+          : Number(p.volume || 0) * Number(p.harga_satuan || 0)
+      );
+      if (honor <= 0) return;
+
+      const cur = map.get(personKey) || {
+        personKey,
+        nama: p.nama || '-',
+        isMitra,
+        total: 0,
+        totalPpl: 0,
+        totalPml: 0,
+        totalPengolahan: 0,
+        spjList: []
+      };
+      const peranNorm = normalizePeranSbm(
+        p.peran_kegiatan || tx.personel_kegiatan?.jenis_peran_petugas,
+        p.uraian_tugas || tx.uraian_kegiatan
+      );
+      cur.total += honor;
+      if (peranNorm === 'PENGOLAHAN') cur.totalPengolahan += honor;
+      else if (peranNorm === 'PML') cur.totalPml += honor;
+      else cur.totalPpl += honor;
+      cur.spjList.push({
+        id: tx.id,
+        no_pengajuan: tx.no_pengajuan || tx.no_spm_spp || tx.id,
+        uraian: tx.uraian_kegiatan || '-',
+        peran: peranNorm,
+        nominal: honor
+      });
+      map.set(personKey, cur);
+    });
+  });
+
+  return map;
 }
 
 /**
@@ -344,9 +568,26 @@ export function resolveMitraIdentity(entity = {}, mitraMaster = []) {
  */
 export function consolidateContractsByPersonMonth(list = [], mitraMaster = null) {
   const master = Array.isArray(mitraMaster) ? mitraMaster : loadMitraList();
+  const removedTranslokIds = [];
   const normalizedList = (Array.isArray(list) ? list : [])
     .filter(Boolean)
-    .map(c => normalizeContract(c, master));
+    .map((raw) => {
+      const c = normalizeContract(raw, master);
+      // Translok (524xxx) tidak masuk ke SPK dan BAST: bersihkan tugas translok bila ada sisa data lama
+      const honorTasks = (c.daftar_tugas || []).filter((t) => !isTranslokSpjOrTask(t));
+      if (honorTasks.length === 0) {
+        if (isTranslokSpjOrTask(c) || (c.daftar_tugas || []).some((t) => isTranslokSpjOrTask(t))) {
+          if (c.id) removedTranslokIds.push(c.id);
+          return null;
+        }
+        return c;
+      }
+      if (honorTasks.length !== (c.daftar_tugas || []).length) {
+        return normalizeContract({ ...c, daftar_tugas: honorTasks, kode_akun: honorTasks[0]?.kode_akun || '521213' }, master);
+      }
+      return c;
+    })
+    .filter(Boolean);
 
   const groups = new Map();
   normalizedList.forEach((c) => {
@@ -372,7 +613,7 @@ export function consolidateContractsByPersonMonth(list = [], mitraMaster = null)
   const payRank = (status) => (String(status || '').includes('Sudah') ? 2 : 1);
 
   const consolidated = [];
-  const removedIds = [];
+  const removedIds = [...removedTranslokIds];
 
   groups.forEach((group) => {
     if (group.length === 1) {
@@ -549,6 +790,12 @@ export async function hydrateMitraDomainFromCloud() {
       await upsertAppSettingCloud('spk_numbering_config', loadSpkNumberingConfig());
     }
 
+    if (cloud.sbmConfig) {
+      saveSbmConfig(cloud.sbmConfig, false);
+    } else {
+      await upsertAppSettingCloud('sbm_honor_config', loadSbmConfig());
+    }
+
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('sigap-mitra-synced'));
     }
@@ -637,7 +884,7 @@ export function syncMitraAssignmentsFromSpj(spjTx) {
     })
     .filter(Boolean);
 
-  if (spjTx.status_dokumen === 'Dibatalkan') {
+  if (spjTx.status_dokumen === 'Dibatalkan' || !isHonorEligibleForSpkBast(spjTx)) {
     return saveMitraContracts(cleaned, true, removedIds);
   }
 
@@ -673,7 +920,7 @@ export function syncMitraAssignmentsFromSpj(spjTx) {
     const { matchedMitra: matchedProfile, personKey: targetPersonKey } = resolveMitraIdentity(p, mitraMaster);
     const mitraId = matchedProfile?.id || p.sobat_id || p.mitra_id || `mtr-${p.nama}`;
     const peranItem = p.peran_kegiatan || roleDefault || 'PPL';
-    const prefixVerba = peranItem === 'PML' ? 'Pemeriksaan Lapangan' : 'Pencacahan';
+    const prefixVerba = peranItem === 'PML' ? 'Pemeriksaan Lapangan' : peranItem === 'PENGOLAHAN' ? 'Pengolahan Data' : 'Pencacahan';
     const baseJudul = spjTx.uraian_kegiatan || 'Kegiatan Statistik BPS Kabupaten Sambas';
     const defaultUraian = /^(Pencacahan|Pemeriksaan|Pengawasan)/i.test(baseJudul)
       ? baseJudul
